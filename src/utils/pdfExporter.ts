@@ -15,6 +15,9 @@ export const exportToPdfEngine = (filenamePart: string, bodyContentHtml: string)
 
     // Match explicit level mentions in HTML or filename
     const detectLevelFromText = (): string | null => {
+      if (upper.includes('CMA_FOUNDATION') || html.includes('CMA Foundation') || html.includes('CMA FOUNDATION')) return 'CMA Foundation';
+      if (upper.includes('CMA_INTER') || upper.includes('CMA INTERMEDIATE') || html.includes('CMA Intermediate') || html.includes('CMA INTERMEDIATE')) return 'CMA Intermediate';
+      if (upper.includes('CMA_FINAL') || html.includes('CMA Final') || html.includes('CMA FINAL')) return 'CMA Final';
       if (upper.includes('FOUNDATION') || html.includes('CA Foundation') || html.includes('CA FOUNDATION')) return 'CA Foundation';
       if (upper.includes('INTERMEDIATE') || upper.includes('CA_INTER') || html.includes('CA Intermediate') || html.includes('CA INTERMEDIATE')) return 'CA Intermediate';
       if (upper.includes('CA_FINAL') || html.includes('CA Final') || html.includes('CA FINAL')) return 'CA Final';
@@ -22,6 +25,30 @@ export const exportToPdfEngine = (filenamePart: string, bodyContentHtml: string)
     };
 
     const orderedCandidates: Array<{ id: SubjectId; prefixes: string[]; name: string }> = [
+      // CMA Foundation
+      { id: 'CMAFoundLaw', prefixes: ['CMAFOUNDLAW'], name: SUBJECT_NAMES.CMAFoundLaw },
+      { id: 'CMAFoundAcc', prefixes: ['CMAFOUNDACC'], name: SUBJECT_NAMES.CMAFoundAcc },
+      { id: 'CMAFoundMath', prefixes: ['CMAFOUNDMATH'], name: SUBJECT_NAMES.CMAFoundMath },
+      { id: 'CMAFoundEcon', prefixes: ['CMAFOUNDECON'], name: SUBJECT_NAMES.CMAFoundEcon },
+      // CMA Intermediate
+      { id: 'CMAInterLaw', prefixes: ['CMAINTERLAW'], name: SUBJECT_NAMES.CMAInterLaw },
+      { id: 'CMAInterFA', prefixes: ['CMAINTERFA'], name: SUBJECT_NAMES.CMAInterFA },
+      { id: 'CMAInterTax', prefixes: ['CMAINTERTAX'], name: SUBJECT_NAMES.CMAInterTax },
+      { id: 'CMAInterCost', prefixes: ['CMAINTERCOST'], name: SUBJECT_NAMES.CMAInterCost },
+      { id: 'CMAInterOMSM', prefixes: ['CMAINTEROMSM'], name: SUBJECT_NAMES.CMAInterOMSM },
+      { id: 'CMAInterCAA', prefixes: ['CMAINTERCAA'], name: SUBJECT_NAMES.CMAInterCAA },
+      { id: 'CMAInterFMDA', prefixes: ['CMAINTERFMDA'], name: SUBJECT_NAMES.CMAInterFMDA },
+      { id: 'CMAInterMA', prefixes: ['CMAINTERMA'], name: SUBJECT_NAMES.CMAInterMA },
+      // CMA Final
+      { id: 'CMAFinalLaw', prefixes: ['CMAFINALLAW'], name: SUBJECT_NAMES.CMAFinalLaw },
+      { id: 'CMAFinalSFM', prefixes: ['CMAFINALSFM'], name: SUBJECT_NAMES.CMAFinalSFM },
+      { id: 'CMAFinalDT', prefixes: ['CMAFINALDT'], name: SUBJECT_NAMES.CMAFinalDT },
+      { id: 'CMAFinalSCM', prefixes: ['CMAFINALSCM'], name: SUBJECT_NAMES.CMAFinalSCM },
+      { id: 'CMAFinalCMA', prefixes: ['CMAFINALCMA'], name: SUBJECT_NAMES.CMAFinalCMA },
+      { id: 'CMAFinalCFR', prefixes: ['CMAFINALCFR'], name: SUBJECT_NAMES.CMAFinalCFR },
+      { id: 'CMAFinalIDT', prefixes: ['CMAFINALIDT'], name: SUBJECT_NAMES.CMAFinalIDT },
+      { id: 'CMAFinalSPBV', prefixes: ['CMAFINALSPBV'], name: SUBJECT_NAMES.CMAFinalSPBV },
+      // CA Intermediate & Foundation & Final
       { id: 'AdvAcc', prefixes: ['ADVACC'], name: SUBJECT_NAMES.AdvAcc },
       { id: 'CorpLaw', prefixes: ['CORPLAW'], name: SUBJECT_NAMES.CorpLaw },
       { id: 'AuditInter', prefixes: ['AUDITINTER'], name: SUBJECT_NAMES.AuditInter },

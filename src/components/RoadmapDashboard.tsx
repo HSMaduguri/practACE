@@ -9,11 +9,13 @@ import {
   Maximize2, Minimize2, Search, Sliders, FileText,
   RotateCcw, Lock, Palette
 } from 'lucide-react';
-import { SubjectId, GoogleTask } from '../types';
+import { SubjectId, GoogleTask, getSubjectShortLabel } from '../types';
 import { SUBJECTS_METADATA } from '../data/syllabus';
 import { getLevelSubjectIds, getLevelConfig } from '../data/curriculumLevels';
 import {
   useCALevel,
+  useCoursePreference,
+  getActiveGroupSubjectIds,
   getLevelScopedKey,
   getClockSlotsStorageKey,
   getFirestoreRoadmapDocId,
@@ -364,7 +366,11 @@ export default function RoadmapDashboard({
   onApplyGeneratedTasks
 }: RoadmapDashboardProps) {
   const caLevel = useCALevel();
-  const levelSubjects = useMemo(() => getLevelSubjectIds(caLevel), [caLevel]);
+  const coursePreference = useCoursePreference(caLevel);
+  const levelSubjects = useMemo(
+    () => getActiveGroupSubjectIds(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
   const levelShortName = getLevelConfig(caLevel).shortName;
   const STORAGE_KEY_CHECKPOINTS = getLevelScopedKey(BASE_STORAGE_KEY_CHECKPOINTS, caLevel);
   const STORAGE_KEY_DATES = getLevelScopedKey(BASE_STORAGE_KEY_DATES, caLevel);
@@ -418,18 +424,21 @@ export default function RoadmapDashboard({
     return new Date().toISOString().split('T')[0];
   });
 
-  // Master Exam Date - Synchronized with App's global exam countdown
+  // Master Exam Date - Synchronized with App's global exam countdown (empty = No Scheduled Exam)
   const [examDate, setExamDate] = useState<string>(() => {
     try {
+      if (localStorage.getItem(getLevelScopedKey('practca_exam_attempt_cleared', caLevel)) === 'true') {
+        return '';
+      }
       const globalExam = localStorage.getItem(STORAGE_KEY_EXAM_DATE);
-      if (globalExam) return globalExam;
+      if (globalExam && /^\d{4}-\d{2}-\d{2}$/.test(globalExam)) return globalExam;
       const stored = localStorage.getItem(STORAGE_KEY_DATES);
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (parsed.examDate) return parsed.examDate;
+        if (parsed.examDate && /^\d{4}-\d{2}-\d{2}$/.test(parsed.examDate)) return parsed.examDate;
       }
     } catch (e) {}
-    return '2026-11-01'; // Default Nov 1, 2026 CA Exam
+    return '';
   });
 
   // Automated Study Plan Configuration & Chapter Inputs
@@ -459,6 +468,9 @@ export default function RoadmapDashboard({
 
   // Live Exam Countdown Calculation
   const examCountdown = useMemo(() => {
+    if (!examDate || !/^\d{4}-\d{2}-\d{2}$/.test(examDate)) {
+      return { days: 0, hours: 0, isPast: false };
+    }
     try {
       const targetTime = new Date(examDate).getTime();
       const now = new Date().getTime();
@@ -696,10 +708,40 @@ export default function RoadmapDashboard({
   const [isEditingCheckpointChapters, setIsEditingCheckpointChapters] = useState<boolean>(false);
   const [editChapterSearch, setEditChapterSearch] = useState<string>('');
 
+  // Update active group-dependent subject selections without wiping stored checkpoints
+  useEffect(() => {
+    const defaultSub = levelSubjects[0] || 'FR';
+    setNewSubject((prev) => (prev === 'CUSTOM' || levelSubjects.includes(prev) ? prev : defaultSub));
+    setNewCustomSubjectTab((prev) => (levelSubjects.includes(prev) ? prev : defaultSub));
+    setNewSelectedChapters((prev) => {
+      if (newSubject !== 'CUSTOM' && !levelSubjects.includes(newSubject)) {
+        return getMilestoneSubjectChapters(defaultSub);
+      }
+      return prev;
+    });
+    setSelectedCheckpoint((prev) => {
+      if (prev && prev.subjectId !== 'CUSTOM' && !levelSubjects.includes(prev.subjectId as SubjectId)) {
+        return null;
+      }
+      return prev;
+    });
+    setAutoPlanConfig((prev) => {
+      const validFilter = prev.activeSubjectsFilter.filter((s) => levelSubjects.includes(s));
+      if (validFilter.length === prev.activeSubjectsFilter.length && validFilter.length > 0) {
+        return prev;
+      }
+      return {
+        ...prev,
+        activeSubjectsFilter: validFilter.length > 0 ? validFilter : [...levelSubjects]
+      };
+    });
+  }, [levelSubjects]);
+
   // Reload level-scoped roadmap data when CA level switches
   useEffect(() => {
     isApplyingExternalSyncRef.current = true;
-    const defaultSub = levelSubjects[0] || 'FR';
+    const activeSubs = getActiveGroupSubjectIds(caLevel);
+    const defaultSub = activeSubs[0] || 'FR';
     setNewSubject(defaultSub);
     setNewCustomSubjectTab(defaultSub);
     setNewSelectedChapters(getMilestoneSubjectChapters(defaultSub));
@@ -707,16 +749,17 @@ export default function RoadmapDashboard({
     setExpandedSegment(null);
 
     let nextStart = new Date().toISOString().split('T')[0];
-    let nextExam = '2026-11-01';
+    let nextExam = '';
     try {
+      const isCleared = localStorage.getItem(getLevelScopedKey('practca_exam_attempt_cleared', caLevel)) === 'true';
       const storedDates = localStorage.getItem(STORAGE_KEY_DATES);
       if (storedDates) {
         const parsed = JSON.parse(storedDates);
         if (parsed.prepStartDate) nextStart = parsed.prepStartDate;
-        if (parsed.examDate) nextExam = parsed.examDate;
+        if (!isCleared && parsed.examDate && /^\d{4}-\d{2}-\d{2}$/.test(parsed.examDate)) nextExam = parsed.examDate;
       }
       const globalExam = localStorage.getItem(STORAGE_KEY_EXAM_DATE);
-      if (globalExam) nextExam = globalExam;
+      if (!isCleared && globalExam && /^\d{4}-\d{2}-\d{2}$/.test(globalExam)) nextExam = globalExam;
     } catch {}
     setPrepStartDate(nextStart);
     setExamDate(nextExam);
@@ -729,14 +772,20 @@ export default function RoadmapDashboard({
       setCheckpoints([]);
     }
 
-    setAutoPlanConfig(getDefaultAutomatedPlanConfig(nextStart, nextExam, caLevel));
+    const basePlanCfg = getDefaultAutomatedPlanConfig(nextStart, nextExam, caLevel);
+    setAutoPlanConfig({
+      ...basePlanCfg,
+      activeSubjectsFilter: basePlanCfg.activeSubjectsFilter.filter((s) => activeSubs.includes(s)).length > 0
+        ? basePlanCfg.activeSubjectsFilter.filter((s) => activeSubs.includes(s))
+        : [...activeSubs]
+    });
     setChapterPlanInputs(loadOrInitializeChapterPlanInputs(caLevel));
     setIsLmrMode(isLmrModeCurrentlyOn(caLevel));
 
     setTimeout(() => {
       isApplyingExternalSyncRef.current = false;
     }, 60);
-  }, [caLevel, STORAGE_KEY_CHECKPOINTS, STORAGE_KEY_DATES, STORAGE_KEY_EXAM_DATE, levelSubjects]);
+  }, [caLevel, STORAGE_KEY_CHECKPOINTS, STORAGE_KEY_DATES, STORAGE_KEY_EXAM_DATE]);
 
   // Compute remaining unallocated chapters for a subject + revisionCycle to support automatic milestone disintegration
   const getUnallocatedChaptersForSubjectCycle = (sub: SubjectId, cycle: UserCheckpoint['revisionCycle']): string[] => {
@@ -897,7 +946,7 @@ export default function RoadmapDashboard({
     examStartStr: string = examDate
   ): boolean => {
     if (!cp || !cp.targetDate) return false;
-    return is15DaySprintCheckpoint(cp) && cp.targetDate >= examStartStr;
+    return is15DaySprintCheckpoint(cp) && (!examStartStr || cp.targetDate >= examStartStr);
   };
 
   // Persist master dates & sync global exam start date
@@ -905,11 +954,15 @@ export default function RoadmapDashboard({
     try {
       const nextDatesStr = JSON.stringify({ prepStartDate, examDate });
       const prevDatesStr = localStorage.getItem(STORAGE_KEY_DATES);
-      const prevExamStr = localStorage.getItem(STORAGE_KEY_EXAM_DATE);
-      const changed = prevDatesStr !== nextDatesStr || prevExamStr !== examDate;
+      const prevExamStr = localStorage.getItem(STORAGE_KEY_EXAM_DATE) || '';
+      const changed = prevDatesStr !== nextDatesStr || prevExamStr !== (examDate || '');
 
       localStorage.setItem(STORAGE_KEY_DATES, nextDatesStr);
-      localStorage.setItem(STORAGE_KEY_EXAM_DATE, examDate);
+      if (examDate && /^\d{4}-\d{2}-\d{2}$/.test(examDate)) {
+        localStorage.setItem(STORAGE_KEY_EXAM_DATE, examDate);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_EXAM_DATE);
+      }
 
       if (changed && !isApplyingExternalSyncRef.current) {
         isInternalDispatchRef.current = true;
@@ -1031,8 +1084,11 @@ export default function RoadmapDashboard({
   const [isLmrMode, setIsLmrMode] = useState<boolean>(() => isLmrModeCurrentlyOn(caLevel));
   useEffect(() => {
     const syncLmrState = () => {
+      const isCleared = localStorage.getItem(getLevelScopedKey('practca_exam_attempt_cleared', caLevel)) === 'true';
       const latestExam = localStorage.getItem(STORAGE_KEY_EXAM_DATE);
-      if (latestExam && /^\d{4}-\d{2}-\d{2}$/.test(latestExam)) {
+      if (isCleared || !latestExam || !/^\d{4}-\d{2}-\d{2}$/.test(latestExam)) {
+        setExamDate(prev => (prev === '' ? prev : ''));
+      } else {
         setExamDate(prev => (prev === latestExam ? prev : latestExam));
       }
       setIsLmrMode(isLmrModeCurrentlyOn(caLevel));
@@ -1106,20 +1162,25 @@ export default function RoadmapDashboard({
 
       return lmrCheckpoints.sort((a, b) => a.targetDate.localeCompare(b.targetDate));
     }
-    return [...checkpoints].sort((a, b) => a.targetDate.localeCompare(b.targetDate));
-  }, [checkpoints, isLmrMode, examDate]);
+    const activeSet = new Set<string>(levelSubjects);
+    return checkpoints
+      .filter((cp) => cp.subjectId === 'CUSTOM' || activeSet.has(cp.subjectId))
+      .sort((a, b) => a.targetDate.localeCompare(b.targetDate));
+  }, [checkpoints, isLmrMode, examDate, caLevel, levelSubjects]);
 
-  // Tasks indexed by target date
+  // Tasks indexed by target date (filtered to active group subjects)
   const tasksByDate = useMemo(() => {
+    const activeSet = new Set<string>(levelSubjects);
     const map = new Map<string, GoogleTask[]>();
     tasks.forEach(t => {
+      if (t.subjectCode && !activeSet.has(t.subjectCode)) return;
       const d = t.taskDate || (t.due ? t.due.split('T')[0] : '');
       if (!d) return;
       if (!map.has(d)) map.set(d, []);
       map.get(d)!.push(t);
     });
     return map;
-  }, [tasks]);
+  }, [tasks, levelSubjects]);
 
   // Checkpoint statistics & completion percentages (incorporating Mock Test Gate condition)
   const checkpointStats = useMemo(() => {
@@ -3512,11 +3573,6 @@ export default function RoadmapDashboard({
 
     return (
       <div className="relative flex flex-col h-full w-full space-y-2.5 text-left">
-        {/* Ambient Frosted Glass Backlight Orbs */}
-        <div className="pointer-events-none absolute -top-12 left-1/4 w-72 h-40 rounded-full bg-indigo-500/15 blur-3xl" />
-        <div className="pointer-events-none absolute top-1/3 right-10 w-80 h-48 rounded-full bg-purple-500/10 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-4 left-10 w-64 h-36 rounded-full bg-amber-500/10 blur-3xl" />
-
         {/* Calendar Top Control Bar — Glassmorphic Header */}
         <div className="relative z-10 bg-white/[0.04] backdrop-blur-2xl border border-white/[0.10] shadow-[0_8px_30px_rgba(0,0,0,0.35),inset_0_1px_0_0_rgba(255,255,255,0.14)] rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           {/* Left: Month/Year Navigation + Today + Milestone Month Quick-Jump Pills */}
@@ -3689,14 +3745,14 @@ export default function RoadmapDashboard({
         </div>
 
         {/* 7-Column Frosted Glass Calendar Grid Container */}
-        <div className="relative z-10 flex-1 min-h-0 flex flex-col bg-white/[0.025] backdrop-blur-2xl border border-white/[0.10] shadow-[0_12px_40px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.12)] rounded-2xl overflow-hidden">
+        <div className="relative z-10 flex-1 min-h-0 flex flex-col bg-white dark:bg-white/[0.025] backdrop-blur-2xl border border-slate-300 dark:border-white/[0.12] shadow-xs dark:shadow-[0_12px_40px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.12)] rounded-2xl overflow-hidden">
           {/* Weekday Header Row */}
-          <div className="grid grid-cols-7 bg-white/[0.04] backdrop-blur-xl border-b border-white/[0.09] shrink-0 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+          <div className="grid grid-cols-7 bg-slate-50 dark:bg-white/[0.04] backdrop-blur-xl border-b border-slate-300 dark:border-white/[0.12] shrink-0 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((dayName, idx) => (
               <div
                 key={dayName}
-                className={`py-2 px-2.5 text-center ${idx < 6 ? 'border-r border-white/[0.06]' : ''} ${
-                  idx === 0 ? 'text-rose-300/90' : ''
+                className={`py-2 px-2.5 text-center ${idx < 6 ? 'border-r border-slate-300 dark:border-white/[0.10]' : ''} ${
+                  idx === 0 ? 'text-rose-600 dark:text-rose-300/90' : ''
                 }`}
               >
                 {dayName}
@@ -3754,28 +3810,28 @@ export default function RoadmapDashboard({
                         ? `inset 0 0 0 1px ${primaryStyle.border}`
                         : undefined
                   }}
-                  className={`group relative flex flex-col justify-between p-1.5 sm:p-2 border-b border-r border-white/[0.07] backdrop-blur-md transition-all duration-150 cursor-pointer ${
+                  className={`group relative flex flex-col justify-between p-1.5 sm:p-2 border-b border-r border-slate-300 dark:border-slate-700/80 backdrop-blur-md transition-all duration-150 cursor-pointer ${
                     isExpandedModal ? 'min-h-[104px]' : 'min-h-[84px] sm:min-h-[96px]'
                   } ${
                     !cell.isCurrentMonth
-                      ? 'bg-slate-950/55 opacity-50 hover:opacity-85'
-                      : 'bg-white/[0.015] hover:bg-white/[0.06]'
+                      ? 'bg-slate-50/60 dark:bg-slate-950/55 opacity-60 hover:opacity-90'
+                      : 'bg-white dark:bg-white/[0.015] hover:bg-amber-50/40 dark:hover:bg-white/[0.06]'
                   } ${
-                    cell.isToday ? 'ring-1 ring-inset ring-amber-400/90 bg-amber-500/[0.06]' : ''
+                    cell.isToday ? 'ring-2 ring-inset ring-amber-400 bg-amber-50/40 dark:bg-amber-500/[0.06]' : ''
                   }`}
                 >
                   {/* Top Row of Day Cell: Date Number + Clean Milestone/Exam Status Pills + Quick Add '+' */}
                   <div className="flex items-center justify-between gap-1">
                     <div className="flex items-center gap-1 flex-wrap">
                       <span
-                        className={`text-xs font-mono font-black tabular-nums px-1.5 py-0.5 rounded-lg transition ${
+                        className={`text-xs font-mono font-black tabular-nums px-1.5 py-0.5 rounded-lg border transition ${
                           cell.isToday
-                            ? 'bg-amber-400 text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.4)]'
+                            ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-[0_0_10px_rgba(251,191,36,0.4)]'
                             : targetedMilestones.length > 0
-                              ? 'bg-white/20 text-white backdrop-blur-xs shadow-xs'
+                              ? 'bg-indigo-600 dark:bg-white/20 text-white border-indigo-400 dark:border-white/30 backdrop-blur-xs shadow-xs'
                               : cell.isCurrentMonth
-                                ? 'text-slate-200'
-                                : 'text-slate-500'
+                                ? 'bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100'
+                                : 'bg-white dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500'
                         }`}
                       >
                         {cell.dayNumber}
@@ -3964,10 +4020,9 @@ export default function RoadmapDashboard({
                           }}
                           style={{
                             backgroundColor: style.spanBg,
-                            borderColor: style.border,
-                            color: style.text
+                            borderColor: style.border
                           }}
-                          className={`px-2 py-1 text-[10px] backdrop-blur-md shadow-[inset_0_1px_0_0_rgba(255,255,255,0.14)] flex items-center justify-between gap-1.5 truncate transition ${
+                          className={`px-2 py-1 text-[10px] text-slate-900 dark:text-white backdrop-blur-md shadow-2xs flex items-center justify-between gap-1.5 truncate transition ${
                             isStartDay
                               ? 'rounded-l-xl border-l-2 border-y border-r-0 font-bold'
                               : 'rounded-none border-y border-x-0 font-medium opacity-95'
@@ -3976,7 +4031,7 @@ export default function RoadmapDashboard({
                         >
                           <div className="flex items-center gap-1 truncate">
                             {isStartDay && (
-                              <span className="px-1 py-0.2 rounded bg-white/15 text-[8.5px] font-bold uppercase tracking-wide shrink-0">
+                              <span className="px-1 py-0.2 rounded bg-slate-900/10 dark:bg-white/15 text-[8.5px] font-bold uppercase tracking-wide shrink-0">
                                 Start
                               </span>
                             )}
@@ -4210,7 +4265,7 @@ export default function RoadmapDashboard({
             title={isLmrMode ? "Inspect 1.5-Day Final Exam Sprints" : "Click to view, edit, delete and add milestones"}
           >
             <Flag className="h-3 w-3 text-amber-400" />
-            <span>{isLmrMode ? `${sortedCheckpoints.length} Exam Sprints` : `${checkpoints.length} Milestones`}</span>
+            <span>{isLmrMode ? `${sortedCheckpoints.length} Exam Sprints` : `${sortedCheckpoints.length} Milestones`}</span>
             <span className="text-[9.5px] text-amber-300 underline">{isLmrMode ? 'View ▾' : 'Manage ▾'}</span>
           </button>
 
@@ -4480,15 +4535,15 @@ export default function RoadmapDashboard({
                             </span>
                             {isSubjectFinalExamSprint(cp, examDate) && (
                               <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[9px] font-black">
-                                🏆 {cp.subjectId !== 'CUSTOM' ? cp.subjectId : 'FINAL'} EXAM
+                                🏆 {cp.subjectId !== 'CUSTOM' ? getSubjectShortLabel(cp.subjectId) : 'FINAL'} EXAM
                               </span>
                             )}
                           </div>
                         </td>
                         <td className="py-2.5 px-3">
                           <div className="flex items-center gap-2">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-black border ${SUBJECT_THEMES[cp.subjectId].badge}`}>
-                              {cp.subjectId}
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-black border shrink-0 ${SUBJECT_THEMES[cp.subjectId].badge}`}>
+                              {cp.subjectId === 'CUSTOM' ? 'CUSTOM' : getSubjectShortLabel(cp.subjectId)}
                             </span>
                             <div>
                               <div className="font-sans font-bold text-white text-xs">
@@ -4496,7 +4551,7 @@ export default function RoadmapDashboard({
                               </div>
                               {isSubjectFinalExamSprint(cp, examDate) && (
                                 <div className="text-[10px] text-amber-300 font-bold">
-                                  🏆 {cp.subjectId !== 'CUSTOM' ? cp.subjectId : 'Subject'} Final Exam on {cp.targetDate}
+                                  🏆 {cp.subjectId !== 'CUSTOM' ? getSubjectShortLabel(cp.subjectId) : 'Subject'} Final Exam on {cp.targetDate}
                                 </div>
                               )}
                               {cp.notes && (
@@ -4817,7 +4872,7 @@ export default function RoadmapDashboard({
                         </div>
 
                         <span className="text-[9.5px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-amber-300 shrink-0">
-                          {t.subjectCode || 'CA Final'}
+                          {t.subjectCode ? getSubjectShortLabel(t.subjectCode) : 'CA Final'}
                         </span>
                       </div>
                     );
@@ -4939,8 +4994,8 @@ export default function RoadmapDashboard({
                 {/* Milestone Detail Card */}
                 <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2">
                   <div className="flex items-center gap-2">
-                    <span className={`px-2 py-0.5 rounded text-xs font-mono font-black border ${SUBJECT_THEMES[milestoneToDelete.subjectId]?.badge || 'bg-slate-800 text-slate-300'}`}>
-                      {milestoneToDelete.subjectId}
+                    <span className={`px-2 py-0.5 rounded text-xs font-mono font-black border shrink-0 ${SUBJECT_THEMES[milestoneToDelete.subjectId]?.badge || 'bg-slate-800 text-slate-300'}`}>
+                      {milestoneToDelete.subjectId === 'CUSTOM' ? 'CUSTOM' : getSubjectShortLabel(milestoneToDelete.subjectId)}
                     </span>
                     <span className="text-sm font-bold text-white truncate">
                       {milestoneToDelete.customTitle || (milestoneToDelete.subjectId !== 'CUSTOM' ? SUBJECT_FULL_NAMES[milestoneToDelete.subjectId] : 'Milestone')}
@@ -5013,7 +5068,7 @@ export default function RoadmapDashboard({
                   </div>
                   <div>
                     <h3 className="text-sm font-black text-white font-mono uppercase tracking-wider">
-                      {isLmrMode ? `1.5-Day LDR Exam Sprints (${sortedCheckpoints.length})` : `Master Roadmap Checkpoints (${checkpoints.length})`}
+                      {isLmrMode ? `1.5-Day LDR Exam Sprints (${sortedCheckpoints.length})` : `Master Roadmap Checkpoints (${sortedCheckpoints.length})`}
                     </h3>
                   </div>
                 </div>
@@ -5095,8 +5150,8 @@ export default function RoadmapDashboard({
                             <span className="text-xs font-mono font-bold text-slate-500">
                               #{idx + 1}
                             </span>
-                            <span className={`px-2 py-0.5 rounded text-xs font-mono font-black border ${theme.badge}`}>
-                              {cp.subjectId}
+                            <span className={`px-2 py-0.5 rounded text-xs font-mono font-black border shrink-0 ${theme.badge}`}>
+                              {cp.subjectId === 'CUSTOM' ? 'CUSTOM' : getSubjectShortLabel(cp.subjectId)}
                             </span>
                             <div className="truncate">
                               <h4 className="text-xs font-bold text-white truncate">
@@ -5336,8 +5391,8 @@ export default function RoadmapDashboard({
               {/* Header */}
               <div className="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0">
                 <div className="flex items-center gap-2.5">
-                  <span className={`px-2.5 py-1 rounded-lg text-xs font-mono font-black border ${SUBJECT_THEMES[selectedCheckpoint.subjectId].badge}`}>
-                    {selectedCheckpoint.subjectId}
+                  <span className={`px-2.5 py-1 rounded-lg text-xs font-mono font-black border shrink-0 ${SUBJECT_THEMES[selectedCheckpoint.subjectId].badge}`}>
+                    {selectedCheckpoint.subjectId === 'CUSTOM' ? 'CUSTOM' : getSubjectShortLabel(selectedCheckpoint.subjectId)}
                   </span>
                   <div>
                     <h3 className="text-sm font-black text-white font-sans">
@@ -6023,7 +6078,7 @@ export default function RoadmapDashboard({
                       >
                         {levelSubjects.map(subId => (
                           <option key={subId} value={subId} disabled={isSubjectLockedAfterFinalExam(subId)}>
-                            {subId} - {SUBJECT_FULL_NAMES[subId]}{isSubjectLockedAfterFinalExam(subId) ? ' (🔒 Locked)' : ''}
+                            {getSubjectShortLabel(subId)} - {SUBJECT_FULL_NAMES[subId]}{isSubjectLockedAfterFinalExam(subId) ? ' (🔒 Locked)' : ''}
                           </option>
                         ))}
                         <option value="CUSTOM">★ Multi-Subject / Custom Milestone</option>

@@ -542,8 +542,6 @@ export function ValueOfSupplyHighFidelityView() {
         </div>
 
         <div className="p-5 rounded-2xl bg-slate-900 text-white flex flex-col justify-between shadow-md relative overflow-hidden">
-          <div className="absolute -top-10 -right-10 h-32 w-32 bg-indigo-500/10 rounded-full blur-2xl"></div>
-          
           <div className="space-y-4">
             <div className="border-b border-slate-800 pb-3">
               <span className="text-[9px] font-mono tracking-widest text-white uppercase font-black">Statutory Receipt Mockup</span>

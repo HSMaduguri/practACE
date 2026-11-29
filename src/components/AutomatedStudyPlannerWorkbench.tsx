@@ -9,7 +9,7 @@ import {
   Check, ArrowRight, CheckSquare,
   Square, X, RefreshCw, Search, ChevronDown, ChevronUp
 } from 'lucide-react';
-import { SubjectId, GoogleTask } from '../types';
+import { SubjectId, GoogleTask, getSubjectShortLabel } from '../types';
 import {
   StudyPhaseId,
   ABCCategory,
@@ -36,7 +36,14 @@ import {
   STORAGE_KEY_PHASE_REVIEW_HISTORY
 } from '../utils/automatedStudyPlannerEngine';
 import { CA_CURRICULUM_LEVELS, useCALevel } from '../data/curriculumLevels';
-import { getLevelSubjectIds, getLevelScopedKey, isSubjectInLevel } from '../utils/levelStorage';
+import {
+  getLevelSubjectIds,
+  getLevelScopedKey,
+  isSubjectInLevel,
+  useCoursePreference,
+  getActiveGroupSubjectIds,
+  isSubjectInActiveGroup
+} from '../utils/levelStorage';
 
 interface AutomatedStudyPlannerWorkbenchProps {
   initialMode?: 'setup' | 'amend' | 'icai_matrix';
@@ -119,8 +126,12 @@ export default function AutomatedStudyPlannerWorkbench({
   onClose
 }: AutomatedStudyPlannerWorkbenchProps) {
   const caLevel = useCALevel();
+  const coursePreference = useCoursePreference(caLevel);
   const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
-  const ALL_SUBJECTS = useMemo(() => getLevelSubjectIds(caLevel), [caLevel]);
+  const ALL_SUBJECTS = useMemo(
+    () => getActiveGroupSubjectIds(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
 
   const [activeTab, setActiveTab] = useState<'setup' | 'chapters' | 'amend' | 'icai_reference'>(
     initialMode === 'amend'
@@ -130,14 +141,17 @@ export default function AutomatedStudyPlannerWorkbench({
         : 'setup'
   );
 
-  const [draftConfig, setDraftConfig] = useState<AutomatedStudyPlanConfig>(() => ({
-    ...propConfig,
-    activeSubjectsFilter:
-      Array.isArray(propConfig.activeSubjectsFilter) &&
-      propConfig.activeSubjectsFilter.some((s) => isSubjectInLevel(s, caLevel))
-        ? propConfig.activeSubjectsFilter.filter((s) => isSubjectInLevel(s, caLevel))
-        : [...getLevelSubjectIds(caLevel)]
-  }));
+  const [draftConfig, setDraftConfig] = useState<AutomatedStudyPlanConfig>(() => {
+    const activeSubs = getActiveGroupSubjectIds(caLevel, coursePreference);
+    const filteredPropSubs =
+      Array.isArray(propConfig.activeSubjectsFilter)
+        ? propConfig.activeSubjectsFilter.filter((s) => isSubjectInActiveGroup(s, caLevel, coursePreference))
+        : [];
+    return {
+      ...propConfig,
+      activeSubjectsFilter: filteredPropSubs.length > 0 ? filteredPropSubs : [...activeSubs]
+    };
+  });
 
   const [draftChapters, setDraftChapters] = useState<ChapterPlanInput[]>(() =>
     propChapterInputs.map((c) => ({
@@ -155,16 +169,28 @@ export default function AutomatedStudyPlannerWorkbench({
   const [showAllPhaseColumns, setShowAllPhaseColumns] = useState<boolean>(false);
 
   // Filters for Chapters view
-  const [selectedSubjectFilter, setSelectedSubjectFilter] = useState<SubjectId>(() => getLevelSubjectIds(caLevel)[0] || 'FR');
+  const [selectedSubjectFilter, setSelectedSubjectFilter] = useState<SubjectId>(
+    () => getActiveGroupSubjectIds(caLevel, coursePreference)[0] || 'FR'
+  );
   const [selectedABCFilter, setSelectedABCFilter] = useState<'ALL' | ABCCategory>('ALL');
   const [chapterSearch, setChapterSearch] = useState<string>('');
 
   React.useEffect(() => {
-    const subs = getLevelSubjectIds(caLevel);
-    if (!subs.includes(selectedSubjectFilter)) {
+    const subs = getActiveGroupSubjectIds(caLevel, coursePreference);
+    if (subs.length > 0 && !subs.includes(selectedSubjectFilter)) {
       setSelectedSubjectFilter(subs[0]);
     }
-  }, [caLevel, selectedSubjectFilter]);
+    setDraftConfig((prev) => {
+      const valid = prev.activeSubjectsFilter.filter((s) => subs.includes(s));
+      if (valid.length === prev.activeSubjectsFilter.length && valid.length > 0) {
+        return prev;
+      }
+      return {
+        ...prev,
+        activeSubjectsFilter: valid.length > 0 ? valid : [...subs]
+      };
+    });
+  }, [caLevel, coursePreference, selectedSubjectFilter]);
 
   // Days off / custom hours form state
   const [newExDate, setNewExDate] = useState<string>('');
@@ -962,7 +988,11 @@ export default function AutomatedStudyPlannerWorkbench({
                         },
                         {
                           id: 'group_wise' as SubjectSequencingMode,
-                          title: caLevel === 'foundation' ? 'Papers 1–2, then 3–4' : 'Group I, then Group II'
+                          title: (caLevel === 'foundation' || caLevel === 'cma_foundation')
+                            ? 'Papers 1–2, then 3–4'
+                            : caLevel === 'cma_final'
+                              ? 'Group 3, then Group 4'
+                              : 'Group I, then Group II'
                         },
                         {
                           id: 'consolidated' as SubjectSequencingMode,
@@ -1201,7 +1231,7 @@ export default function AutomatedStudyPlannerWorkbench({
                           : 'bg-white/[0.03] text-slate-300 border-white/10 hover:text-white hover:bg-white/[0.06]'
                       }`}
                     >
-                      <span>{subId}</span>
+                      <span>{getSubjectShortLabel(subId)}</span>
                       <span className={`font-mono text-[11px] tabular-nums ${isSelected ? 'text-amber-300' : 'text-slate-400'}`}>
                         {subStats.activeChapters}
                       </span>
@@ -1232,7 +1262,7 @@ export default function AutomatedStudyPlannerWorkbench({
                   <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" />
                   <input
                     type="text"
-                    placeholder={`Search ${selectedSubjectFilter}...`}
+                    placeholder={`Search ${getSubjectShortLabel(selectedSubjectFilter)}...`}
                     value={chapterSearch}
                     onChange={(e) => setChapterSearch(e.target.value)}
                     className="bg-slate-950/60 backdrop-blur-md border border-white/12 focus:border-amber-400/60 focus:outline-none rounded-xl pl-8 pr-3 py-1.5 text-xs text-white"
@@ -1534,7 +1564,7 @@ export default function AutomatedStudyPlannerWorkbench({
                             : 'bg-white/[0.03] text-slate-300 border-white/10 hover:text-white'
                         }`}
                       >
-                        {subId}
+                        {getSubjectShortLabel(subId)}
                       </button>
                     ))}
                   </div>
@@ -1725,7 +1755,7 @@ export default function AutomatedStudyPlannerWorkbench({
                             : 'bg-white/[0.03] text-slate-300 border-white/10 hover:text-white hover:bg-white/[0.06]'
                         }`}
                       >
-                        <span>{subId}</span>
+                        <span>{getSubjectShortLabel(subId)}</span>
                         <span className={`font-mono text-[11px] tabular-nums ${isSelected ? 'text-amber-300' : 'text-slate-400'}`}>
                           {count}
                         </span>

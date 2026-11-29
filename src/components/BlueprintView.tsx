@@ -4,8 +4,6 @@
  */
 
 import React, { useState } from 'react';
-import { jsPDF } from 'jspdf';
-import html2canvas from 'html2canvas';
 import { exportToPdfEngine } from '../utils/pdfExporter';
 import MathFormula, { parseToLatex } from './MathFormula';
 import { ModalPortal } from './ModalPortal';
@@ -4793,8 +4791,8 @@ export default function BlueprintView({ subjectId, activeTab, bookmarkedSections
               onClick={() => setBlueprintSubTab('summaries')}
               className={`px-4 py-3 text-xs font-semibold uppercase tracking-wider border-b-2 transition-all -mb-px cursor-pointer ${
                 currentSubTab === 'summaries'
-                  ? 'border-indigo-500 text-white font-bold'
-                  : 'border-transparent text-slate-400 hover:text-white'
+                  ? 'border-indigo-500 text-indigo-600 dark:text-white font-bold'
+                  : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               Syllabus Summaries & Diagrams
@@ -4805,8 +4803,8 @@ export default function BlueprintView({ subjectId, activeTab, bookmarkedSections
                 onClick={() => setBlueprintSubTab('formulas')}
                 className={`px-4 py-3 text-xs font-semibold uppercase tracking-wider border-b-2 transition-all -mb-px cursor-pointer ${
                   currentSubTab === 'formulas'
-                    ? 'border-indigo-500 text-white font-bold'
-                    : 'border-transparent text-slate-400 hover:text-white'
+                    ? 'border-indigo-500 text-indigo-600 dark:text-white font-bold'
+                    : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Statutory Formulas ({formulas.length})
@@ -4821,9 +4819,9 @@ export default function BlueprintView({ subjectId, activeTab, bookmarkedSections
             <div className="flex items-center justify-between border-b dark:border-slate-800 border-slate-200/60 pb-2">
               <div className="flex items-center gap-2">
                 <Layers className="h-4 w-4 text-white" />
-                <span className="text-[10px] font-bold text-white text-white uppercase tracking-widest font-mono">Syllabus Index Navigator</span>
+                <span className="text-[10px] font-bold text-white uppercase tracking-widest font-mono">Syllabus Index Navigator</span>
               </div>
-              <span className="text-[10px] font-bold text-white text-white font-mono bg-slate-100 dark:bg-slate-850 px-2 py-0.5 rounded-md">
+              <span className="text-[10px] font-bold text-slate-900 dark:text-white font-mono bg-slate-200 dark:bg-slate-800 px-2 py-0.5 rounded-md">
                 {selectedChapter === 'all' ? 'Showing All' : `Active: Ch ${getCurrentChapterIndex(selectedChapter) + 1}`}
               </span>
             </div>
@@ -4843,7 +4841,7 @@ export default function BlueprintView({ subjectId, activeTab, bookmarkedSections
                   className="flex items-center gap-2 px-3 py-2 bg-white dark:bg-slate-950 border dark:border-slate-800 border-slate-200 rounded-lg shadow-xs focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500 transition-all cursor-text"
                   onClick={() => setIsChapterDropdownOpen(true)}
                 >
-                  <Search className="h-4 w-4 text-white shrink-0" />
+                  <Search className="h-4 w-4 text-slate-700 dark:text-white shrink-0" />
                   <input
                     type="text"
                     value={chapterSearchQuery}
@@ -4852,7 +4850,7 @@ export default function BlueprintView({ subjectId, activeTab, bookmarkedSections
                       setIsChapterDropdownOpen(true);
                     }}
                     placeholder={selectedChapter === 'all' ? "Search or select a chapter..." : `Ch ${getCurrentChapterIndex(selectedChapter) + 1}: ${selectedChapter}`}
-                    className="w-full text-xs font-semibold text-white bg-transparent border-0 outline-none focus:ring-0 p-0 placeholder-white dark:placeholder-white placeholder:text-white dark:placeholder:text-white placeholder:opacity-100"
+                    className="w-full text-xs font-semibold text-slate-900 dark:text-white bg-transparent border-0 outline-none focus:ring-0 p-0 placeholder:text-slate-600 dark:placeholder:text-slate-300 placeholder:opacity-100"
                   />
                   {(chapterSearchQuery || selectedChapter !== 'all') && (
                     <button
@@ -4861,7 +4859,7 @@ export default function BlueprintView({ subjectId, activeTab, bookmarkedSections
                         setChapterSearchQuery('');
                         setSelectedChapter('all');
                       }}
-                      className="p-0.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-white hover:text-white dark:hover:text-white transition-all cursor-pointer"
+                      className="p-0.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-white hover:text-slate-950 dark:hover:text-white transition-all cursor-pointer"
                       title="Clear Selection"
                     >
                       <X className="h-3 w-3" />
@@ -4873,7 +4871,7 @@ export default function BlueprintView({ subjectId, activeTab, bookmarkedSections
                       e.stopPropagation();
                       setIsChapterDropdownOpen(!isChapterDropdownOpen);
                     }}
-                    className="p-0.5 text-white hover:text-white transition-all cursor-pointer"
+                    className="p-0.5 text-slate-700 dark:text-white hover:text-slate-950 dark:hover:text-white transition-all cursor-pointer"
                   >
                     <ChevronDown className="h-4 w-4" />
                   </button>

@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { ClipboardList, Clock } from 'lucide-react';
 import { isLmrModeCurrentlyOn, isTaskEligibleInActiveLmrSprint } from './LmrSprintBoard';
-import { useCALevel, getLevelSubjectIds } from '../data/curriculumLevels';
-import { getLevelScopedKey } from '../utils/levelStorage';
+import { useCALevel } from '../data/curriculumLevels';
+import { getLevelScopedKey, useCoursePreference, getActiveGroupSubjectIds } from '../utils/levelStorage';
 
 interface TaskItem {
   id?: string;
@@ -111,6 +111,29 @@ const SUBJECT_BAR_META: Record<string, { barClass: string; badgeClass: string; t
     badgeClass: 'bg-cyan-500/15 border-cyan-500/35 text-cyan-300',
     textClass: 'text-cyan-400',
   },
+  // CMA Foundation
+  CMAFoundLaw: { barClass: 'bg-purple-500', badgeClass: 'bg-purple-500/15 border-purple-500/35 text-purple-300', textClass: 'text-purple-400' },
+  CMAFoundAcc: { barClass: 'bg-sky-500', badgeClass: 'bg-sky-500/15 border-sky-500/35 text-sky-300', textClass: 'text-sky-400' },
+  CMAFoundMath: { barClass: 'bg-amber-500', badgeClass: 'bg-amber-500/15 border-amber-500/35 text-amber-300', textClass: 'text-amber-400' },
+  CMAFoundEcon: { barClass: 'bg-emerald-500', badgeClass: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300', textClass: 'text-emerald-400' },
+  // CMA Intermediate
+  CMAInterLaw: { barClass: 'bg-purple-500', badgeClass: 'bg-purple-500/15 border-purple-500/35 text-purple-300', textClass: 'text-purple-400' },
+  CMAInterFA: { barClass: 'bg-sky-500', badgeClass: 'bg-sky-500/15 border-sky-500/35 text-sky-300', textClass: 'text-sky-400' },
+  CMAInterTax: { barClass: 'bg-amber-500', badgeClass: 'bg-amber-500/15 border-amber-500/35 text-amber-300', textClass: 'text-amber-400' },
+  CMAInterCost: { barClass: 'bg-emerald-500', badgeClass: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300', textClass: 'text-emerald-400' },
+  CMAInterOMSM: { barClass: 'bg-rose-500', badgeClass: 'bg-rose-500/15 border-rose-500/35 text-rose-300', textClass: 'text-rose-400' },
+  CMAInterCAA: { barClass: 'bg-indigo-500', badgeClass: 'bg-indigo-500/15 border-indigo-500/35 text-indigo-300', textClass: 'text-indigo-400' },
+  CMAInterFMDA: { barClass: 'bg-cyan-500', badgeClass: 'bg-cyan-500/15 border-cyan-500/35 text-cyan-300', textClass: 'text-cyan-400' },
+  CMAInterMA: { barClass: 'bg-teal-500', badgeClass: 'bg-teal-500/15 border-teal-500/35 text-teal-300', textClass: 'text-teal-400' },
+  // CMA Final
+  CMAFinalLaw: { barClass: 'bg-purple-500', badgeClass: 'bg-purple-500/15 border-purple-500/35 text-purple-300', textClass: 'text-purple-400' },
+  CMAFinalSFM: { barClass: 'bg-sky-500', badgeClass: 'bg-sky-500/15 border-sky-500/35 text-sky-300', textClass: 'text-sky-400' },
+  CMAFinalDT: { barClass: 'bg-amber-500', badgeClass: 'bg-amber-500/15 border-amber-500/35 text-amber-300', textClass: 'text-amber-400' },
+  CMAFinalSCM: { barClass: 'bg-emerald-500', badgeClass: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300', textClass: 'text-emerald-400' },
+  CMAFinalCMA: { barClass: 'bg-rose-500', badgeClass: 'bg-rose-500/15 border-rose-500/35 text-rose-300', textClass: 'text-rose-400' },
+  CMAFinalCFR: { barClass: 'bg-indigo-500', badgeClass: 'bg-indigo-500/15 border-indigo-500/35 text-indigo-300', textClass: 'text-indigo-400' },
+  CMAFinalIDT: { barClass: 'bg-cyan-500', badgeClass: 'bg-cyan-500/15 border-cyan-500/35 text-cyan-300', textClass: 'text-cyan-400' },
+  CMAFinalSPBV: { barClass: 'bg-teal-500', badgeClass: 'bg-teal-500/15 border-teal-500/35 text-teal-300', textClass: 'text-teal-400' },
 };
 
 function resolveNormalizedTaskDate(t: TaskItem, fallbackDateStr: string): string {
@@ -131,20 +154,28 @@ const CANONICAL_SUBJECT_LOOKUP: Record<string, string> = Object.keys(SUBJECT_BAR
   return acc;
 }, {} as Record<string, string>);
 
-function resolveTaskSubjectCode(t: TaskItem, fallbackSub: string): string {
+const SUBJECT_TAG_PATTERN = Object.keys(SUBJECT_BAR_META).join('|');
+const SUBJECT_NOTES_REGEX = new RegExp(`Subject:\\s*(${SUBJECT_TAG_PATTERN})\\b`, 'i');
+const SUBJECT_TITLE_REGEX = new RegExp(`\\[\\s*(${SUBJECT_TAG_PATTERN})\\s*\\]`, 'i');
+
+function resolveExplicitTaskSubjectCode(t: TaskItem): string | null {
   if (t.subjectCode && SUBJECT_BAR_META[t.subjectCode]) return t.subjectCode;
   const notesStr = String(t.notes || '');
-  const subMatch = notesStr.match(/Subject:\s*(Accounts|Law|MathStats|Econ|AdvAcc|CorpLaw|Tax|Cost|AuditInter|FMSM|FR|AFM|Audit|DT|IDT|IBS)/i);
+  const subMatch = notesStr.match(SUBJECT_NOTES_REGEX);
   if (subMatch) {
     const found = subMatch[1].toUpperCase();
-    return CANONICAL_SUBJECT_LOOKUP[found] || fallbackSub;
+    if (CANONICAL_SUBJECT_LOOKUP[found]) return CANONICAL_SUBJECT_LOOKUP[found];
   }
-  const titleMatch = String(t.title || '').match(/\[\s*(Accounts|Law|MathStats|Econ|AdvAcc|CorpLaw|Tax|Cost|AuditInter|FMSM|FR|AFM|Audit|DT|IDT|IBS)\s*\]/i);
+  const titleMatch = String(t.title || '').match(SUBJECT_TITLE_REGEX);
   if (titleMatch) {
     const found = titleMatch[1].toUpperCase();
-    return CANONICAL_SUBJECT_LOOKUP[found] || fallbackSub;
+    if (CANONICAL_SUBJECT_LOOKUP[found]) return CANONICAL_SUBJECT_LOOKUP[found];
   }
-  return fallbackSub;
+  return null;
+}
+
+function resolveTaskSubjectCode(t: TaskItem, fallbackSub: string): string {
+  return resolveExplicitTaskSubjectCode(t) || fallbackSub;
 }
 
 function resolveTaskMinutes(t: TaskItem): number {
@@ -173,6 +204,7 @@ export function TasksSummaryBoard({
   onViewMissed
 }: TasksSummaryBoardProps) {
   const caLevel = useCALevel();
+  const coursePreference = useCoursePreference(caLevel);
   const [timeframe, setTimeframe] = useState<'today' | 'week' | 'month'>(defaultTimeframe);
   const [syncTick, setSyncTick] = useState<number>(0);
 
@@ -193,8 +225,9 @@ export function TasksSummaryBoard({
   }, []);
 
   const stats = useMemo(() => {
-    const levelSubjectIds = getLevelSubjectIds(caLevel);
-    const defaultFallbackSub = levelSubjectIds[levelSubjectIds.length - 1] || 'IDT';
+    const levelSubjectIds = getActiveGroupSubjectIds(caLevel, coursePreference);
+    const activeSubjectSet = new Set<string>(levelSubjectIds);
+    const defaultFallbackSub = levelSubjectIds[levelSubjectIds.length - 1] || 'FR';
     const d = new Date();
     const yr = d.getFullYear();
     const mn = String(d.getMonth() + 1).padStart(2, '0');
@@ -216,12 +249,17 @@ export function TasksSummaryBoard({
 
     const lmrActive = isLmrModeCurrentlyOn();
 
-    // Deduplicate tasks and exclude deleted or lapsed non-1.5-day tasks when LMR mode is active
+    // Deduplicate tasks and exclude deleted, out-of-group, or lapsed non-1.5-day tasks when LMR mode is active
     const seenKeys = new Set<string>();
     const normalizedTasks = (Array.isArray(tasks) ? tasks : []).filter((t) => {
       if (!t || (!t.title && !t.cleanTitle)) return false;
       const tDate = resolveNormalizedTaskDate(t, todayStr);
       if (!tDate) return false;
+
+      const explicitSub = resolveExplicitTaskSubjectCode(t);
+      if (explicitSub && !activeSubjectSet.has(explicitSub)) {
+        return false;
+      }
 
       if (lmrActive && !isTaskEligibleInActiveLmrSprint(t)) {
         return false;
@@ -339,7 +377,7 @@ export function TasksSummaryBoard({
       monthPrefix,
       lmrActive
     };
-  }, [tasks, timeframe, syncTick, caLevel]);
+  }, [tasks, timeframe, syncTick, caLevel, coursePreference]);
 
   // SVG Ring geometry (r = 14, circumference = 2 * PI * 14 ≈ 87.96)
   const ringRadius = 14;

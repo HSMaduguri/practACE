@@ -4,7 +4,6 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { jsPDF } from 'jspdf';
 import { exportToPdfEngine } from '../utils/pdfExporter';
 import { 
   X, 
@@ -24,11 +23,14 @@ import {
 } from 'lucide-react';
 import { PracticeAttempt, BookmarkedSection, SubjectId, ChapterSummary } from '../types';
 import BrandMark from './BrandMark';
-const logoImg = '/assets/aistudio/practCA_Logo_photo_e935f99f.png';
-const brandMarkImg = '/assets/aistudio/practCA_Logo_3008a4f9.png';
 import { SUBJECTS_METADATA, CHAPTER_SUMMARIES } from '../data/syllabus';
 import { ModalPortal } from './ModalPortal';
-import { useCALevel, getLevelConfig, getLevelSubjectIds } from '../data/curriculumLevels';
+import { useCALevel, getLevelConfig } from '../data/curriculumLevels';
+import {
+  getActiveGroupSubjectIds,
+  getShortGroupLabelForLevel,
+  useCoursePreference,
+} from '../utils/levelStorage';
 
 const getFlowchartHtmlForPrint = (title: string): string => {
   switch (title) {
@@ -325,9 +327,13 @@ export default function PrintPreview({
   onClose 
 }: PrintPreviewProps) {
   const caLevel = useCALevel();
+  const coursePreference = useCoursePreference(caLevel);
   const levelConfig = getLevelConfig(caLevel);
-  const levelSubjectIds = getLevelSubjectIds(caLevel);
+  const levelSubjectIds = getActiveGroupSubjectIds(caLevel, coursePreference);
   const levelSubjectsSet = new Set<string>(levelSubjectIds);
+  const activeGroupLabel = getShortGroupLabelForLevel(coursePreference, caLevel);
+  const scopedPracticeAttempts = practiceAttempts.filter(a => levelSubjectsSet.has(a.subjectId));
+  const scopedBookmarkedSections = bookmarkedSections.filter(b => levelSubjectsSet.has(b.subjectId));
 
   // Config selection states
   const [includeProgress, setIncludeProgress] = useState(true);
@@ -343,9 +349,9 @@ export default function PrintPreview({
   const [chapterStats, setChapterStats] = useState<Record<string, { total: number; correct: number; accuracy: number; subject: SubjectId }>>({});
 
   useEffect(() => {
-    // 1. Overall stats
-    const total = practiceAttempts.length;
-    const correct = practiceAttempts.filter(a => a.isCorrect).length;
+    // 1. Overall stats (scoped to active group + level)
+    const total = scopedPracticeAttempts.length;
+    const correct = scopedPracticeAttempts.filter(a => a.isCorrect).length;
     const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
     setOverallStats({ total, correct, accuracy });
 
@@ -354,7 +360,7 @@ export default function PrintPreview({
     levelSubjectIds.forEach(key => {
       subBreakdown[key] = { total: 0, correct: 0, accuracy: 0 };
     });
-    practiceAttempts.forEach(attempt => {
+    scopedPracticeAttempts.forEach(attempt => {
       if (subBreakdown[attempt.subjectId]) {
         subBreakdown[attempt.subjectId].total += 1;
         if (attempt.isCorrect) {
@@ -370,7 +376,7 @@ export default function PrintPreview({
 
     // 3. Chapter stats
     const chapBreakdown: Record<string, { total: number; correct: number; accuracy: number; subject: SubjectId }> = {};
-    practiceAttempts.forEach(attempt => {
+    scopedPracticeAttempts.forEach(attempt => {
       const key = `${attempt.subjectId} - ${attempt.chapterName}`;
       if (!chapBreakdown[key]) {
         chapBreakdown[key] = { total: 0, correct: 0, accuracy: 0, subject: attempt.subjectId };
@@ -386,7 +392,7 @@ export default function PrintPreview({
     });
     setChapterStats(chapBreakdown);
 
-    // Default select all available chapters for the active CA level
+    // Default select all available chapters for the active CA level + group
     const initialSelected: Record<string, boolean> = {};
     Object.entries(CHAPTER_SUMMARIES).forEach(([subId, list]) => {
       if (!levelSubjectsSet.has(subId)) return;
@@ -395,7 +401,7 @@ export default function PrintPreview({
       });
     });
     setSelectedChapters(initialSelected);
-  }, [practiceAttempts, caLevel]);
+  }, [practiceAttempts, caLevel, coursePreference]);
 
   // Find weakest chapters
   const weakestChapters = (Object.entries(chapterStats) as [string, { total: number; correct: number; accuracy: number; subject: SubjectId }][])
@@ -859,7 +865,7 @@ export default function PrintPreview({
       <div style="display: flex; align-items: baseline; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-weight: 900; font-size: 24px; line-height: 1; letter-spacing: -0.5px;">
         <span style="color: #ffffff;">pract</span><span style="color: #e5a93c; margin-left: 2px;">CA</span>
       </div>
-      <div style="color: #f1f5f9; font-size: 12px; font-weight: 500;">${levelConfig.shortName} <span style="color: #94a3b8; margin: 0 6px;">|</span> Revision Study Pack</div>
+      <div style="color: #f1f5f9; font-size: 12px; font-weight: 500;">${levelConfig.shortName} · ${activeGroupLabel} <span style="color: #94a3b8; margin: 0 6px;">|</span> Revision Study Pack</div>
     </div>
 
     <!-- 1. METRICS OVERVIEW -->
@@ -946,14 +952,14 @@ export default function PrintPreview({
     ` : ''}
 
     <!-- 3. FAVORITES DECK / BOOKMARKS -->
-    ${includeBookmarks && bookmarkedSections.length > 0 ? `
+    ${includeBookmarks && scopedBookmarkedSections.length > 0 ? `
     <div class="avoid-break">
       <h2 class="section-title">3. Bookmarked statutory Rules & Exemption Codes</h2>
       <p style="font-size: 12px; color: #64748b; margin-top: -10px; margin-bottom: 15px;">
         Selected key statutes preserved for high-frequency offline lookup and legal mapping u/s Direct and Indirect Taxation.
       </p>
       <div class="bookmarks-grid">
-        ${bookmarkedSections.map(sec => `
+        ${scopedBookmarkedSections.map(sec => `
           <div style="border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 15px; background-color: #fafbfc; ${layoutMode === 'condensed' ? 'margin-bottom: 0;' : 'margin-bottom: 12px;'}">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
               <span class="badge" style="background-color: #e0e7ff; color: #3730a3; font-weight: 800; font-family: 'JetBrains Mono';">${sec.subjectId}</span>
@@ -1055,7 +1061,7 @@ export default function PrintPreview({
 
     <!-- FOOTER SIGN-OFF -->
     <div style="margin-top: 32px; border-top: 2px solid #c99e3b; padding-top: 8px; text-align: center; font-size: 11px; font-weight: 700; color: #0f172a; letter-spacing: 0.015em;">
-      practACE — ${levelConfig.shortName} Revision Material
+      practACE — ${levelConfig.shortName}${levelConfig.hasGroups && activeGroupLabel ? ` (${activeGroupLabel})` : ''} Revision Material
     </div>
 
   </div>
@@ -1285,7 +1291,7 @@ export default function PrintPreview({
                   <BrandMark size="xs" showIcon />
                 </div>
                 <div className="text-[11px] font-medium text-slate-100">
-                  {levelConfig.shortName} <span className="text-slate-400 mx-1">|</span> Revision Study Pack
+                  {levelConfig.shortName} · {activeGroupLabel} <span className="text-slate-400 mx-1">|</span> Revision Study Pack
                 </div>
               </div>
 
@@ -1304,7 +1310,7 @@ export default function PrintPreview({
                     </div>
                     <div className="p-2 bg-slate-50 rounded-lg border border-slate-100">
                       <span className="text-[8px] text-slate-400 block uppercase">Evals run</span>
-                      <strong className="text-xs text-slate-800">{Math.ceil(practiceAttempts.length / 5)}</strong>
+                      <strong className="text-xs text-slate-800">{Math.ceil(scopedPracticeAttempts.length / 5)}</strong>
                     </div>
                   </div>
                 </div>
@@ -1329,11 +1335,11 @@ export default function PrintPreview({
               )}
 
               {/* 3. Bookmarks Deck Mockup */}
-              {includeBookmarks && bookmarkedSections.length > 0 && (
+              {includeBookmarks && scopedBookmarkedSections.length > 0 && (
                 <div className="mb-4">
-                  <h5 className="text-[10px] uppercase font-bold text-slate-800 tracking-wider mb-2 border-b border-slate-200 pb-0.5">3. Preserved Exemption Codes ({bookmarkedSections.length})</h5>
+                  <h5 className="text-[10px] uppercase font-bold text-slate-800 tracking-wider mb-2 border-b border-slate-200 pb-0.5">3. Preserved Exemption Codes ({scopedBookmarkedSections.length})</h5>
                   <div className={layoutMode === 'condensed' ? "grid grid-cols-2 gap-2" : "space-y-1"}>
-                    {bookmarkedSections.slice(0, layoutMode === 'condensed' ? 4 : 3).map(sec => (
+                    {scopedBookmarkedSections.slice(0, layoutMode === 'condensed' ? 4 : 3).map(sec => (
                       <div 
                         key={sec.number} 
                         className={layoutMode === 'condensed' 
@@ -1350,9 +1356,9 @@ export default function PrintPreview({
                         </span>
                       </div>
                     ))}
-                    {bookmarkedSections.length > (layoutMode === 'condensed' ? 4 : 3) && (
+                    {scopedBookmarkedSections.length > (layoutMode === 'condensed' ? 4 : 3) && (
                       <div className={`text-[9px] text-slate-400 italic text-center pt-1 ${layoutMode === 'condensed' ? 'col-span-full' : ''}`}>
-                        + {bookmarkedSections.length - (layoutMode === 'condensed' ? 4 : 3)} more saved bookmark entries...
+                        + {scopedBookmarkedSections.length - (layoutMode === 'condensed' ? 4 : 3)} more saved bookmark entries...
                       </div>
                     )}
                   </div>

@@ -41,7 +41,10 @@ import { useCALevel, getLevelSubjectIds } from '../data/curriculumLevels';
 import {
   getLevelScopedKey,
   getClockSlotsStorageKey,
-  getFirestoreTasksCollectionName
+  getFirestoreTasksCollectionName,
+  useCoursePreference,
+  getActiveGroupSubjectIds,
+  isSubjectInActiveGroup
 } from '../utils/levelStorage';
 
 export interface TargetClockSlot {
@@ -389,8 +392,12 @@ export default function Target24HourClock({
   onClose
 }: Target24HourClockProps) {
   const caLevel = useCALevel();
-  const levelSubjectIds = useMemo(() => getLevelSubjectIds(caLevel), [caLevel]);
-  const defaultLevelSub = levelSubjectIds[0] || 'AFM';
+  const coursePreference = useCoursePreference(caLevel);
+  const levelSubjectIds = useMemo(
+    () => getActiveGroupSubjectIds(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
+  const defaultLevelSub = levelSubjectIds[0] || getLevelSubjectIds(caLevel, true)[0] || 'FR';
   const storageKey = getClockSlotsStorageKey(selectedDate, caLevel);
   const { syncVersion, syncTaskCompletion } = useTargetSystemSync({ selectedDate });
 
@@ -460,7 +467,7 @@ export default function Target24HourClock({
   const resolveTargetBoardStatusForSlot = useCallback((slot: TargetClockSlot): 'Completed' | 'In progress' | 'Not started' => {
     const completedKeys = getCompletedTaskKeysSet();
     const sCleanTitle = String(slot.title || '').replace(/\s*\(Part\s*\d+\/\d+\)/gi, '').trim();
-    const subCode = (slot.subjectCode || 'FR') as SubjectId;
+    const subCode = (slot.subjectCode || defaultLevelSub) as SubjectId;
     const canonicalKey =
       getCanonicalChapterKey(subCode, slot.chapterName || sCleanTitle) ||
       slot.chapterName ||
@@ -769,6 +776,11 @@ export default function Target24HourClock({
   const [selectedTargetId, setSelectedTargetId] = useState<string>('');
   const [customTargetTitle, setCustomTargetTitle] = useState<string>('');
   const [customSubject, setCustomSubject] = useState<SubjectId>(defaultLevelSub);
+  useEffect(() => {
+    if (levelSubjectIds.length > 0 && !levelSubjectIds.includes(customSubject)) {
+      setCustomSubject(defaultLevelSub);
+    }
+  }, [levelSubjectIds, customSubject, defaultLevelSub]);
   const [slotStartTime, setSlotStartTime] = useState<string>('09:00');
   const [slotEndTime, setSlotEndTime] = useState<string>('10:30');
   const [slotStartMinutes, setSlotStartMinutes] = useState<number>(540);
@@ -788,13 +800,26 @@ export default function Target24HourClock({
     totalCount: number;
   } | null>(null);
 
-  // Filter available targets to ONLY those that are NOT completed at this point in time (used by system auto-batching)
+  const visibleSlots = useMemo(
+    () => slots.filter((s) => !s.subjectCode || isSubjectInActiveGroup(s.subjectCode, caLevel, coursePreference)),
+    [slots, caLevel, coursePreference]
+  );
+
+  const inactiveGroupSlots = useMemo(
+    () => slots.filter((s) => Boolean(s.subjectCode && !isSubjectInActiveGroup(s.subjectCode, caLevel, coursePreference))),
+    [slots, caLevel, coursePreference]
+  );
+
+  // Filter available targets to ONLY those in the active group and NOT completed at this point in time (used by system auto-batching)
   const incompleteAvailableTasks = useMemo(() => {
     const completedKeys = getCompletedTaskKeysSet();
     const seenNames = new Set<string>();
     const list: any[] = [];
 
     (availableTasks || []).forEach(t => {
+      if (t.subjectCode && !isSubjectInActiveGroup(t.subjectCode, caLevel, coursePreference)) {
+        return;
+      }
       const idKey = (t.id || '').toLowerCase();
       const cleanName = (t.cleanTitle || t.title || '').trim();
       const normName = normalizeKey(cleanName);
@@ -815,7 +840,7 @@ export default function Target24HourClock({
     });
 
     return list;
-  }, [availableTasks, slots, syncVersion]);
+  }, [availableTasks, slots, syncVersion, caLevel, coursePreference]);
 
   // All selectable targets for manual user changes in the Add/Edit Modal (includes both pending and completed targets so the user can edit/schedule any target at free will)
   const selectableModalTasks = useMemo(() => {
@@ -825,6 +850,9 @@ export default function Target24HourClock({
     const completedList: any[] = [];
 
     (availableTasks || []).forEach(t => {
+      if (t.subjectCode && !isSubjectInActiveGroup(t.subjectCode, caLevel, coursePreference)) {
+        return;
+      }
       const idKey = (t.id || '').toLowerCase();
       const cleanName = (t.cleanTitle || t.title || '').trim();
       const normName = normalizeKey(cleanName);
@@ -848,7 +876,7 @@ export default function Target24HourClock({
     });
 
     return [...pendingList, ...completedList];
-  }, [availableTasks, slots, syncVersion]);
+  }, [availableTasks, slots, syncVersion, caLevel, coursePreference]);
 
   // Listen for direct open request from Target Duration Meter or other components
   useEffect(() => {
@@ -856,7 +884,7 @@ export default function Target24HourClock({
       const targetId = e?.detail?.targetId;
       const slotId = e?.detail?.slotId;
       if (slotId) {
-        const foundSlot = slots.find(s => s.id === slotId);
+        const foundSlot = visibleSlots.find(s => s.id === slotId);
         if (foundSlot) {
           handleOpenEditSlotModal(foundSlot);
           return;
@@ -866,7 +894,7 @@ export default function Target24HourClock({
     };
     window.addEventListener('practca_open_assign_clock_slot', handleOpenDirect as EventListener);
     return () => window.removeEventListener('practca_open_assign_clock_slot', handleOpenDirect as EventListener);
-  }, [slots, incompleteAvailableTasks]);
+  }, [visibleSlots, incompleteAvailableTasks]);
 
   // Close expanded or sequence list modal on Escape key
   useEffect(() => {
@@ -886,16 +914,16 @@ export default function Target24HourClock({
     if (!selectedTargetId || selectedTargetId === '__custom__') return null;
     return (
       incompleteAvailableTasks.find(t => (t.id || t.title) === selectedTargetId || normalizeKey(t.cleanTitle || t.title) === normalizeKey(selectedTargetId)) ||
-      (availableTasks || []).find(t => (t.id || t.title) === selectedTargetId || normalizeKey(t.cleanTitle || t.title) === normalizeKey(selectedTargetId)) ||
+      (availableTasks || []).find(t => (!t.subjectCode || isSubjectInActiveGroup(t.subjectCode, caLevel, coursePreference)) && ((t.id || t.title) === selectedTargetId || normalizeKey(t.cleanTitle || t.title) === normalizeKey(selectedTargetId))) ||
       null
     );
-  }, [selectedTargetId, incompleteAvailableTasks, availableTasks]);
+  }, [selectedTargetId, incompleteAvailableTasks, availableTasks, caLevel, coursePreference]);
 
   // Other slots on the clock (excluding ONLY the specific slot being edited, if any)
   const otherSlots = useMemo(() => {
-    if (!editingSlotId) return slots;
-    return slots.filter(s => s.id !== editingSlotId);
-  }, [slots, editingSlotId]);
+    if (!editingSlotId) return visibleSlots;
+    return visibleSlots.filter(s => s.id !== editingSlotId);
+  }, [visibleSlots, editingSlotId]);
 
   // Detect any overlaps between this single slot and other slots on the 24h clock
   const conflictingSlots = useMemo(() => {
@@ -973,12 +1001,12 @@ export default function Target24HourClock({
     }
 
     const defaultDur = 60;
-    const lastSlot = slots.length > 0 ? slots[slots.length - 1] : null;
+    const lastSlot = visibleSlots.length > 0 ? visibleSlots[visibleSlots.length - 1] : null;
     const rawPreferStart = lastSlot
       ? Math.min(1380, lastSlot.endMinutes)
       : dayRationale.estimatedStudyStartMinutes; // Usual study start time analyzed for this weekday
     const preferStart = Math.max(minTodayStart, rawPreferStart);
-    const gap = findNextAvailableGap(slots, defaultDur, preferStart, minTodayStart, selectedDate);
+    const gap = findNextAvailableGap(visibleSlots, defaultDur, preferStart, minTodayStart, selectedDate);
 
     setSlotStartMinutes(gap.startMinutes);
     setSlotEndMinutes(gap.endMinutes);
@@ -1105,7 +1133,7 @@ export default function Target24HourClock({
     autoRipple: boolean = true,
     preserveFlowOrder: boolean = false
   ) => {
-    const validatedSlots = ensureProspectiveSchedule(slots, newSlots, selectedDate, {
+    const validatedSlots = ensureProspectiveSchedule(visibleSlots, newSlots, selectedDate, {
       activeFocusTaskId: activeFocusTask?.title || (activeFocusTask as any)?.id,
       autoSplitRoutineBlockades: true,
       allowManualSlotId: manualSlotId,
@@ -1124,7 +1152,10 @@ export default function Target24HourClock({
           status: isDone ? 'completed' : isSlotRunning ? 'active' : (s.status === 'active' ? 'active' : 'pending')
         };
       });
-    setSlots(sortedSlots);
+    const persistedAllSlots = [...sortedSlots, ...inactiveGroupSlots].sort(
+      (a, b) => a.startMinutes - b.startMinutes
+    );
+    setSlots(persistedAllSlots);
 
     // Consolidate total duration by target name (and targetId) for Target Duration Meter
     // Skip multi-chapter clubbed batch slots so a batch slot's combined duration never overwrites an individual sub-target's duration
@@ -1170,7 +1201,7 @@ export default function Target24HourClock({
     isSyncingFromClockRef.current = true;
     try {
       try {
-        localStorage.setItem(storageKey, JSON.stringify(sortedSlots));
+        localStorage.setItem(storageKey, JSON.stringify(persistedAllSlots));
         const durStorageKey = getLevelScopedKey('practca_task_target_durations', caLevel);
         const rawDur = localStorage.getItem(durStorageKey);
         const durMap = rawDur ? JSON.parse(rawDur) || {} : {};
@@ -1375,7 +1406,7 @@ export default function Target24HourClock({
     let subCode: SubjectId = defaultLevelSub;
     let rel: 'General' | 'Revision' | 'Final Revision' = 'Revision';
 
-    const existingSlotBeingEdited = editingSlotId ? slots.find(s => s.id === editingSlotId) : null;
+    const existingSlotBeingEdited = editingSlotId ? visibleSlots.find(s => s.id === editingSlotId) : null;
 
     if (selectedTaskObj) {
       targetId = selectedTaskObj.id || selectedTaskObj.cleanTitle || selectedTaskObj.title;
@@ -1422,7 +1453,8 @@ export default function Target24HourClock({
           : `mock_task_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       }
       if (!new RegExp(`^\\[\\s*${subCode}\\s*\\]`, 'i').test(titleToUse)) {
-        titleToUse = `[${subCode}] ${titleToUse.replace(/^\[\s*(Accounts|Law|MathStats|Econ|AdvAcc|CorpLaw|Tax|Cost|AuditInter|FMSM|AFM|FR|Audit|DT|IDT|IBS)\s*\]\s*/i, '')}`;
+        const allSubRegex = new RegExp(`^\\[\\s*(${Object.keys(SUBJECT_CHAPTERS).join('|')})\\s*\\]\\s*`, 'i');
+        titleToUse = `[${subCode}] ${titleToUse.replace(allSubRegex, '')}`;
       }
     }
 
@@ -1605,8 +1637,8 @@ export default function Target24HourClock({
 
   // Delete a single distinct slot by its unique `slot.id`
   const handleDeleteSingleSlot = (slotId: string) => {
-    const slotToRemove = slots.find(s => s.id === slotId);
-    const updated = slots.filter(s => s.id !== slotId);
+    const slotToRemove = visibleSlots.find(s => s.id === slotId);
+    const updated = visibleSlots.filter(s => s.id !== slotId);
     const removedNames = slotToRemove ? [slotToRemove.title] : [];
 
     // If this was a Mock Test slot and no other slot references the same target, remove it from Pending Tasks as well
@@ -1639,7 +1671,7 @@ export default function Target24HourClock({
 
   // Quick shift a single distinct slot directly from the clock manager
   const handleQuickShiftSlot = (slotId: string, deltaMinutes: number) => {
-    const slotToShift = slots.find(s => s.id === slotId);
+    const slotToShift = visibleSlots.find(s => s.id === slotId);
     if (!slotToShift) return;
 
     const newStart = Math.max(0, Math.min(1440 - slotToShift.durationMinutes, slotToShift.startMinutes + deltaMinutes));
@@ -1686,7 +1718,7 @@ export default function Target24HourClock({
       } catch (e) {}
     }
 
-    const remaining = slots.filter(s => s.id !== slotId);
+    const remaining = visibleSlots.filter(s => s.id !== slotId);
     const combined = [...remaining, updatedSlot];
 
     const cascadeResult = cascadeSlotsNoOverlap(combined, slotId, selectedDate);
@@ -1949,7 +1981,7 @@ export default function Target24HourClock({
 
   // Reorder slot from `fromIndex` to `toIndex` in the chronological list (User Manual Change -> allowed across full 24h frame including completed slots)
   const handleReorderSlotSequence = (fromIndex: number, toIndex: number) => {
-    const sorted = [...slots].sort((a, b) => a.startMinutes - b.startMinutes);
+    const sorted = [...visibleSlots].sort((a, b) => a.startMinutes - b.startMinutes);
     if (
       fromIndex === toIndex ||
       fromIndex < 0 ||
@@ -1988,7 +2020,7 @@ export default function Target24HourClock({
 
   // Fit all existing slots in their current sequence to the analyzed Weekday + Weekly Rationale Timeline (System Auto-Slotting -> prospective only)
   const handleFitSequenceToDayRationale = () => {
-    const sorted = [...slots].sort((a, b) => a.startMinutes - b.startMinutes);
+    const sorted = [...visibleSlots].sort((a, b) => a.startMinutes - b.startMinutes);
     if (sorted.length === 0) return;
     const rationale = analyzeUserDayRationale(selectedDate);
     const now = new Date();
@@ -2012,7 +2044,7 @@ export default function Target24HourClock({
 
   // Pack all slots in their current list sequence with a uniform gap (System Auto-Slotting -> prospective only)
   const handlePackSlotSequence = (uniformGapMinutes: number = 0) => {
-    const sorted = [...slots].sort((a, b) => a.startMinutes - b.startMinutes);
+    const sorted = [...visibleSlots].sort((a, b) => a.startMinutes - b.startMinutes);
     if (sorted.length === 0) return;
     const now = new Date();
     const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -2038,10 +2070,10 @@ export default function Target24HourClock({
   // automatically splits the chapter into two segments (Part 1 before, Part 2 after the blockade),
   // maintaining the original total study duration for the chapter and leaving past/completed slots untouched.
   const handleApplySmartSplitter = () => {
-    const splitCandidate = applySmartSlotSplitter<TargetClockSlot>(slots, selectedDate, {
+    const splitCandidate = applySmartSlotSplitter<TargetClockSlot>(visibleSlots, selectedDate, {
       activeFocusTaskId: activeFocusTask?.title || (activeFocusTask as any)?.id
     });
-    const validated = ensureProspectiveSchedule<TargetClockSlot>(slots, splitCandidate, selectedDate, {
+    const validated = ensureProspectiveSchedule<TargetClockSlot>(visibleSlots, splitCandidate, selectedDate, {
       activeFocusTaskId: activeFocusTask?.title || (activeFocusTask as any)?.id,
       autoSplitRoutineBlockades: true
     });
@@ -2052,10 +2084,10 @@ export default function Target24HourClock({
 
   // Auto-Batch feature (System Auto-Slotting -> prospective only from current time, follows existing Target Flow sequence):
   const handleAutoBatch90MinBlocks = () => {
-    const restrictionMark = getProspectiveRestrictionMark(slots, selectedDate, activeFocusTask?.title || (activeFocusTask as any)?.id);
+    const restrictionMark = getProspectiveRestrictionMark(visibleSlots, selectedDate, activeFocusTask?.title || (activeFocusTask as any)?.id);
 
     // Freeze completed slots, past/running slots (<= restrictionMark), and manual slots during system auto-batch
-    const preservedSlots = slots.filter(s => {
+    const preservedSlots = visibleSlots.filter(s => {
       const sStart = Number(s.startMinutes) || 0;
       const sEnd = Number(s.endMinutes) || 0;
       return (
@@ -2339,15 +2371,15 @@ export default function Target24HourClock({
   };
 
   const totalAllocatedMinutes = useMemo(() => {
-    return slots.reduce((acc, s) => acc + s.durationMinutes, 0);
-  }, [slots]);
+    return visibleSlots.reduce((acc, s) => acc + s.durationMinutes, 0);
+  }, [visibleSlots]);
   const totalAllocatedHours = (totalAllocatedMinutes / 60).toFixed(1);
   const completedSlotsCount = useMemo(() => {
-    return slots.filter(s => s.status === 'completed').length;
-  }, [slots]);
+    return visibleSlots.filter(s => s.status === 'completed').length;
+  }, [visibleSlots]);
   const totalEarlySavedMinutes = useMemo(() => {
-    return slots.reduce((acc, s) => acc + (s.status === 'completed' && s.earlySavedMinutes ? Number(s.earlySavedMinutes) : 0), 0);
-  }, [slots]);
+    return visibleSlots.reduce((acc, s) => acc + (s.status === 'completed' && s.earlySavedMinutes ? Number(s.earlySavedMinutes) : 0), 0);
+  }, [visibleSlots]);
 
   const handlePullUpPendingSlotsIntoFreedTime = () => {
     const res = repackPendingClockSlotsIntoFreedTime(selectedDate);
@@ -2394,7 +2426,7 @@ export default function Target24HourClock({
     const innerRadius = trackRadius - bandThickness / 2;
     const outerRadius = trackRadius + bandThickness / 2;
 
-    const rawItems = slots.map((s, idx) => {
+    const rawItems = visibleSlots.map((s, idx) => {
       const sAngle = (s.startMinutes / 1440) * 360;
       let eAngle = (s.endMinutes / 1440) * 360;
       if (s.durationMinutes > 0 && eAngle <= sAngle) eAngle += 360;
@@ -2419,7 +2451,7 @@ export default function Target24HourClock({
       const elbowY = naturalCardY + cardHeight / 2;
       const cardX = isRightSide ? elbowX + 4 : elbowX - cardWidth - 4;
 
-      const colorSet = SUBJECT_COLORS[s.subjectCode] || SUBJECT_COLORS.DT;
+      const colorSet = SUBJECT_COLORS[s.subjectCode] || SUBJECT_COLORS[defaultLevelSub] || SUBJECT_COLORS.DT;
       const colorHex = idx % 2 === 1 ? colorSet.altHex : colorSet.hex;
 
       return {
@@ -2519,7 +2551,7 @@ export default function Target24HourClock({
       compactWidth, compactHeight, compactCenterX, compactCenterY, 
       compactTrackRadius, compactBandThickness, compactCardWidth, compactCardHeight, false
     );
-  }, [slots]);
+  }, [visibleSlots, defaultLevelSub]);
 
   // Expanded layout configuration (Modal: 780 x 420 — matches Expanded Actuals 420px block & clock ring size)
   const expandedWidth = 780;
@@ -2536,7 +2568,7 @@ export default function Target24HourClock({
       expandedWidth, expandedHeight, expandedCenterX, expandedCenterY, 
       expandedTrackRadius, expandedBandThickness, expandedCardWidth, expandedCardHeight, true
     );
-  }, [slots]);
+  }, [visibleSlots, defaultLevelSub]);
 
   // Side-by-Side Comparison layout configuration (540 x 340 — identical to Main & Actuals Compare)
   const compareWidth = 540;
@@ -2553,11 +2585,11 @@ export default function Target24HourClock({
       compareWidth, compareHeight, compareCenterX, compareCenterY,
       compareTrackRadius, compareBandThickness, compareCardWidth, compareCardHeight, false
     );
-  }, [slots]);
+  }, [visibleSlots, defaultLevelSub]);
 
   // Comparison metrics between Plan (Target Clock) and Actuals (Daily Balance Clock)
   const comparisonStats = useMemo(() => {
-    const plannedMins = slots.reduce((acc, s) => acc + s.durationMinutes, 0);
+    const plannedMins = visibleSlots.reduce((acc, s) => acc + s.durationMinutes, 0);
     const actualStudyMins = balanceData?.totalStudyMinutes || 0;
     const varianceMins = actualStudyMins - plannedMins;
     const adherenceRate = plannedMins > 0 
@@ -2566,7 +2598,7 @@ export default function Target24HourClock({
 
     const validSubs: SubjectId[] = levelSubjectIds;
     const subjectBreakdown = validSubs.map(sub => {
-      const subPlanned = slots
+      const subPlanned = visibleSlots
         .filter(s => s.subjectCode === sub)
         .reduce((acc, s) => acc + s.durationMinutes, 0);
 
@@ -2599,7 +2631,7 @@ export default function Target24HourClock({
       adherenceRate,
       subjectBreakdown
     };
-  }, [slots, balanceData, levelSubjectIds]);
+  }, [visibleSlots, balanceData, levelSubjectIds]);
 
   // Balance Clock SVG Dial Renderer (Actuals)
   const renderBalanceDialSvg = (
@@ -3175,7 +3207,7 @@ export default function Target24HourClock({
 
   // Hybrid 24-Hour Sequence Manager (Static Target Board status + Edit Time Frame & Delete Slot only)
   const renderSequentialSlotManager = (isCompactViewport: boolean = false, isModal: boolean = false) => {
-    const orderedSlots = [...slots].sort((a, b) => a.startMinutes - b.startMinutes);
+    const orderedSlots = [...visibleSlots].sort((a, b) => a.startMinutes - b.startMinutes);
 
     if (orderedSlots.length === 0) {
       return (
@@ -3234,7 +3266,7 @@ export default function Target24HourClock({
           }`}
         >
           {orderedSlots.map((slot, index) => {
-            const colors = SUBJECT_COLORS[slot.subjectCode] || SUBJECT_COLORS.DT;
+            const colors = SUBJECT_COLORS[slot.subjectCode] || SUBJECT_COLORS[defaultLevelSub] || SUBJECT_COLORS.DT;
             const boardStatus = slotStatuses[index] || 'Not started';
 
             return (
@@ -3342,7 +3374,7 @@ export default function Target24HourClock({
                 </h3>
                 <p className="text-[10px] text-slate-400 font-mono mt-0.5 leading-normal truncate">
                   {activeDialTab === 'plan'
-                    ? `${slots.length} scheduled slot${slots.length === 1 ? '' : 's'} (${completedSlotsCount} done) • ${totalAllocatedHours} hrs planned for ${selectedDate}`
+                    ? `${visibleSlots.length} scheduled slot${visibleSlots.length === 1 ? '' : 's'} (${completedSlotsCount} done) • ${totalAllocatedHours} hrs planned for ${selectedDate}`
                     : `${comparisonStats.actualStudyMins}m studied • ${balanceData?.clockSegments?.length || 0} active intervals for ${selectedDate}`}
                 </p>
               </div>
@@ -3500,7 +3532,7 @@ export default function Target24HourClock({
                   title="Open Target Sequence pop-up to view, reorder, and run scheduled targets"
                 >
                   <ListOrdered className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                  <span>Target Sequence ({slots.length})</span>
+                  <span>Target Sequence ({visibleSlots.length})</span>
                 </button>
                 { sequenceFeedback && (
                   <div className="absolute top-1.5 left-1.5 z-20 px-2 py-1 rounded bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 text-[9px] font-mono font-bold shadow-md">
@@ -3554,9 +3586,9 @@ export default function Target24HourClock({
                     </h3>
                     <p className="text-[10px] sm:text-xs text-slate-400 font-mono mt-0.5">
                       {expandedModalTab === 'compare' 
-                        ? `Comparing Plan (${slots.length} slots, ${totalAllocatedHours} hrs) vs Actuals (${comparisonStats.actualStudyMins}m studied) for ${selectedDate}`
+                        ? `Comparing Plan (${visibleSlots.length} slots, ${totalAllocatedHours} hrs) vs Actuals (${comparisonStats.actualStudyMins}m studied) for ${selectedDate}`
                         : expandedModalTab === 'plan'
-                          ? `${slots.length} distinct slots scheduled • ${totalAllocatedHours} hrs total for ${selectedDate}`
+                          ? `${visibleSlots.length} distinct slots scheduled • ${totalAllocatedHours} hrs total for ${selectedDate}`
                           : `${comparisonStats.actualStudyMins}m studied • ${selectedDate}`}
                     </p>
                   </div>
@@ -3685,7 +3717,7 @@ export default function Target24HourClock({
                           </h4>
                         </div>
                         <span className="text-[10px] font-mono text-slate-400 shrink-0">
-                          {slots.length} slots • {Math.floor(comparisonStats.plannedMins / 60)}h {comparisonStats.plannedMins % 60}m
+                          {visibleSlots.length} slots • {Math.floor(comparisonStats.plannedMins / 60)}h {comparisonStats.plannedMins % 60}m
                         </span>
                       </div>
                       <div className="w-full h-[340px] min-h-[340px] max-h-[340px] relative flex items-center justify-center">
@@ -4073,7 +4105,7 @@ export default function Target24HourClock({
                 {editingSlotId ? (
                   <div className="p-3 bg-slate-950 border border-slate-850 rounded-2xl flex items-center justify-between gap-2.5 text-xs font-mono">
                     <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <span className={`px-2 py-0.5 rounded-lg text-[9.5px] font-bold border shrink-0 ${(SUBJECT_COLORS[customSubject] || SUBJECT_COLORS.DT).bg} ${(SUBJECT_COLORS[customSubject] || SUBJECT_COLORS.DT).text} ${(SUBJECT_COLORS[customSubject] || SUBJECT_COLORS.DT).border}`}>
+                      <span className={`px-2 py-0.5 rounded-lg text-[9.5px] font-bold border shrink-0 ${(SUBJECT_COLORS[customSubject] || SUBJECT_COLORS[defaultLevelSub] || SUBJECT_COLORS.DT).bg} ${(SUBJECT_COLORS[customSubject] || SUBJECT_COLORS[defaultLevelSub] || SUBJECT_COLORS.DT).text} ${(SUBJECT_COLORS[customSubject] || SUBJECT_COLORS[defaultLevelSub] || SUBJECT_COLORS.DT).border}`}>
                         {selectedTaskObj?.subjectCode || customSubject}
                       </span>
                       <span className="font-bold text-white truncate">
@@ -4098,7 +4130,7 @@ export default function Target24HourClock({
                       >
                         {selectableModalTasks.map((t, idx) => (
                           <option key={`${t.id || t.title || 'task'}_${idx}`} value={t.id || t.title} className="bg-slate-950 text-slate-200">
-                            [{t.subjectCode || 'AFM'}] {t.cleanTitle || t.title}{t._isCompletedTarget ? ' [✓ Done]' : ''}
+                            [{t.subjectCode || defaultLevelSub}] {t.cleanTitle || t.title}{t._isCompletedTarget ? ' [✓ Done]' : ''}
                           </option>
                         ))}
                         <option value="__custom__" className="bg-slate-950 text-cyan-300 font-bold">

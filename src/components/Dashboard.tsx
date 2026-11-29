@@ -41,9 +41,15 @@ import {
   CheckCheck,
   RefreshCw
 } from 'lucide-react';
-import { SubjectId, PracticeAttempt, BookmarkedSection, FocusSession } from '../types';
-import { CALevel, CA_CURRICULUM_LEVELS, getSelectedCALevel, setSelectedCALevel, getLevelSubjectIds } from '../data/curriculumLevels';
-import { getLevelScopedKey } from '../utils/levelStorage';
+import { SubjectId, PracticeAttempt, BookmarkedSection, FocusSession, getSubjectShortLabel } from '../types';
+import { CALevel, CA_CURRICULUM_LEVELS, useCALevel } from '../data/curriculumLevels';
+import {
+  getLevelScopedKey,
+  getActiveGroupSubjectIds,
+  getActiveGroupSubjectSpecs,
+  getShortGroupLabelForLevel,
+  useCoursePreference,
+} from '../utils/levelStorage';
 import { formatStaticDuration } from '../utils/timeFormat';
 import { syncTaskCompletionAcrossAllLinks, normalizeKey } from '../utils/taskCompletionSync';
 import { SUBJECTS_METADATA, CHAPTER_SUMMARIES } from '../data/syllabus';
@@ -52,10 +58,7 @@ import { User } from 'firebase/auth';
 import { db } from '../lib/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import BrandMark from './BrandMark';
-const logoImg = '/assets/aistudio/practCA_Logo_photo_e935f99f.png';
-const brandMarkImg = '/assets/aistudio/practCA_Logo_3008a4f9.png';
 import PrintPreview from './PrintPreview';
-import StudyStreak from './StudyStreak';
 import { ModalPortal } from './ModalPortal';
 import { 
   ResponsiveContainer, 
@@ -613,8 +616,22 @@ export default function Dashboard({
   examDate,
   onStartQuickStudy
 }: DashboardProps) {
+  const caLevel = useCALevel();
+  const coursePreference = useCoursePreference(caLevel);
+  const levelConfig = CA_CURRICULUM_LEVELS[caLevel];
+  const levelSubjectIds = useMemo(
+    () => getActiveGroupSubjectIds(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
+  const levelSubjectSet = useMemo(() => new Set<string>(levelSubjectIds), [levelSubjectIds]);
+  const levelShortName = levelConfig?.shortName || 'CA Final';
+  const activeGroupLabel = useMemo(
+    () => (levelConfig?.hasGroups ? getShortGroupLabelForLevel(coursePreference, caLevel) : ''),
+    [levelConfig, coursePreference, caLevel]
+  );
+
   const handleTriggerQuickStudy = useCallback(() => {
-    const subjects: SubjectId[] = ['FR', 'AFM', 'Audit', 'DT', 'IDT', 'IBS'];
+    const subjects: SubjectId[] = levelSubjectIds;
     const pool: { subjectCode: SubjectId; chapterName: string; subTopicTitle: string }[] = [];
 
     subjects.forEach((subId) => {
@@ -636,7 +653,7 @@ export default function Dashboard({
 
     if (pool.length === 0) {
       subjects.forEach((subId) => {
-        const chapters = SUBJECTS_METADATA[subId]?.chapters || [];
+        const chapters = SUBJECT_CHAPTERS[subId] || SUBJECTS_METADATA[subId]?.chapters || [];
         chapters.forEach((chapName) => {
           pool.push({
             subjectCode: subId,
@@ -647,10 +664,12 @@ export default function Dashboard({
       });
     }
 
+    const fallbackSub = subjects[0] || ('FR' as SubjectId);
+    const fallbackChap = (SUBJECT_CHAPTERS[fallbackSub] || SUBJECTS_METADATA[fallbackSub]?.chapters || [])[0] || 'Core Syllabus Revision';
     const picked = pool[Math.floor(Math.random() * pool.length)] || {
-      subjectCode: 'FR' as SubjectId,
-      chapterName: 'Ind AS 115 Revenue',
-      subTopicTitle: 'Five-Step Revenue Recognition Model',
+      subjectCode: fallbackSub,
+      chapterName: fallbackChap,
+      subTopicTitle: fallbackChap,
     };
 
     const durationMinutes = 10;
@@ -698,7 +717,7 @@ export default function Dashboard({
       } catch (e) {}
       setView?.('pomodora');
     }
-  }, [onStartQuickStudy, setView]);
+  }, [levelSubjectIds, onStartQuickStudy, setView]);
   const [dashboardSubTab, setDashboardSubTab] = useState<'overview' | 'roadmap'>('overview');
   const [subjectStats, setSubjectStats] = useState<Record<string, { total: number; correct: number; accuracy: number }>>({});
   const [overallStats, setOverallStats] = useState({ total: 0, correct: 0, accuracy: 0 });
@@ -805,10 +824,6 @@ export default function Dashboard({
     };
   }, []);
 
-  // Read-only Schedule & Curriculum Level Presentation State
-  const [caLevel, setCaLevel] = useState<CALevel>(() => getSelectedCALevel());
-  const levelSubjectIds = useMemo(() => getLevelSubjectIds(caLevel), [caLevel]);
-
   useEffect(() => {
     if (selectedRevisionSubject !== 'All' && !levelSubjectIds.includes(selectedRevisionSubject as SubjectId)) {
       setSelectedRevisionSubject(levelSubjectIds[0] || 'All');
@@ -834,8 +849,7 @@ export default function Dashboard({
         }
       } catch (e) {}
     };
-    const handleLevel = (e: any) => {
-      if (e.detail?.level) setCaLevel(prev => prev === e.detail.level ? prev : e.detail.level);
+    const handleLevel = () => {
       handleUpdate();
       setPomoLogsVersion(v => v + 1);
     };
@@ -851,6 +865,29 @@ export default function Dashboard({
     };
   }, []);
 
+  const scopedPracticeAttempts = useMemo(
+    () => (practiceAttempts || []).filter((a) => levelSubjectSet.has(a.subjectId)),
+    [practiceAttempts, levelSubjectSet]
+  );
+
+  const scopedFocusSessions = useMemo(
+    () =>
+      (focusSessions || []).filter(
+        (s) => s.sessionType === 'break' || s.sessionType === 'routine' || !s.subjectId || levelSubjectSet.has(s.subjectId)
+      ),
+    [focusSessions, levelSubjectSet]
+  );
+
+  const scopedBookmarkedSections = useMemo(
+    () => (bookmarkedSections || []).filter((b) => levelSubjectSet.has(b.subjectId)),
+    [bookmarkedSections, levelSubjectSet]
+  );
+
+  const scopedDashboardTasks = useMemo(
+    () => (dashboardTasks || []).filter((t: any) => !t?.subjectCode || levelSubjectSet.has(t.subjectCode)),
+    [dashboardTasks, levelSubjectSet]
+  );
+
   const todayStr = useMemo(() => {
     const d = new Date();
     const year = d.getFullYear();
@@ -860,18 +897,18 @@ export default function Dashboard({
   }, []);
 
   const overdueDashboardTasks = useMemo(() => {
-    return dashboardTasks.filter((t: any) => {
+    return scopedDashboardTasks.filter((t: any) => {
       const taskDate = (t.due || t.taskDate || '').split('T')[0];
       return taskDate && taskDate < todayStr && t.status === 'needsAction' && !t.completed;
     });
-  }, [dashboardTasks, todayStr]);
+  }, [scopedDashboardTasks, todayStr]);
 
   const todayDashboardTasks = useMemo(() => {
-    return dashboardTasks.filter((t: any) => {
+    return scopedDashboardTasks.filter((t: any) => {
       const taskDate = (t.due || t.taskDate || '').split('T')[0];
       return taskDate === todayStr;
     });
-  }, [dashboardTasks, todayStr]);
+  }, [scopedDashboardTasks, todayStr]);
 
   const todayPendingTasks = useMemo(() => {
     return todayDashboardTasks.filter((t: any) => t.status === 'needsAction' && !t.completed);
@@ -882,9 +919,9 @@ export default function Dashboard({
   }, [todayDashboardTasks]);
 
   const rechartsTrendData = useMemo(() => {
-    if (practiceAttempts.length === 0) return [];
+    if (scopedPracticeAttempts.length === 0) return [];
 
-    const chronologicalAttempts = [...practiceAttempts].sort(
+    const chronologicalAttempts = [...scopedPracticeAttempts].sort(
       (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
     );
 
@@ -922,7 +959,7 @@ export default function Dashboard({
 
       return dataPoint;
     });
-  }, [practiceAttempts, levelSubjectIds]);
+  }, [scopedPracticeAttempts, levelSubjectIds]);
 
   const last7DaysFocusData = useMemo(() => {
     const days = [];
@@ -954,8 +991,11 @@ export default function Dashboard({
       const dateStrYYYYMMDD = getYYYYMMDD(date);
       const label = date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
       
-      // Filter Ledger Logs for this specific day
+      // Filter Ledger Logs for this specific day (ignoring study logs for inactive groups)
       const dayLedger = ledgerLogs.filter(log => {
+        if (log.mode === 'study' && log.subjectId && !levelSubjectSet.has(log.subjectId)) {
+          return false;
+        }
         const lDate = log.date || (log.startTime ? getYYYYMMDD(new Date(log.startTime)) : '');
         return lDate === dateStrYYYYMMDD;
       });
@@ -964,8 +1004,8 @@ export default function Dashboard({
       let breakRoutineMins = 0;
       let sleepMins = 0;
 
-      // Filter focusSessions (synced) as fallback/reference
-      const daySessions = (focusSessions || []).filter(s => {
+      // Filter scopedFocusSessions (synced) as fallback/reference
+      const daySessions = (scopedFocusSessions || []).filter(s => {
         if (!s.timestamp) return false;
         return new Date(s.timestamp).toDateString() === dateStr;
       });
@@ -1025,7 +1065,7 @@ export default function Dashboard({
         breakSessionsCount: breakSessions.length + routineSessions.length
       };
     });
-  }, [focusSessions, sleepSessions, pomoLogsVersion]);
+  }, [scopedFocusSessions, sleepSessions, pomoLogsVersion, levelSubjectSet]);
 
   // Helper for outlier-filtering daily averages
   const calculateCleanDailyAverage = useCallback((sessions: FocusSession[], daysCount: number) => {
@@ -1087,8 +1127,8 @@ export default function Dashboard({
     };
   }, []);
 
-  const weeklyPace = useMemo(() => calculateCleanDailyAverage(focusSessions, 7), [focusSessions, calculateCleanDailyAverage]);
-  const monthlyPace = useMemo(() => calculateCleanDailyAverage(focusSessions, 30), [focusSessions, calculateCleanDailyAverage]);
+  const weeklyPace = useMemo(() => calculateCleanDailyAverage(scopedFocusSessions, 7), [scopedFocusSessions, calculateCleanDailyAverage]);
+  const monthlyPace = useMemo(() => calculateCleanDailyAverage(scopedFocusSessions, 30), [scopedFocusSessions, calculateCleanDailyAverage]);
 
   const studyTimeByWindow = useMemo(() => {
     const windows = {
@@ -1098,7 +1138,7 @@ export default function Dashboard({
       Night: 0
     };
 
-    (focusSessions || []).forEach(s => {
+    (scopedFocusSessions || []).forEach(s => {
       if (!s.timestamp || s.sessionType === 'break' || s.sessionType === 'routine') return;
       try {
         const date = new Date(s.timestamp);
@@ -1118,7 +1158,7 @@ export default function Dashboard({
     });
 
     return windows;
-  }, [focusSessions]);
+  }, [scopedFocusSessions]);
 
   const peakWindow = useMemo(() => {
     let maxWindow = "None";
@@ -1148,7 +1188,7 @@ export default function Dashboard({
     let totalStudyMinutes = 0;
     let totalBreakMinutes = 0;
 
-    (focusSessions || []).forEach(s => {
+    (scopedFocusSessions || []).forEach(s => {
       if (!s.timestamp || s.sessionType === 'routine') return;
       if (s.sessionType === 'break') {
         totalBreakMinutes += s.duration || 0;
@@ -1171,13 +1211,13 @@ export default function Dashboard({
       totalStudyMinutes,
       totalBreakMinutes
     };
-  }, [focusSessions]);
+  }, [scopedFocusSessions]);
 
   const last30DaysStudyData = useMemo(() => {
     const dataset = [];
     const today = new Date();
     
-    const { cleanAvg } = calculateCleanDailyAverage(focusSessions, 30);
+    const { cleanAvg } = calculateCleanDailyAverage(scopedFocusSessions, 30);
     const threshold = 0.5 * cleanAvg;
 
     for (let i = 29; i >= 0; i--) {
@@ -1186,7 +1226,7 @@ export default function Dashboard({
       const dateStr = d.toDateString();
       const dateLabel = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-      const daySessions = (focusSessions || []).filter(s => {
+      const daySessions = (scopedFocusSessions || []).filter(s => {
         if (!s.timestamp || s.sessionType === 'break' || s.sessionType === 'routine') return false;
         return new Date(s.timestamp).toDateString() === dateStr;
       });
@@ -1210,7 +1250,7 @@ export default function Dashboard({
       });
     }
     return dataset;
-  }, [focusSessions, calculateCleanDailyAverage]);
+  }, [scopedFocusSessions, calculateCleanDailyAverage]);
 
   const selectedPaceStudyData = useMemo(() => {
     const dataset = [];
@@ -1259,7 +1299,7 @@ export default function Dashboard({
     dates.forEach(d => {
       const dateStr = d.toDateString();
       const dateLabel = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      const daySessions = (focusSessions || []).filter(s => {
+      const daySessions = (scopedFocusSessions || []).filter(s => {
         if (!s.timestamp || s.sessionType === 'break' || s.sessionType === 'routine') return false;
         return new Date(s.timestamp).toDateString() === dateStr;
       });
@@ -1296,7 +1336,7 @@ export default function Dashboard({
     });
 
     return { dataset, cleanAvg };
-  }, [focusSessions, paceTimeframe]);
+  }, [scopedFocusSessions, paceTimeframe]);
 
   const recentDaysAudit = useMemo(() => {
     return [...last30DaysStudyData].slice(-10).reverse();
@@ -1504,14 +1544,14 @@ export default function Dashboard({
       console.error("Error reading practca_pomo_logs for subject distribution", e);
     }
 
-    // 2. Process focusSessions (synced sessions or prop data)
-    (focusSessions || []).forEach(s => {
+    // 2. Process scopedFocusSessions (synced sessions or prop data)
+    (scopedFocusSessions || []).forEach(s => {
       if (!s.timestamp || s.sessionType === 'break' || s.sessionType === 'routine') return;
       if (s.id && countedSessionIds.has(s.id)) return;
       const sessionDate = new Date(s.timestamp);
       if (isDateInSelectedTimeframe(sessionDate)) {
         const subId = s.subjectId;
-        if (subId && subjectStats[subId]) {
+        if (subId && levelSubjectSet.has(subId) && subjectStats[subId]) {
           subjectStats[subId].minutes += s.duration || 0;
           subjectStats[subId].sessionsCount += 1;
           if (s.id) countedSessionIds.add(s.id);
@@ -1591,7 +1631,7 @@ export default function Dashboard({
       return {
         id,
         subjectId: id,
-        name: id,
+        name: getSubjectShortLabel(id),
         fullName: metadata?.fullName || id,
         minutes: mins,
         hours,
@@ -1646,7 +1686,7 @@ export default function Dashboard({
       weekRangeFormatted,
       timeframeLabel
     };
-  }, [focusSessions, dailyGoalMinutes, pomoLogsVersion, subjectHourlyTargets, subjectTargetTimeframe, levelSubjectIds]);
+  }, [scopedFocusSessions, dailyGoalMinutes, pomoLogsVersion, subjectHourlyTargets, subjectTargetTimeframe, levelSubjectIds, levelSubjectSet]);
 
   const weeklySubjectFocusData = useMemo(() => {
     return weeklySubjectStudySummary.chartData.map(item => ({
@@ -1686,10 +1726,11 @@ export default function Dashboard({
       return chapterMap[key];
     };
 
-    // 1. Process focusSessions
-    (focusSessions || []).forEach(s => {
+    // 1. Process scopedFocusSessions
+    (scopedFocusSessions || []).forEach(s => {
       if (s.sessionType === 'break' || s.sessionType === 'routine' || !s.duration) return;
-      const subId = (s.subjectId || 'FR') as SubjectId;
+      const subId = (s.subjectId || levelSubjectIds[0] || 'FR') as SubjectId;
+      if (!levelSubjectSet.has(subId)) return;
       let chName = s.chapterName;
 
       if (!chName || chName === 'General / Entire Subject') {
@@ -1726,6 +1767,7 @@ export default function Dashboard({
           logs.forEach((log: any) => {
             if (!log.subjectId || !log.chapterName || !log.durationMinutes) return;
             const subId = log.subjectId as SubjectId;
+            if (!levelSubjectSet.has(subId)) return;
             const chName = log.chapterName;
             const hours = (log.durationMinutes || 0) / 60;
             const entry = getEntry(subId, chName);
@@ -1872,7 +1914,7 @@ export default function Dashboard({
       chaptersCovered: resultList.filter(r => r.totalHours > 0).length,
       topChapter: resultList.length > 0 ? [...resultList].sort((a, b) => b.totalHours - a.totalHours)[0] : null
     };
-  }, [focusSessions, selectedRevisionSubject, chapterSortMode, filterOnlyWithHours, levelSubjectIds]);
+  }, [scopedFocusSessions, selectedRevisionSubject, chapterSortMode, filterOnlyWithHours, levelSubjectIds, levelSubjectSet]);
 
   const subjectPerformanceData = useMemo(() => {
     const subjects: SubjectId[] = levelSubjectIds;
@@ -1950,10 +1992,10 @@ export default function Dashboard({
 
   useEffect(() => {
     calculateMetrics();
-  }, [practiceAttempts]);
+  }, [scopedPracticeAttempts]);
 
   const calculateMetrics = () => {
-    if (practiceAttempts.length === 0) {
+    if (scopedPracticeAttempts.length === 0) {
       setOverallStats({ total: 0, correct: 0, accuracy: 0 });
       setSubjectStats({});
       setChapterStats({});
@@ -1962,8 +2004,8 @@ export default function Dashboard({
     }
 
     // Overall
-    const total = practiceAttempts.length;
-    const correct = practiceAttempts.filter(a => a.isCorrect).length;
+    const total = scopedPracticeAttempts.length;
+    const correct = scopedPracticeAttempts.filter(a => a.isCorrect).length;
     const accuracy = Math.round((correct / total) * 100);
     setOverallStats({ total, correct, accuracy });
 
@@ -1973,7 +2015,7 @@ export default function Dashboard({
       subBreakdown[key] = { total: 0, correct: 0, accuracy: 0 };
     });
 
-    practiceAttempts.forEach(attempt => {
+    scopedPracticeAttempts.forEach(attempt => {
       if (!subBreakdown[attempt.subjectId]) {
         subBreakdown[attempt.subjectId] = { total: 0, correct: 0, accuracy: 0 };
       }
@@ -1991,7 +2033,7 @@ export default function Dashboard({
 
     // Chapter weakness breakdown
     const chapBreakdown: Record<string, { total: number; correct: number; accuracy: number; subject: SubjectId }> = {};
-    practiceAttempts.forEach(attempt => {
+    scopedPracticeAttempts.forEach(attempt => {
       const key = `${attempt.subjectId} - ${attempt.chapterName}`;
       if (!chapBreakdown[key]) {
         chapBreakdown[key] = { total: 0, correct: 0, accuracy: 0, subject: attempt.subjectId };
@@ -2011,7 +2053,7 @@ export default function Dashboard({
     // Over time trend (Grouped by date)
     const dateGroups: Record<string, { total: number; correct: number }> = {};
     // Sort chronological first
-    const sorted = [...practiceAttempts].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+    const sorted = [...scopedPracticeAttempts].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
     
     sorted.forEach(attempt => {
       const dateStr = new Date(attempt.timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -2049,24 +2091,14 @@ export default function Dashboard({
           id="dashboard-title-card"
           className="locked-internal-header-card flex flex-col xl:flex-row xl:items-center justify-between gap-4 px-5 py-5 sm:px-7 sm:py-6 rounded-2xl bg-gradient-to-r from-[#0c223b] via-[#132d4c] to-[#172840] border border-sky-400/55 ring-1 ring-white/[0.06] text-white relative overflow-hidden"
         >
-          {/* Top Luminous Sky-Amber-Emerald Hairline */}
-          <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-sky-400 via-amber-400 to-emerald-400 opacity-90 pointer-events-none" />
-          <div className="absolute -top-10 right-16 w-44 h-20 bg-sky-400/10 rounded-full blur-2xl pointer-events-none" />
-
           <div className="relative z-10 space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-sky-400/30 to-cyan-500/15 border border-sky-300/60 shadow-[0_0_14px_rgba(56,189,248,0.28)] flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-sky-400/30 to-cyan-500/15 border border-sky-300/60 flex items-center justify-center shrink-0">
                 <BarChart3 className="h-5 w-5 text-sky-200" />
               </div>
-              <h1 className="text-xl sm:text-2xl font-display font-black text-white tracking-tight drop-shadow-xs">
+              <h1 className="text-xl sm:text-2xl font-display font-black text-white tracking-tight">
                 Dashboard
               </h1>
-              <span className="px-2.5 py-0.5 rounded-md bg-amber-500/18 border border-amber-400/45 text-[10.5px] font-mono font-extrabold uppercase tracking-wider text-amber-300">
-                {CA_CURRICULUM_LEVELS[caLevel]?.shortName || 'CA Final'}
-              </span>
-              <span className="px-2.5 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/35 text-[10.5px] font-mono font-bold text-sky-200 hidden sm:inline">
-                Executive Telemetry
-              </span>
             </div>
           </div>
 
@@ -2111,7 +2143,7 @@ export default function Dashboard({
                 id="dashboard-quick-study-btn"
                 type="button"
                 onClick={handleTriggerQuickStudy}
-                title="Start a 10-minute high-intensity focus block for a randomly selected CA Final sub-topic"
+                title={`Start a 10-minute high-intensity focus block for a randomly selected ${levelShortName}${activeGroupLabel ? ` (${activeGroupLabel})` : ''} sub-topic`}
                 className="header-diminish-btn flex items-center justify-center gap-1.5 h-8.5 sm:h-8 w-full sm:w-auto px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 border border-amber-200 text-xs font-black cursor-pointer transition-all whitespace-nowrap shrink-0 shadow-[0_0_14px_rgba(245,158,11,0.3)]"
               >
                 <Zap className="h-3.5 w-3.5 shrink-0 fill-current" />
@@ -2516,13 +2548,7 @@ export default function Dashboard({
             </div>
           </div>
 
-          {/* Row 3: Consistency Calendar & Study Streak (Read-Only Presentation) */}
-          <StudyStreak
-            focusSessions={focusSessions}
-            dailyGoalMinutes={dailyGoalMinutes}
-          />
-
-          {/* Row 4: CA Final Subject Study Hours & Target Progress (Read-Only Presentation) */}
+          {/* Row 4: Subject Study Hours & Target Progress (Read-Only Presentation) */}
           <motion.div
             variants={itemVariants}
             id="weekly-subject-hours-distribution-chart-card"
@@ -2534,7 +2560,7 @@ export default function Dashboard({
                 <div className="flex items-center gap-2">
                   <PieChartIcon className="h-5 w-5 text-cav-accent shrink-0" />
                   <h3 className="font-display font-bold text-white text-base">
-                    CA Final Subject Study Hours &amp; Target Progress
+                    {levelShortName}{activeGroupLabel ? ` (${activeGroupLabel})` : ''} Subject Study Hours &amp; Target Progress
                   </h3>
                 </div>
               </div>
@@ -2618,7 +2644,7 @@ export default function Dashboard({
                         fontSize={11}
                         fontFamily="JetBrains Mono, monospace"
                         tickLine={false}
-                        width={45}
+                        width={54}
                       />
                       <Tooltip content={<WeeklySubjectStudyProgressTooltip />} />
                       <Bar
@@ -2645,7 +2671,7 @@ export default function Dashboard({
                     Subject Share (%)
                   </span>
                   <span className="text-[11px] font-mono text-slate-400 tabular-nums">
-                    {weeklySubjectStudySummary.targetsMetCount}/6 Targets Met
+                    {weeklySubjectStudySummary.targetsMetCount}/{weeklySubjectStudySummary.chartData.length} Targets Met
                   </span>
                 </div>
 
@@ -2686,11 +2712,11 @@ export default function Dashboard({
                       key={s.id}
                       className="flex items-center justify-between p-1.5 rounded-lg bg-slate-900/80 border border-slate-800/80"
                     >
-                      <div className="flex items-center gap-1 truncate">
+                      <div className="flex items-center gap-1 min-w-0 truncate">
                         <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
-                        <span className="font-bold text-white">{s.name}</span>
+                        <span className="font-bold text-white truncate">{s.name}</span>
                       </div>
-                      <span className="font-bold tabular-nums" style={{ color: s.color }}>
+                      <span className="font-bold tabular-nums shrink-0" style={{ color: s.color }}>
                         {s.hours}h
                       </span>
                     </div>
@@ -2738,7 +2764,7 @@ export default function Dashboard({
                               border: `1px solid ${subject.color}45`
                             }}
                           >
-                            {subject.id}
+                            {getSubjectShortLabel(subject.id)}
                           </span>
                           <span className="text-xs font-bold text-white truncate" title={subject.fullName}>
                             {subject.fullName}
@@ -3287,7 +3313,7 @@ export default function Dashboard({
                   </div>
                   <div className="flex items-center gap-2.5 shrink-0">
                     <span className="text-xs font-mono font-bold text-cav-amber tabular-nums">
-                      {bookmarkedSections.length} Saved
+                      {scopedBookmarkedSections.length} Saved
                     </span>
                     <button
                       type="button"
@@ -3300,13 +3326,13 @@ export default function Dashboard({
                   </div>
                 </div>
 
-                {bookmarkedSections.length === 0 ? (
+                {scopedBookmarkedSections.length === 0 ? (
                   <div className="p-8 text-center rounded-xl bg-cav-card2 border border-dashed border-cav-border">
                     <p className="text-xs text-slate-400 font-medium">No bookmarked statutory provisions yet.</p>
                   </div>
                 ) : (
                   <div className="space-y-3 max-h-[320px] overflow-y-auto pr-1">
-                    {bookmarkedSections.map((sec) => {
+                    {scopedBookmarkedSections.map((sec) => {
                       const subColors: Record<string, string> = {
                         DT: '#fb923c',
                         IDT: '#f472b6'
@@ -3357,7 +3383,7 @@ export default function Dashboard({
                   </div>
                   <div className="flex items-center gap-2.5 shrink-0">
                     <span className="text-xs font-mono text-slate-400 tabular-nums">
-                      {practiceAttempts.length} Total
+                      {scopedPracticeAttempts.length} Total
                     </span>
                     <button
                       type="button"
@@ -3370,7 +3396,7 @@ export default function Dashboard({
                   </div>
                 </div>
 
-                {practiceAttempts.length === 0 ? (
+                {scopedPracticeAttempts.length === 0 ? (
                   <div className="p-8 text-center rounded-xl bg-cav-card2 border border-dashed border-cav-border">
                     <p className="text-xs text-slate-400 font-medium">No practice attempts recorded yet.</p>
                   </div>
@@ -3387,7 +3413,7 @@ export default function Dashboard({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-cav-border bg-cav-card2/50">
-                        {practiceAttempts
+                        {scopedPracticeAttempts
                           .slice(-15)
                           .reverse()
                           .map((attempt, index) => {
@@ -3444,8 +3470,8 @@ export default function Dashboard({
       )}
       {showPrintModal && (
         <PrintPreview
-          practiceAttempts={practiceAttempts}
-          bookmarkedSections={bookmarkedSections}
+          practiceAttempts={scopedPracticeAttempts}
+          bookmarkedSections={scopedBookmarkedSections}
           onClose={() => setShowPrintModal(false)}
         />
       )}
@@ -3664,11 +3690,43 @@ interface PlannerCheckpoint {
 }
 
 export function SyllabusRoadmap({ examDate, darkMode }: SyllabusRoadmapProps) {
+  const caLevel = useCALevel();
+  const coursePreference = useCoursePreference(caLevel);
+  const levelConfig = CA_CURRICULUM_LEVELS[caLevel];
+  const levelShortName = levelConfig?.shortName || 'CA Final';
+  const activeGroupLabel = levelConfig?.hasGroups ? getShortGroupLabelForLevel(coursePreference, caLevel) : '';
+  const activeGroupSpecs = useMemo(
+    () => getActiveGroupSubjectSpecs(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
+  const levelSubjectSet = useMemo(
+    () => new Set<string>(activeGroupSpecs.map((s) => s.id)),
+    [activeGroupSpecs]
+  );
+
+  const roadmapSubjectDetails = useMemo(() => {
+    const dotPalette = ['bg-blue-500', 'bg-amber-500', 'bg-purple-500', 'bg-emerald-500', 'bg-rose-500', 'bg-indigo-500', 'bg-cyan-500', 'bg-pink-500'];
+    return activeGroupSpecs.map((spec, idx) => {
+      const chapters =
+        SUBJECT_CHAPTERS[spec.id] ||
+        SUBJECTS_METADATA[spec.id]?.chapters ||
+        [];
+      return {
+        id: spec.id,
+        name: spec.id,
+        fullName: spec.fullName || SUBJECTS_METADATA[spec.id]?.fullName || spec.id,
+        group: spec.group,
+        dotColor: dotPalette[idx % dotPalette.length],
+        chapters,
+      };
+    });
+  }, [activeGroupSpecs]);
+
   // ==================== PLANNER MASTER ROADMAP SYNCHRONIZATION ====================
   // Synchronized with planner's practca_roadmap_user_checkpoints and master dates
   const [plannerCheckpoints, setPlannerCheckpoints] = useState<PlannerCheckpoint[]>(() => {
     try {
-      const stored = localStorage.getItem('practca_roadmap_user_checkpoints');
+      const stored = localStorage.getItem(getLevelScopedKey('practca_roadmap_user_checkpoints', caLevel)) || localStorage.getItem('practca_roadmap_user_checkpoints');
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) return parsed;
@@ -3679,26 +3737,27 @@ export function SyllabusRoadmap({ examDate, darkMode }: SyllabusRoadmapProps) {
 
   const [masterDates, setMasterDates] = useState<{ prepStartDate: string; examDate: string }>(() => {
     try {
-      const stored = localStorage.getItem('practca_roadmap_master_dates');
-      const globalExam = localStorage.getItem('practca_exam_date');
+      const isCleared = localStorage.getItem(getLevelScopedKey('practca_exam_attempt_cleared', caLevel)) === 'true';
+      const stored = localStorage.getItem(getLevelScopedKey('practca_roadmap_master_dates', caLevel)) || localStorage.getItem('practca_roadmap_master_dates');
+      const globalExam = localStorage.getItem(getLevelScopedKey('practca_exam_date', caLevel)) || localStorage.getItem('practca_exam_date');
       const parsed = stored ? JSON.parse(stored) : {};
       return {
         prepStartDate: parsed.prepStartDate || new Date().toISOString().split('T')[0],
-        examDate: globalExam || parsed.examDate || examDate || '2026-11-01'
+        examDate: isCleared ? '' : (globalExam || parsed.examDate || examDate || '')
       };
     } catch (e) {
       return {
         prepStartDate: new Date().toISOString().split('T')[0],
-        examDate: examDate || '2026-11-01'
+        examDate: examDate || ''
       };
     }
   });
 
-  // Listen for roadmap checkpoint updates from Planner
+  // Listen for roadmap checkpoint updates from Planner or level switches
   useEffect(() => {
     const handleUpdate = () => {
       try {
-        const stored = localStorage.getItem('practca_roadmap_user_checkpoints');
+        const stored = localStorage.getItem(getLevelScopedKey('practca_roadmap_user_checkpoints', caLevel)) || localStorage.getItem('practca_roadmap_user_checkpoints');
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed)) {
@@ -3707,11 +3766,12 @@ export function SyllabusRoadmap({ examDate, darkMode }: SyllabusRoadmapProps) {
         } else {
           setPlannerCheckpoints(prev => prev.length === 0 ? prev : []);
         }
-        const datesStored = localStorage.getItem('practca_roadmap_master_dates');
-        const globalExam = localStorage.getItem('practca_exam_date');
+        const isCleared = localStorage.getItem(getLevelScopedKey('practca_exam_attempt_cleared', caLevel)) === 'true';
+        const datesStored = localStorage.getItem(getLevelScopedKey('practca_roadmap_master_dates', caLevel)) || localStorage.getItem('practca_roadmap_master_dates');
+        const globalExam = localStorage.getItem(getLevelScopedKey('practca_exam_date', caLevel)) || localStorage.getItem('practca_exam_date');
         const parsedDates = datesStored ? JSON.parse(datesStored) : {};
         const nextPrep = parsedDates.prepStartDate || new Date().toISOString().split('T')[0];
-        const nextExam = globalExam || parsedDates.examDate || examDate || '2026-11-01';
+        const nextExam = isCleared ? '' : (globalExam || parsedDates.examDate || examDate || '');
         setMasterDates(prev => (prev.prepStartDate === nextPrep && prev.examDate === nextExam) ? prev : {
           prepStartDate: nextPrep,
           examDate: nextExam
@@ -3719,25 +3779,30 @@ export function SyllabusRoadmap({ examDate, darkMode }: SyllabusRoadmapProps) {
       } catch (e) {}
     };
 
+    handleUpdate();
     window.addEventListener('practca_roadmap_checkpoints_updated', handleUpdate);
+    window.addEventListener('practca_level_changed', handleUpdate);
     window.addEventListener('storage', handleUpdate);
-    autoCompleteFinalExamMilestonesAfter5PM();
+    autoCompleteFinalExamMilestonesAfter5PM(caLevel);
     const timer = window.setInterval(() => {
-      autoCompleteFinalExamMilestonesAfter5PM();
+      autoCompleteFinalExamMilestonesAfter5PM(caLevel);
     }, 30000);
     return () => {
       window.removeEventListener('practca_roadmap_checkpoints_updated', handleUpdate);
+      window.removeEventListener('practca_level_changed', handleUpdate);
       window.removeEventListener('storage', handleUpdate);
       window.clearInterval(timer);
     };
-  }, [examDate]);
+  }, [examDate, caLevel]);
 
-  // Use synchronized exam date
-  const targetDateStr = masterDates.examDate || examDate || '2026-11-01';
-  const targetDate = useMemo(() => new Date(targetDateStr), [targetDateStr]);
+  // Use synchronized exam date (empty string = No Scheduled Exam)
+  const targetDateStr = masterDates.examDate || examDate || '';
+  const hasScheduledExam = Boolean(targetDateStr && /^\d{4}-\d{2}-\d{2}$/.test(targetDateStr));
+  const targetDate = useMemo(() => (hasScheduledExam ? new Date(targetDateStr) : null), [hasScheduledExam, targetDateStr]);
   
-  // Calculate exact days remaining from today until the ICAI attempt
+  // Calculate exact days remaining from today until the scheduled attempt
   const totalDaysRemaining = useMemo(() => {
+    if (!hasScheduledExam) return 0;
     try {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -3747,12 +3812,14 @@ export function SyllabusRoadmap({ examDate, darkMode }: SyllabusRoadmapProps) {
     } catch (e) {
       return 0;
     }
-  }, [targetDateStr]);
+  }, [hasScheduledExam, targetDateStr]);
 
-  // Chronologically sorted planner checkpoints
+  // Chronologically sorted planner checkpoints filtered by active group
   const sortedCheckpoints = useMemo(() => {
-    return [...plannerCheckpoints].sort((a, b) => new Date(a.targetDate).getTime() - new Date(b.targetDate).getTime());
-  }, [plannerCheckpoints]);
+    return [...plannerCheckpoints]
+      .filter((cp) => cp.subjectId === 'CUSTOM' || levelSubjectSet.has(cp.subjectId))
+      .sort((a, b) => new Date(a.targetDate).getTime() - new Date(b.targetDate).getTime());
+  }, [plannerCheckpoints, levelSubjectSet]);
 
   // Determine the next upcoming active checkpoint
   const nextUpcomingIndex = useMemo(() => {
@@ -3813,36 +3880,36 @@ export function SyllabusRoadmap({ examDate, darkMode }: SyllabusRoadmapProps) {
     nodes.push({
       type: 'end',
       topTag: 'EXAM',
-      title: 'CA Final Exam',
-      subText: `${targetDateStr} (${totalDaysRemaining}d)`,
+      title: `${levelShortName} Exam`,
+      subText: hasScheduledExam ? `${targetDateStr} (${totalDaysRemaining}d)` : 'No Scheduled Exam',
       isCurrent: false,
-      isCompleted: totalDaysRemaining === 0
+      isCompleted: hasScheduledExam && totalDaysRemaining === 0
     });
 
     return nodes;
-  }, [sortedCheckpoints, masterDates, targetDateStr, totalDaysRemaining, nextUpcomingIndex]);
+  }, [sortedCheckpoints, masterDates, hasScheduledExam, targetDateStr, totalDaysRemaining, nextUpcomingIndex, levelShortName]);
 
   // Generate monthly phases dynamically
-  const baselineDate = new Date('2026-07-14');
+  const baselineDate = new Date();
   const months: { name: string; year: number; monthIndex: number; phase: string; details: string[] }[] = [];
   const startYear = baselineDate.getFullYear();
   const startMonth = baselineDate.getMonth();
-  const endYear = targetDate.getFullYear();
-  const endMonth = targetDate.getMonth();
+  const endYear = targetDate ? targetDate.getFullYear() : startYear;
+  const endMonth = targetDate ? targetDate.getMonth() : startMonth;
   
   let currentYear = startYear;
   let currentMonth = startMonth;
   
   const phaseTemplates = [
-    { phase: "Phase I: Foundation Kickoff", details: ["Establish continuous study routine of 6+ hours daily.", "Complete overviews of AFM quantitative techniques and FR standards.", "Organize statutory material binders for direct and indirect taxes."] },
-    { phase: "Phase II: Core Concept Deep-Dive", details: ["Analyze high-weightage Ind AS (103, 110, 109) and AFM Mergers/Forex.", "Solve at least 10-12 practical numerical problems daily.", "Synthesize short cards for Direct Taxes PGBP adjustments and exemptions."] },
-    { phase: "Phase III: Practice & Taxation Mastery", details: ["Complete direct and indirect taxation chapters.", "Trace and map inter-disciplinary connections for Integrated Case Studies.", "Perform weekly review of Auditing Standards (SAs) using clear mnemonics."] },
-    { phase: "Phase IV: Consolidation & Full Revisions", details: ["Solve past 5 attempts of ICAI Question Papers under real timed conditions.", "Revise statutory interest rates, penal limits, and assessment deadlines.", "Solve the latest ICAI Revision Test Papers (RTP) and Mock Test Papers (MTP)."] },
-    { phase: "Phase V: Exam Simulation & Quick Recalls", details: ["Evaluate performance discrepancies on full 3-hour mocks.", "Perform final rapid reviews of Professional Ethics clauses & schedules.", "Verify standard formulas for business mergers, forex hedges, and capital assets."] }
+    { phase: "Phase I: Foundation Kickoff", details: ["Establish continuous study routine of 6+ hours daily.", "Complete core conceptual frameworks and foundational standards.", "Organize statutory material binders for active syllabus papers."] },
+    { phase: "Phase II: Core Concept Deep-Dive", details: ["Analyze high-weightage chapters and core numerical/practical models.", "Solve at least 10-12 practical numerical or application problems daily.", "Synthesize high-yield revision notes for key sections and adjustments."] },
+    { phase: "Phase III: Practice & Statutory Mastery", details: ["Complete core law, taxation, and costing chapters.", "Trace and map inter-disciplinary connections across active papers.", "Perform weekly review of key standards, sections, and thresholds."] },
+    { phase: "Phase IV: Consolidation & Full Revisions", details: ["Solve past 5 attempts of Question Papers under real timed conditions.", "Revise statutory interest rates, penal limits, and assessment deadlines.", "Solve the latest Revision Test Papers (RTP) and Mock Test Papers (MTP)."] },
+    { phase: "Phase V: Exam Simulation & Quick Recalls", details: ["Evaluate performance discrepancies on full 3-hour mocks.", "Perform final rapid reviews of key clauses, schedules, and ethics.", "Verify standard formulas, valuation rules, and statutory limits."] }
   ];
 
   let loop = 0;
-  while ((currentYear < endYear || (currentYear === endYear && currentMonth <= endMonth)) && loop < 12) {
+  while (targetDate && (currentYear < endYear || (currentYear === endYear && currentMonth <= endMonth)) && loop < 12) {
     const d = new Date(currentYear, currentMonth, 1);
     const mName = d.toLocaleString('en-US', { month: 'long', year: 'numeric' });
     const assignedTemplate = phaseTemplates[Math.min(loop, phaseTemplates.length - 1)];
@@ -3866,8 +3933,8 @@ export function SyllabusRoadmap({ examDate, darkMode }: SyllabusRoadmapProps) {
   // Fallback to a solid 3-month cycle if calculations yield zero months
   if (months.length === 0) {
     months.push(
-      { name: "July 2026", year: 2026, monthIndex: 6, phase: "Phase I: Foundation Kickoff", details: ["Set up study goals", "Cover initial FR chapters"] },
-      { name: "August 2026", year: 2026, monthIndex: 7, phase: "Phase II: Core Mastery", details: ["Solve practical exercises", "Complete DT chapters"] },
+      { name: "July 2026", year: 2026, monthIndex: 6, phase: "Phase I: Foundation Kickoff", details: ["Set up study goals", "Cover initial core chapters"] },
+      { name: "August 2026", year: 2026, monthIndex: 7, phase: "Phase II: Core Mastery", details: ["Solve practical exercises", "Complete statutory chapters"] },
       { name: "September 2026", year: 2026, monthIndex: 8, phase: "Phase III: Revisions & Mocks", details: ["Complete paper solutions", "Solve RTPs and mocks"] }
     );
   }
@@ -3885,7 +3952,7 @@ export function SyllabusRoadmap({ examDate, darkMode }: SyllabusRoadmapProps) {
     return partitioned;
   };
 
-  const subjectAllocations = ROADMAP_SUBJECT_DETAILS.map(subject => ({
+  const subjectAllocations = roadmapSubjectDetails.map(subject => ({
     ...subject,
     parts: partitionList(subject.chapters, syllabusStudyMonths)
   }));
@@ -3895,14 +3962,15 @@ export function SyllabusRoadmap({ examDate, darkMode }: SyllabusRoadmapProps) {
       
       {/* 🚀 Top Summary Banner */}
       <div className="p-6 rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-[#1e2440] border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 h-48 w-48 bg-amber-500/5 rounded-full blur-3xl pointer-events-none"></div>
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-1 bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded-lg text-[10px] font-mono font-black uppercase tracking-wider">
               High-Yield Revision Report
             </span>
             <span className="text-slate-500 text-xs">•</span>
-            <span className="text-slate-400 text-xs font-semibold">CA Final Prep Roadmap</span>
+            <span className="text-slate-400 text-xs font-semibold">
+              {levelShortName}{activeGroupLabel ? ` (${activeGroupLabel})` : ''} Prep Roadmap
+            </span>
           </div>
           <h2 className="text-lg md:text-xl font-black tracking-tight text-white font-display">
             Dynamic Syllabus Timeline Analysis
@@ -3912,10 +3980,12 @@ export function SyllabusRoadmap({ examDate, darkMode }: SyllabusRoadmapProps) {
         <div className="p-5 rounded-2xl bg-slate-950/80 border border-slate-850 text-center shrink-0 min-w-[160px] shadow-lg flex flex-col justify-center">
           <span className="text-[10px] text-slate-500 font-mono font-bold uppercase tracking-widest block">Days Remaining</span>
           <span className="text-4xl font-extrabold text-amber-400 font-display mt-1 block">
-            {totalDaysRemaining}
+            {hasScheduledExam ? totalDaysRemaining : '—'}
           </span>
           <span className="text-[10px] text-slate-400 font-medium mt-1.5 block">
-            Targeting: {targetDate.toLocaleString('en-US', { month: 'short', year: 'numeric' })}
+            {hasScheduledExam && targetDate
+              ? `Targeting: ${targetDate.toLocaleString('en-US', { month: 'short', year: 'numeric' })}`
+              : 'No Scheduled Exam'}
           </span>
         </div>
       </div>
@@ -4040,8 +4110,8 @@ export function SyllabusRoadmap({ examDate, darkMode }: SyllabusRoadmapProps) {
                       <tr key={cp.id || cIdx} className="hover:bg-slate-900/40">
                         <td className="p-3 font-bold text-white min-w-[140px]">
                           <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded text-[9.5px] font-mono font-black border bg-amber-500/10 text-amber-300 border-amber-500/30">
-                              {cp.subjectId}
+                            <span className="px-2 py-0.5 rounded text-[9.5px] font-mono font-black border bg-amber-500/10 text-amber-300 border-amber-500/30 shrink-0">
+                              {cp.subjectId === 'CUSTOM' ? 'CUSTOM' : getSubjectShortLabel(cp.subjectId)}
                             </span>
                             <span>{cp.customTitle || subjectMeta?.fullName || cp.subjectId}</span>
                           </div>
@@ -4263,40 +4333,18 @@ export function SyllabusRoadmap({ examDate, darkMode }: SyllabusRoadmapProps) {
       <div className="p-6 rounded-2xl bg-cav-card border border-cav-border space-y-4 shadow-sm">
         <h3 className="font-display font-semibold text-white text-base flex items-center gap-2">
           <ListTodo className="h-5 w-5 text-cav-accent" />
-          ICAI Exam Revision Strategy Tree
+          {levelShortName}{activeGroupLabel ? ` (${activeGroupLabel})` : ''} Exam Revision Strategy Tree
         </h3>
         <pre className="font-mono text-[11px] leading-relaxed text-amber-400 bg-slate-950 p-5 rounded-2xl border border-slate-850 overflow-x-auto whitespace-pre">
-{`CA FINAL CORE EXAM ROADMAP & STRATEGY
-├── Group I: Financial Reporting & Strategic Finance (Weightage: 200 Marks)
-│   ├── Financial Reporting (FR)
-│   │   ├── Part A: Ind AS Core (Ind AS 103, 110, 109, 115, 116)
-│   │   │   └── Priority: Extremely High | weightage: 55-60% | Drill: Practice 5-step model, consolidations
-│   │   └── Part B: Other Ind AS & Ethics (Assets, Liabilities, Share Payments)
-│   │       └── Priority: High | weightage: 40% | Drill: Concept recall and statutory differences
-│   └── Advanced Financial Management (AFM)
-│       ├── Part A: Mergers, Acquisitions & Foreign Exchange Exposure Risk
-│       │   └── Priority: Critical | weightage: 45-50% | Drill: FX hedging, derivatives pricing models
-│       └── Part B: Security, Portfolio, Mutual Funds & Startup Financing
-│           └── Priority: High | weightage: 50% | Drill: Security valuation, risk-return metrics
-├── Group II: Taxation, Auditing & Multi-Disciplinary Case Scenarios (Weightage: 300 Marks)
-│   ├── Advanced Auditing, Assurance & Professional Ethics
-│   │   ├── Part A: Engagement Standards & SAs (SA 200 to 700 Series)
-│   │   │   └── Priority: High | weightage: 40-45% | Drill: Memorize key paragraph titles and requirements
-│   │   └── Part B: Professional Ethics & Company Audits
-│   │       └── Priority: Critical | weightage: 40% | Drill: ICAI Code of Conduct clauses and schedules
-│   ├── Direct Tax Laws & International Taxation (DT)
-│   │   ├── Part A: Corporate Income Tax & PGBP Calculations
-│   │   │   └── Priority: Critical | weightage: 45-50% | Drill: Depreciations, AMT, trust exemptions
-│   │   └── Part B: International Taxation & Transfer Pricing
-│   │       └── Priority: High | weightage: 35% | Drill: Arm's length calculations, double tax reliefs
-│   ├── Indirect Tax Laws (IDT)
-│   │   ├── Part A: Goods and Services Tax (GST) Core & Valuation
-│   │   │   └── Priority: Critical | weightage: 75% | Drill: Input Tax Credit (ITC) blocks, place/value of supply
-│   │   └── Part B: Customs Act & Foreign Trade Policy
-│   │       └── Priority: High | weightage: 25% | Drill: Valuation, duty types, export benefits
-│   └── Integrated Business Solutions (IBS)
-│       └── Case Scenarios: Multi-disciplinary concepts applied to enterprise strategy
-│           └── Priority: High | weightage: 100 Marks | Drill: Analyze ICAI Case Studies, map across G1 & G2`}
+{`${levelShortName.toUpperCase()}${activeGroupLabel ? ` · ${activeGroupLabel.toUpperCase()}` : ''} EXAM ROADMAP & STRATEGY\n` +
+roadmapSubjectDetails.map((subj, idx) => {
+  const isLast = idx === roadmapSubjectDetails.length - 1;
+  const branch = isLast ? '└──' : '├──';
+  const childPrefix = isLast ? '    ' : '│   ';
+  const firstChap = subj.chapters[0] || 'Core Syllabus Foundations';
+  const totalChaps = subj.chapters.length;
+  return `${branch} ${subj.fullName} (${subj.name}) [${subj.group}]\n${childPrefix}├── Total Chapters: ${totalChaps} Modules | Focus: Conceptual Clarity + Timed Exam Drills\n${childPrefix}└── Priority Kickoff: ${firstChap}`;
+}).join('\n')}
         </pre>
       </div>
 
@@ -4304,11 +4352,11 @@ export function SyllabusRoadmap({ examDate, darkMode }: SyllabusRoadmapProps) {
       <div className="p-6 rounded-2xl bg-cav-card border border-cav-border space-y-4 shadow-sm">
         <h3 className="font-display font-semibold text-white text-base flex items-center gap-2">
           <Check className="h-5 w-5 text-cav-accent" />
-          Complete CA Final Syllabus Master Checklist
+          {levelShortName}{activeGroupLabel ? ` (${activeGroupLabel})` : ''} Syllabus Master Checklist
         </h3>
         
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
-          {ROADMAP_SUBJECT_DETAILS.map((subj, idx) => (
+          {roadmapSubjectDetails.map((subj, idx) => (
             <div key={idx} className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
               <div className="flex items-center gap-2 border-b border-slate-850 pb-2">
                 <span className={`h-3 w-3 rounded-full ${subj.dotColor}`}></span>

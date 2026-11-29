@@ -43,7 +43,6 @@ import {
   isClockSlotsStorageKeyForLevel,
   parseClockSlotsDateFromKey,
   getLevelFirestoreDocId,
-  getDefaultExamDateForLevel,
   getUserDocExamDateField
 } from './levelStorage';
 
@@ -2838,7 +2837,7 @@ export async function syncTaskCompletionAcrossAllLinks(
                 caLevel: activeLevel,
                 checkpoints: updatedCheckpoints,
                 prepStartDate: dates.prepStartDate || new Date().toISOString().split('T')[0],
-                examDate: dates.examDate || localStorage.getItem(scopedExamDateKey) || getDefaultExamDateForLevel(activeLevel),
+                examDate: dates.examDate || localStorage.getItem(scopedExamDateKey) || '',
                 updatedAt: new Date().toISOString()
               }, { merge: true });
             } catch (err) {
@@ -3190,7 +3189,7 @@ export function autoCompleteFinalExamMilestonesAfter5PM(level?: CALevel): boolea
           return null;
         }
       })() ||
-      getDefaultExamDateForLevel(activeLevel);
+      '';
 
     let anyMilestoneAutoCompleted = false;
     let lastCompletedSubject: string | undefined;
@@ -3214,7 +3213,7 @@ export function autoCompleteFinalExamMilestonesAfter5PM(level?: CALevel): boolea
         (storedExamDateForSub && cp.targetDate === storedExamDateForSub) ||
         ((cpCycle === 'Final Sprint' ||
           /final\s*sprint|final\s*exam|1\.5[-\s]*day|1\.5\s*sprint/i.test(`${cpCycle} ${cpTitle}`)) &&
-          cp.targetDate >= masterExamDate);
+          (!masterExamDate || cp.targetDate >= masterExamDate));
 
       if (!isFinalExamMilestone) return cp;
 

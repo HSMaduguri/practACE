@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { FlowTargetItem, SubjectId } from '../types';
 import { ModalPortal } from './ModalPortal';
-import { getActiveCALevel, getLevelSubjectIds } from '../data/curriculumLevels';
+import { useCALevel, useCoursePreference, getActiveGroupSubjectIds } from '../utils/levelStorage';
 
 interface TargetFlowManagerModalProps {
   isOpen: boolean;
@@ -59,7 +59,14 @@ export default function TargetFlowManagerModal({
   onClearFlow,
   selectedDate
 }: TargetFlowManagerModalProps) {
-  const defaultSub = getLevelSubjectIds(getActiveCALevel())[0] || 'FR';
+  const caLevel = useCALevel();
+  const coursePreference = useCoursePreference(caLevel);
+  const activeSubjectIds = getActiveGroupSubjectIds(caLevel, coursePreference);
+  const activeSubjectSet = new Set<string>(activeSubjectIds);
+  const defaultSub = activeSubjectIds[0] || 'FR';
+  const scopedAvailableTasks = availableTasks.filter(
+    (t) => !t.subjectCode || activeSubjectSet.has(t.subjectCode)
+  );
   const [flowItems, setFlowItems] = useState<FlowTargetItem[]>(() => {
     if (currentFlow.length > 0) {
       return [...currentFlow];
@@ -104,7 +111,7 @@ export default function TargetFlowManagerModal({
     const existingTaskIds = new Set(flowItems.map(f => f.taskId));
     const toAdd: FlowTargetItem[] = [];
 
-    availableTasks.forEach(task => {
+    scopedAvailableTasks.forEach(task => {
       if (task.status !== 'completed' && !existingTaskIds.has(task.id)) {
         const sub = (task.subjectCode || defaultSub) as SubjectId;
         toAdd.push({
@@ -174,7 +181,7 @@ export default function TargetFlowManagerModal({
   };
 
   const inFlowTaskIds = new Set(flowItems.map(f => f.taskId));
-  const unselectedTasks = availableTasks.filter(t => !inFlowTaskIds.has(t.id));
+  const unselectedTasks = scopedAvailableTasks.filter(t => !inFlowTaskIds.has(t.id));
 
   return (
     <ModalPortal>
@@ -384,7 +391,7 @@ export default function TargetFlowManagerModal({
             ) : (
               <div className="space-y-1.5 max-h-[46vh] overflow-y-auto pr-1">
                 {unselectedTasks.map((task, uIdx) => {
-                  const sub = (task.subjectCode || 'AFM') as SubjectId;
+                  const sub = (task.subjectCode || defaultSub) as SubjectId;
                   const subStyle = SUBJECT_BADGE_STYLES[sub] || { bg: 'bg-slate-800', text: 'text-slate-300', border: 'border-slate-700' };
                   const isCompleted = task.status === 'completed';
 

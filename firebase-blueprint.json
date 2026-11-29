@@ -334,11 +334,74 @@
         },
         "sessionType": {
           "type": "string",
-          "enum": ["work", "break"],
-          "description": "Optional session type identifying whether study focus or break."
+          "enum": ["work", "break", "routine"],
+          "description": "Optional session type identifying study focus, break, or daily routine."
+        },
+        "chapterName": {
+          "type": "string",
+          "description": "Optional syllabus chapter name linked to this focus block."
+        },
+        "relevance": {
+          "type": "string",
+          "enum": ["General", "Revision", "Final Revision"],
+          "description": "Optional revision priority tier."
+        },
+        "revKey": {
+          "type": "string",
+          "description": "Optional revision loop identifier (e.g., rev1, rev2, rev1.5)."
         }
       },
       "required": ["id", "duration", "subjectId", "timestamp"]
+    },
+    "UserDataRecord": {
+      "title": "UserDataRecord",
+      "description": "Per-level or global user workspace preferences, 24h clock schedule slots, hourly targets, LMR settings, hydration logs, and watch history synced to Firestore.",
+      "type": "object",
+      "properties": {
+        "caLevel": {
+          "type": "string",
+          "enum": ["foundation", "intermediate", "final", "cma_foundation", "cma_intermediate", "cma_final"],
+          "description": "CA or CMA course level scope."
+        },
+        "subjectHourlyTargets": {
+          "type": "object",
+          "description": "Target study hours per subject."
+        },
+        "subjectFinalExamDates": {
+          "type": "object",
+          "description": "Paper-wise scheduled exam dates map."
+        },
+        "clockSlotsByDate": {
+          "type": "object",
+          "description": "24-hour target clock slots indexed by YYYY-MM-DD."
+        },
+        "pomoLogs": {
+          "type": "array",
+          "description": "Live timer session logs for the level."
+        },
+        "lmrPreferences": {
+          "type": "object",
+          "description": "Last-Minute Revision mode and sorting preferences."
+        },
+        "studyMilestones": {
+          "type": "array",
+          "description": "Custom study milestones."
+        },
+        "hydrationSettings": {
+          "type": "object",
+          "description": "Hydration reminders, daily intake history, and calm chime preferences."
+        },
+        "videoWatchHistory": {
+          "type": "array",
+          "description": "Revision reference video watch history."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp of last cloud sync."
+        }
+      },
+      "required": ["updatedAt"]
     },
     "PeerRequest": {
       "title": "PeerRequest",
@@ -517,6 +580,38 @@
     "/users/{userId}/flashcardRatings/{ratingId}": {
       "schema": "FlashcardRating",
       "description": "Student confidence ratings for individual flashcards to identify and prioritize revision of weakest concepts."
+    },
+    "/users/{userId}/userData/{docId}": {
+      "schema": "UserDataRecord",
+      "description": "Global and CA/CMA level-scoped user workspace state including hourly targets, paper-wise exam dates, 24h clock slots, pomo logs, LMR preferences, milestones, hydration logs, and watch history."
+    },
+    "/users/{userId}/tasks_{level}/{taskId}": {
+      "schema": "Task",
+      "description": "Level-scoped student tasks (foundation, intermediate, cma_foundation, cma_intermediate, cma_final)."
+    },
+    "/users/{userId}/taskLists_{level}/{taskListId}": {
+      "schema": "TaskList",
+      "description": "Level-scoped task lists/boards."
+    },
+    "/users/{userId}/practiceAttempts_{level}/{attemptId}": {
+      "schema": "PracticeAttempt",
+      "description": "Level-scoped practice question attempts."
+    },
+    "/users/{userId}/bookmarkedSections_{level}/{bookmarkId}": {
+      "schema": "BookmarkedSection",
+      "description": "Level-scoped bookmarked statutory sections."
+    },
+    "/users/{userId}/bookmarkedQuestions_{level}/{questionId}": {
+      "schema": "BookmarkedQuestion",
+      "description": "Level-scoped bookmarked Question Bank questions."
+    },
+    "/users/{userId}/focusSessions_{level}/{sessionId}": {
+      "schema": "FocusSession",
+      "description": "Level-scoped study timer focus sessions."
+    },
+    "/users/{userId}/flashcardRatings_{level}/{ratingId}": {
+      "schema": "FlashcardRating",
+      "description": "Level-scoped flashcard confidence ratings."
     }
   }
 }

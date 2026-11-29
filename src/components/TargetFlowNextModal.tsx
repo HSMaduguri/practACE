@@ -66,9 +66,6 @@ export default function TargetFlowNextModal({
         exit={{ scale: 0.94, opacity: 0, y: 15 }}
         className="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl relative overflow-hidden my-auto space-y-5"
       >
-        {/* Glow ambient */}
-        <div className="absolute top-0 right-0 h-40 w-40 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">

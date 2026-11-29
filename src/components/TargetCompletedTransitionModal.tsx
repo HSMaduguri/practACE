@@ -99,9 +99,6 @@ export default function TargetCompletedTransitionModal({
           exit={{ scale: 0.94, opacity: 0, y: 15 }}
           className="bg-slate-900 border border-emerald-500/35 rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl relative overflow-hidden my-auto space-y-4 text-left flex flex-col max-h-[92vh]"
         >
-          {/* Ambient Glow */}
-          <div className="absolute top-0 right-0 h-44 w-44 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3 shrink-0">
             <div className="flex items-center gap-3">

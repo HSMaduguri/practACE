@@ -37,11 +37,11 @@ import {
   getLevelScopedKey,
   getLevelSubjectIds,
   getSubjectLevel,
+  isSubjectInActiveGroup,
   getFirestoreRevisionDocId,
   getFirestoreRevisionLogsDocId,
   isClockSlotsStorageKeyForLevel,
-  parseClockSlotsDateFromKey,
-  getDefaultAttemptDateForLevel
+  parseClockSlotsDateFromKey
 } from '../utils/levelStorage';
 
 export type LmrChapterStatus = 'not_started' | 'in_progress' | 'completed';
@@ -392,11 +392,11 @@ export function resolveActiveExamSchedule(
   const levelSubjectSet = new Set<SubjectId>(levelSequentialSubjects);
   const todayStr = getLocalDateStr(now);
   const currentHour = now.getHours() + now.getMinutes() / 60;
-  const isAttemptCleared = Boolean(
+  const isAttemptClearedFlag = Boolean(
     localStorage.getItem(getLevelScopedKey('practca_exam_attempt_cleared', activeLevel)) === 'true' ||
       baseExamDateOverride === ''
   );
-  if (isAttemptCleared) {
+  const buildEmptySchedule = () => {
     const fallbackSub = levelSequentialSubjects[0];
     return {
       hasScheduledExam: false,
@@ -417,14 +417,15 @@ export function resolveActiveExamSchedule(
       scheduleSignature: '',
       latestExamDateStr: ''
     };
+  };
+  if (isAttemptClearedFlag) {
+    return buildEmptySchedule();
   }
-  const baseExamDate =
-    baseExamDateOverride ||
-    localStorage.getItem(getLevelScopedKey('practca_exam_date', activeLevel)) ||
-    getDefaultAttemptDateForLevel(activeLevel);
-  const isFutureMasterAttempt = Boolean(
-    baseExamDate && /^\d{4}-\d{2}-\d{2}$/.test(baseExamDate) && baseExamDate > todayStr
-  );
+  const storedExamDate = localStorage.getItem(getLevelScopedKey('practca_exam_date', activeLevel)) || '';
+  const candidateBaseDate =
+    baseExamDateOverride !== undefined ? baseExamDateOverride : storedExamDate;
+  const hasValidBaseDate = Boolean(candidateBaseDate && /^\d{4}-\d{2}-\d{2}$/.test(candidateBaseDate));
+  const isFutureMasterAttempt = Boolean(hasValidBaseDate && candidateBaseDate > todayStr);
 
   // 1. Read Exam Dates saved in Study Planner (`practca_subject_final_exam_dates`)
   const studyPlannerExamDates: Partial<Record<SubjectId, string>> = {};
@@ -442,7 +443,7 @@ export function resolveActiveExamSchedule(
           const sub = normalizeSubjectId(k, activeLevel);
           const val = parsed[k];
           if (sub && levelSubjectSet.has(sub) && typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
-            if (!isFutureMasterAttempt || val >= baseExamDate) {
+            if (!isFutureMasterAttempt || val >= candidateBaseDate) {
               studyPlannerExamDates[sub] = val;
             }
           }
@@ -477,7 +478,7 @@ export function resolveActiveExamSchedule(
               String(cp.customTitle || '').toLowerCase().includes('final sprint')
           );
           if (!isFinalSprint) return;
-          if (isFutureMasterAttempt && cp.targetDate < baseExamDate) return;
+          if (isFutureMasterAttempt && cp.targetDate < candidateBaseDate) return;
 
           if (!studyPlannerExamDates[sub]) {
             studyPlannerExamDates[sub] = cp.targetDate;
@@ -497,6 +498,17 @@ export function resolveActiveExamSchedule(
   const configuredSubjects = levelSequentialSubjects.filter((subId) =>
     Boolean(studyPlannerExamDates[subId] && /^\d{4}-\d{2}-\d{2}$/.test(studyPlannerExamDates[subId]!))
   );
+
+  // Default: No Scheduled Exam when neither a master attempt nor any paper exam dates are saved
+  if (!hasValidBaseDate && configuredSubjects.length === 0) {
+    return buildEmptySchedule();
+  }
+
+  const baseExamDate = hasValidBaseDate
+    ? candidateBaseDate
+    : configuredSubjects
+        .map((subId) => studyPlannerExamDates[subId]!)
+        .sort()[0] || todayStr;
 
   // If the user has configured Exam Dates in Study Planner, use that exact list; otherwise fallback to all level ICAI papers
   const candidateSubjects: SubjectId[] =
@@ -824,8 +836,9 @@ export function is15DayLmrTask(t: any): boolean {
 export function resolveLmrTaskSubjectCode(t: any, level?: CALevel): SubjectId {
   const activeLevel = level || getActiveCALevel();
   const levelSubjects = getLevelSubjectIds(activeLevel);
+  const allLevelSubjects = getLevelSubjectIds(activeLevel, true);
   const allSubjects: SubjectId[] = [
-    ...levelSubjects,
+    ...allLevelSubjects,
     'Accounts',
     'Law',
     'MathStats',
@@ -852,7 +865,7 @@ export function resolveLmrTaskSubjectCode(t: any, level?: CALevel): SubjectId {
   }
   const notesStr = String(t?.notes || '');
   const subMatch = notesStr.match(
-    /Subject:\s*(Accounts|Law|MathStats|Econ|AdvAcc|CorpLaw|Tax|Cost|AuditInter|FMSM|FR|AFM|Audit|DT|IDT|IBS)/i
+    /Subject:\s*(Accounts|Law|MathStats|Econ|AdvAcc|CorpLaw|Tax|Cost|AuditInter|FMSM|FR|AFM|Audit|DT|IDT|IBS|CMA[A-Za-z0-9]+)/i
   );
   if (subMatch) {
     const found = allSubjects.find((s) => s.toUpperCase() === subMatch[1].toUpperCase());
@@ -1303,7 +1316,8 @@ export function calculateLmrSprintBudgetForSubject(
   level?: CALevel
 ): LmrSprintBudgetSummary {
   const activeLevel = level || (subjectId ? getSubjectLevel(subjectId) : getActiveCALevel());
-  const effectiveSub: SubjectId = subjectId || getLevelSubjectIds(activeLevel)[1] || 'AFM';
+  const levelSubs = getLevelSubjectIds(activeLevel);
+  const effectiveSub: SubjectId = subjectId || levelSubs[1] || levelSubs[0] || 'AFM';
   const effectiveMap =
     allExamDatesMap && Object.keys(allExamDatesMap).length > 0
       ? allExamDatesMap
@@ -1387,7 +1401,8 @@ export function calculateRemainingSprintStudyMinutesFromNow(
 } {
   const budget = calculateLmrSprintBudgetForSubject(subjectId, examDateStr, allExamDatesMap, level);
   const activeLevel = level || (subjectId ? getSubjectLevel(subjectId) : getActiveCALevel());
-  const effectiveSub: SubjectId = subjectId || getLevelSubjectIds(activeLevel)[1] || 'AFM';
+  const levelSubs = getLevelSubjectIds(activeLevel);
+  const effectiveSub: SubjectId = subjectId || levelSubs[1] || levelSubs[0] || 'AFM';
   const effectiveMap =
     allExamDatesMap && Object.keys(allExamDatesMap).length > 0
       ? allExamDatesMap
@@ -3100,15 +3115,22 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
   // Timed ('T') vs Open/Untimed ('O') switch state
   const [timingMode, setTimingMode] = useState<LmrSprintTimingMode>(() => getLmrSprintTimingMode());
 
+  const [groupTick, setGroupTick] = useState<number>(0);
+
   useEffect(() => {
     const syncTimingMode = () => {
       setTimingMode(getLmrSprintTimingMode());
     };
+    const syncGroup = () => setGroupTick((prev) => prev + 1);
     window.addEventListener('storage', syncTimingMode);
     window.addEventListener('practca_lmr_timing_mode_updated', syncTimingMode);
+    window.addEventListener('practca_course_preference_updated', syncGroup);
+    window.addEventListener('practca_ca_level_changed', syncGroup);
     return () => {
       window.removeEventListener('storage', syncTimingMode);
       window.removeEventListener('practca_lmr_timing_mode_updated', syncTimingMode);
+      window.removeEventListener('practca_course_preference_updated', syncGroup);
+      window.removeEventListener('practca_ca_level_changed', syncGroup);
     };
   }, []);
 
@@ -3157,8 +3179,15 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
   };
 
   const boardRows = useMemo(() => {
+    const activeLevel = getActiveCALevel();
     return (targetBoardTasks || [])
-      .filter((t) => !isComprehensiveStudyBlockTask(t))
+      .filter((t) => {
+        if (isComprehensiveStudyBlockTask(t)) return false;
+        if (t.subjectCode && !isSubjectInActiveGroup(String(t.subjectCode), activeLevel)) {
+          return false;
+        }
+        return true;
+      })
       .map((t, index) => {
       const isCompleted = Boolean(t.isCompleted || t.status === 'completed');
       const totalActualSeconds = Math.max(
@@ -3196,7 +3225,7 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
         rawTask: t
       };
     });
-  }, [targetBoardTasks, timingMode]);
+  }, [targetBoardTasks, timingMode, groupTick]);
 
   const statusCounts = useMemo(() => {
     let completed = 0;
@@ -3328,13 +3357,8 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
   return (
     <div
       id="lmr-sprint-board"
-      className="bg-gradient-to-br from-[#11192e]/85 via-[#0a1020]/90 to-[#060a14]/95 backdrop-blur-2xl border border-white/[0.12] rounded-3xl p-4 sm:p-5 shadow-[0_20px_50px_rgba(0,0,0,0.65),inset_0_1px_1px_rgba(255,255,255,0.12)] text-left flex flex-col gap-3 h-full flex-1 min-h-[500px] lg:min-h-0 relative overflow-hidden"
+      className="lmr-sprint-board-card bg-gradient-to-br from-[#11192e]/85 via-[#0a1020]/90 to-[#060a14]/95 backdrop-blur-2xl border border-white/[0.12] rounded-3xl p-4 sm:p-5 shadow-[0_20px_50px_rgba(0,0,0,0.65),inset_0_1px_1px_rgba(255,255,255,0.12)] text-left flex flex-col gap-3 h-full flex-1 min-h-[500px] lg:min-h-0 relative overflow-hidden"
     >
-      {/* Luminous Glass Highlights & Ambient Glow */}
-      <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent pointer-events-none" />
-      <div className="absolute -top-16 -right-16 w-48 h-48 bg-cyan-500/8 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-16 -left-16 w-48 h-48 bg-amber-500/8 rounded-full blur-3xl pointer-events-none" />
-
       {/* Top Header: T/O Corner + Target Board Title + Filter Corner + Active Date Sub-bar + Status Counts */}
       <div className="relative z-30 space-y-2 border-b border-white/[0.08] pb-2.5 shrink-0">
         <div className="relative z-40 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
@@ -3345,7 +3369,7 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
               role="switch"
               aria-checked={timingMode === 'T'}
               onClick={handleToggleTimingMode}
-              className="h-8 w-[56px] p-0.5 rounded-lg bg-white/[0.04] backdrop-blur-md border border-white/[0.1] hover:border-white/[0.2] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] inline-flex items-center justify-between font-mono text-[10px] font-black select-none cursor-pointer transition shrink-0"
+              className="lmr-to-switch h-8 w-[56px] p-0.5 rounded-lg bg-white/[0.04] backdrop-blur-md border border-white/[0.1] hover:border-white/[0.2] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] inline-flex items-center justify-between font-mono text-[10px] font-black select-none cursor-pointer transition shrink-0"
               title={
                 timingMode === 'T'
                   ? 'Timed Mode (T): Planned time sums slotted durations from the 24-Hour Target Clock (Click for O - Open Untimed)'
@@ -3353,7 +3377,8 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
               }
             >
               <span
-                className={`w-6 h-6 rounded-md flex items-center justify-center transition-all shrink-0 ${
+                data-active={timingMode === 'T' ? 'true' : 'false'}
+                className={`lmr-to-pill w-6 h-6 rounded-md flex items-center justify-center transition-all shrink-0 ${
                   timingMode === 'T'
                     ? 'bg-emerald-500 text-slate-950 shadow-[0_0_6px_rgba(16,185,129,0.5)]'
                     : 'text-slate-500'
@@ -3362,7 +3387,8 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
                 T
               </span>
               <span
-                className={`w-6 h-6 rounded-md flex items-center justify-center transition-all shrink-0 ${
+                data-active={timingMode === 'O' ? 'true' : 'false'}
+                className={`lmr-to-pill w-6 h-6 rounded-md flex items-center justify-center transition-all shrink-0 ${
                   timingMode === 'O'
                     ? 'bg-slate-700 text-slate-100'
                     : 'text-slate-500'
@@ -3386,7 +3412,7 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
               <button
                 type="button"
                 onClick={onAddTask}
-                className="h-8 w-8 rounded-lg bg-violet-500/20 hover:bg-violet-500/35 border border-violet-400/45 text-violet-200 hover:text-white inline-flex items-center justify-center transition cursor-pointer shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                className="lmr-add-btn h-8 w-8 rounded-lg bg-violet-500/20 hover:bg-violet-500/35 border border-violet-400/45 text-violet-200 hover:text-white inline-flex items-center justify-center transition cursor-pointer shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                 title="Add Study Task"
                 aria-label="Add Study Task"
               >
@@ -3397,7 +3423,8 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
             <button
               type="button"
               onClick={() => setShowFilterDropdown((prev) => !prev)}
-              className={`h-8 px-2.5 rounded-lg border backdrop-blur-md text-[10px] font-mono font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap shrink-0 ${
+              data-filtered={activeFilterCount > 0 || sortBy !== 'schedule' ? 'true' : 'false'}
+              className={`lmr-filter-btn h-8 px-2.5 rounded-lg border backdrop-blur-md text-[10px] font-mono font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap shrink-0 ${
                 activeFilterCount > 0 || sortBy !== 'schedule'
                   ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
                   : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.1] text-slate-200 hover:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
@@ -3409,7 +3436,7 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
             </button>
 
             {showFilterDropdown && (
-              <div className="absolute right-0 top-full mt-1.5 w-60 rounded-2xl bg-[#0a1020] backdrop-blur-2xl border border-amber-400/30 p-3 shadow-[0_24px_60px_rgba(0,0,0,0.92)] z-[100] space-y-2.5 font-mono text-[10px] text-left">
+              <div className="lmr-filter-popover absolute right-0 top-full mt-1.5 w-60 rounded-2xl bg-[#0a1020] backdrop-blur-2xl border border-amber-400/30 p-3 shadow-[0_24px_60px_rgba(0,0,0,0.92)] z-[100] space-y-2.5 font-mono text-[10px] text-left">
                 <div className="flex items-center justify-between border-b border-slate-850 pb-1.5">
                   <span className="font-black uppercase text-amber-400">Filter & Sort</span>
                   <div className="flex items-center gap-2">
@@ -3492,7 +3519,7 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
         </div>
 
         {/* Row 2: Active Date Daily Schedule Sub-Bar */}
-        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/[0.035] backdrop-blur-md border border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+        <div className="lmr-schedule-strip flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/[0.035] backdrop-blur-md border border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
           <h3 className="text-xs font-extrabold text-slate-100 leading-snug truncate">
             Daily Schedule{selectedClockDate ? ` • ${selectedClockDate}` : ''}
           </h3>
@@ -3505,15 +3532,15 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
 
         {/* Row 3: Total Completed, In Progress, Not Started */}
         <div className="grid grid-cols-3 gap-2 font-mono text-[10px]">
-          <div className="h-8 px-3 rounded-xl bg-emerald-500/[0.12] backdrop-blur-md border border-emerald-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-between gap-1.5 whitespace-nowrap">
+          <div className="lmr-stat-chip lmr-stat-completed h-8 px-3 rounded-xl bg-emerald-500/[0.12] backdrop-blur-md border border-emerald-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-between gap-1.5 whitespace-nowrap">
             <span className="text-emerald-200 font-bold truncate">Completed</span>
             <span className="text-emerald-400 font-black text-xs tabular-nums shrink-0">{statusCounts.completed}</span>
           </div>
-          <div className="h-8 px-3 rounded-xl bg-amber-500/[0.12] backdrop-blur-md border border-amber-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-between gap-1.5 whitespace-nowrap">
+          <div className="lmr-stat-chip lmr-stat-progress h-8 px-3 rounded-xl bg-amber-500/[0.12] backdrop-blur-md border border-amber-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-between gap-1.5 whitespace-nowrap">
             <span className="text-amber-200 font-bold truncate">In Progress</span>
             <span className="text-amber-400 font-black text-xs tabular-nums shrink-0">{statusCounts.inProgress}</span>
           </div>
-          <div className="h-8 px-3 rounded-xl bg-white/[0.035] backdrop-blur-md border border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex items-center justify-between gap-1.5 whitespace-nowrap">
+          <div className="lmr-stat-chip lmr-stat-pending h-8 px-3 rounded-xl bg-white/[0.035] backdrop-blur-md border border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex items-center justify-between gap-1.5 whitespace-nowrap">
             <span className="text-slate-300 font-bold truncate">Not Started</span>
             <span className="text-white font-black text-xs tabular-nums shrink-0">{statusCounts.notStarted}</span>
           </div>
@@ -3569,7 +3596,7 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
 
                 return (
                   <div key={row.id} className="flex items-stretch gap-1">
-                    {/* Left Timeline Guideline Strip */}
+                      {/* Left Timeline Guideline Strip */}
                     {timingMode === 'T' && (
                       <div
                         className="w-[34px] shrink-0 relative flex flex-col items-end justify-center pr-1.5 select-none"
@@ -3581,7 +3608,7 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
                             : 'Not yet slotted on 24-Hour Target Clock'
                         }
                       >
-                        <div className="absolute right-[1px] top-0 bottom-0 w-[2px] rounded-full overflow-hidden bg-slate-800/90">
+                        <div className="lmr-timeline-line absolute right-[1px] top-0 bottom-0 w-[2px] rounded-full overflow-hidden bg-slate-800/90">
                           {rowFillPercent > 0 && (
                             <div
                               className={`w-full transition-all duration-300 rounded-full ${
@@ -3596,7 +3623,7 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
                           )}
                         </div>
                         <div
-                          className={`absolute right-[-0.5px] top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full transition-colors ${
+                          className={`lmr-timeline-dot absolute right-[-0.5px] top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full transition-colors ${
                             row.isCompleted || rowFillPercent >= 100
                               ? 'bg-emerald-400 shadow-[0_0_5px_rgba(52,211,153,0.7)]'
                               : row.isCurrentlyGrinding
@@ -3624,7 +3651,8 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
 
                     {/* Target Card */}
                     <div
-                      className={`flex-1 min-w-0 px-2.5 py-2 rounded-xl border backdrop-blur-md transition flex items-center justify-between gap-2 ${
+                      data-row-state={row.isCurrentlyGrinding ? 'grinding' : row.isCompleted ? 'completed' : row.status === 'in_progress' ? 'in_progress' : 'pending'}
+                      className={`lmr-task-row flex-1 min-w-0 px-2.5 py-2 rounded-xl border backdrop-blur-md transition flex items-center justify-between gap-2 ${
                         row.isCurrentlyGrinding
                           ? 'bg-amber-500/15 border-amber-400/70 shadow-[0_0_15px_rgba(245,158,11,0.12),inset_0_1px_0_rgba(255,255,255,0.12)]'
                           : row.isCompleted
@@ -3644,7 +3672,7 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
                             e.stopPropagation();
                             onToggleTaskComplete?.(row.rawTask);
                           }}
-                          className={`w-4 h-4 rounded border flex items-center justify-center transition shrink-0 cursor-pointer ${
+                          className={`lmr-task-checkbox w-4 h-4 rounded border flex items-center justify-center transition shrink-0 cursor-pointer ${
                             row.isCompleted
                               ? 'bg-emerald-500 border-emerald-400 text-slate-950 hover:bg-emerald-400'
                               : row.status === 'in_progress'
@@ -3693,7 +3721,7 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
                       <div className="flex items-center justify-end gap-1.5 shrink-0">
                         {timingMode === 'T' && (
                           <div
-                            className="h-7 min-w-[92px] px-2 bg-slate-950/60 backdrop-blur-md border border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] rounded-lg flex items-center justify-center gap-1 font-mono text-[9.5px] tracking-tighter whitespace-nowrap shrink-0"
+                            className="lmr-time-pill h-7 min-w-[92px] px-2 bg-slate-950/60 backdrop-blur-md border border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] rounded-lg flex items-center justify-center gap-1 font-mono text-[9.5px] tracking-tighter whitespace-nowrap shrink-0"
                             title="Planned Time (24h Clock Total) / Accumulated Time"
                           >
                             <span className="text-amber-300 font-bold tabular-nums">{plannedDisplay}</span>
@@ -3772,7 +3800,7 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
         {/* Custom Precision Scroll Rail & Stepper Controls */}
         {isListScrollable && (
           <div
-            className="w-5 shrink-0 flex flex-col items-center justify-between py-0.5 select-none bg-white/[0.03] backdrop-blur-md border border-white/[0.08] rounded-2xl p-0.5"
+            className="lmr-scroll-rail w-5 shrink-0 flex flex-col items-center justify-between py-0.5 select-none bg-white/[0.03] backdrop-blur-md border border-white/[0.08] rounded-2xl p-0.5"
             aria-label="Target list scroll controller"
           >
             <button
@@ -3797,7 +3825,7 @@ export const LmrSprintBoard: React.FC<LmrSprintBoardProps> = ({
                 handleTrackClick(e);
                 setIsDraggingScrollThumb(true);
               }}
-              className="relative flex-1 w-2 my-1 rounded-full bg-slate-900/95 border border-slate-800/90 cursor-pointer overflow-hidden"
+              className="lmr-scroll-track relative flex-1 w-2 my-1 rounded-full bg-slate-900/95 border border-slate-800/90 cursor-pointer overflow-hidden"
               title="Click or drag to scroll targets"
             >
               <div

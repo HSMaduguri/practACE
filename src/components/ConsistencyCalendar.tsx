@@ -573,10 +573,6 @@ export default function ConsistencyCalendar({
         id="consistency-calendar-compact" 
         className={`bg-slate-900/90 dark:bg-[#111827] border border-slate-800/90 rounded-2xl p-4 sm:p-5 shadow-xl text-left font-sans relative overflow-hidden transition-all duration-300 ${className}`}
       >
-        {/* Decorative ambient background blur */}
-        <div className="absolute top-0 right-1/4 w-80 h-32 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-10 w-64 h-32 bg-amber-500/5 rounded-full blur-3xl pointer-events-none" />
-
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
           <div className="flex items-start sm:items-center gap-3">
             <span className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 shrink-0">
@@ -588,7 +584,7 @@ export default function ConsistencyCalendar({
                   Consistency Calendar & Study Streak
                 </h2>
                 {streakData.currentStreak > 0 ? (
-                  <span className="flex items-center gap-1.5 text-xs font-mono font-black uppercase text-amber-400 bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 rounded-full shadow-[0_0_12px_rgba(251,191,36,0.25)]">
+                  <span className="flex items-center gap-1.5 text-xs font-mono font-black uppercase text-amber-400 bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 rounded-full">
                     <Flame className="h-3.5 w-3.5 fill-amber-400 animate-pulse" />
                     {streakData.currentStreak} Day{streakData.currentStreak === 1 ? '' : 's'} Active Streak
                   </span>
@@ -668,10 +664,6 @@ export default function ConsistencyCalendar({
       id="consistency-calendar" 
       className={`bg-slate-900/90 dark:bg-[#111827] border border-slate-800/90 rounded-2xl p-5 sm:p-6 shadow-xl space-y-6 text-left font-sans relative overflow-hidden transition-all duration-300 ${className}`}
     >
-      {/* Decorative ambient background blur */}
-      <div className="absolute top-0 right-1/4 w-80 h-80 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-10 w-64 h-64 bg-amber-500/5 rounded-full blur-3xl pointer-events-none" />
-
       {/* TOP HEADER & CONTROLS */}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-b border-slate-800/80 pb-5 relative z-10">
         <div>
@@ -684,7 +676,7 @@ export default function ConsistencyCalendar({
                 Consistency Calendar & Study Streak
               </h2>
               {streakData.currentStreak > 0 && (
-                <span className="flex items-center gap-1.5 text-xs font-mono font-black uppercase text-amber-400 bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 rounded-full shadow-[0_0_12px_rgba(251,191,36,0.25)]">
+                <span className="flex items-center gap-1.5 text-xs font-mono font-black uppercase text-amber-400 bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 rounded-full">
                   <Flame className="h-3.5 w-3.5 fill-amber-400 animate-pulse" />
                   {streakData.currentStreak} Day{streakData.currentStreak === 1 ? '' : 's'} Active Streak
                 </span>
@@ -1088,7 +1080,7 @@ export default function ConsistencyCalendar({
           <div className="grid grid-cols-7 gap-1.5 text-center">
             {/* Day Header */}
             {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(dayName => (
-              <div key={dayName} className="text-[11px] font-mono font-bold text-slate-500 uppercase pb-1">
+              <div key={dayName} className="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-400 uppercase py-1 rounded-lg border border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70">
                 {dayName}
               </div>
             ))}
@@ -1099,7 +1091,7 @@ export default function ConsistencyCalendar({
                 return (
                   <div 
                     key={`empty-${idx}`} 
-                    className="h-16 sm:h-20 rounded-xl bg-slate-950/30 border border-slate-900/40 opacity-20"
+                    className="h-16 sm:h-20 rounded-xl bg-slate-50/50 dark:bg-slate-950/30 border border-dashed border-slate-300 dark:border-slate-800/80 opacity-60"
                   />
                 );
               }
@@ -1116,27 +1108,29 @@ export default function ConsistencyCalendar({
                   onMouseLeave={() => setHoveredDay(null)}
                   className={`h-16 sm:h-20 p-1.5 sm:p-2 rounded-xl border flex flex-col justify-between text-left transition-all duration-200 cursor-pointer relative overflow-hidden ${
                     cell.isGoalExceeded
-                      ? 'bg-emerald-950/50 border-emerald-500/50 hover:border-emerald-400'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500/70 hover:border-emerald-500'
                       : cell.isGoalMet
-                      ? 'bg-emerald-950/30 border-emerald-600/40 hover:border-emerald-400'
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500/50 hover:border-emerald-400'
                       : cell.minutes > 0
-                      ? 'bg-slate-900/80 border-slate-800 hover:border-slate-700'
-                      : 'bg-slate-950/60 border-slate-900 hover:border-slate-800'
+                      ? 'bg-white dark:bg-slate-900/80 border-slate-300 dark:border-slate-700 hover:border-amber-400 dark:hover:border-slate-500'
+                      : 'bg-white dark:bg-slate-950/60 border-slate-300 dark:border-slate-700/80 hover:border-amber-400 dark:hover:border-slate-600'
                   } ${
                     cell.isInCurrentStreak 
                       ? 'ring-2 ring-amber-400/90 shadow-[0_0_12px_rgba(251,191,36,0.25)]' 
                       : ''
                   } ${
-                    isToday ? 'border-amber-400/80 bg-slate-900' : ''
+                    isToday ? 'border-amber-400 bg-amber-50/40 dark:bg-slate-900 ring-1 ring-amber-400/70' : ''
                   } ${
-                    isSelected ? 'ring-2 ring-white z-10' : ''
+                    isSelected ? 'ring-2 ring-indigo-500 dark:ring-white z-10' : ''
                   } ${
-                    isFuture ? 'opacity-40 cursor-not-allowed' : ''
+                    isFuture ? 'opacity-50 cursor-not-allowed' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className={`text-xs font-mono font-bold ${
-                      isToday ? 'text-amber-400 font-black underline' : 'text-slate-300'
+                    <span className={`inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 rounded-md border text-xs font-mono font-bold ${
+                      isToday
+                        ? 'bg-amber-400 text-slate-950 border-amber-500 font-black'
+                        : 'bg-slate-50 dark:bg-slate-800/90 border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-200'
                     }`}>
                       {cell.date.getDate()}
                     </span>

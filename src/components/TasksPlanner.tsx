@@ -50,14 +50,22 @@ import {
   MoreVertical,
   Lock
 } from 'lucide-react';
-import { auth, googleProvider, signInWithPopup, GoogleAuthProvider, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { auth, googleProvider, signInWithPopup, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { User, onAuthStateChanged, signOut } from 'firebase/auth';
 import { collection, doc as firestoreDoc, getDocs, setDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
 import TasksSummaryBoard from './TasksSummaryBoard';
 import { SUBJECTS_METADATA } from '../data/syllabus';
-import { SubjectId } from '../types';
+import { SubjectId, getSubjectShortLabel } from '../types';
 import { useCALevel, getLevelConfig, getLevelSubjectIds } from '../data/curriculumLevels';
-import { getLevelScopedKey, getClockSlotsStorageKey, getRevisionSubjectStorageKey } from '../utils/levelStorage';
+import {
+  getLevelScopedKey,
+  getClockSlotsStorageKey,
+  getRevisionSubjectStorageKey,
+  useCoursePreference,
+  getActiveGroupSubjectIds,
+  getAllLevelSubjectIds,
+  itemMatchesCALevel
+} from '../utils/levelStorage';
 import { getCanonicalChapterKey, computeSubjectMilestoneRevisionCount, getSubjectDynamicRevKeys, SUBJECT_CHAPTERS as OFFICIAL_REVISION_CHAPTERS } from './RevisionPlanner';
 import RoadmapDashboard, { UserCheckpoint, getMilestoneSubjectChapters } from './RoadmapDashboard';
 import { syncTaskCompletionAcrossAllLinks, normalizeKey, useTargetSystemSync, isMockTestTask, isSubjectLockedAfterFinalExam, getFirstUnlockedSubject } from '../utils/taskCompletionSync';
@@ -568,8 +576,12 @@ export default function TasksPlanner({
   onGoToRevisionReport
 }: TasksPlannerProps = {}) {
   const caLevel = useCALevel();
+  const coursePreference = useCoursePreference(caLevel);
   const levelConfig = useMemo(() => getLevelConfig(caLevel), [caLevel]);
-  const levelSubjectIds = useMemo(() => getLevelSubjectIds(caLevel), [caLevel]);
+  const levelSubjectIds = useMemo(
+    () => getActiveGroupSubjectIds(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
   const defaultSubjectId: SubjectId = levelSubjectIds[0] || 'FR';
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [token, setToken] = useState<string | null>(auth.currentUser ? 'firestore-enabled' : null);
@@ -625,7 +637,7 @@ export default function TasksPlanner({
     return localStorage.getItem('practca_roadmap_start_date') || '2026-06-01';
   });
   const [roadmapExamDate, setRoadmapExamDate] = useState<string>(() => {
-    return localStorage.getItem('practca_roadmap_exam_date') || '2026-11-01';
+    return localStorage.getItem('practca_roadmap_exam_date') || '';
   });
   const [selectedRoadmapSlabId, setSelectedRoadmapSlabId] = useState<string>('slab-1');
   const [roadmapSlabDeadlines, setRoadmapSlabDeadlines] = useState<Record<string, string>>(() => {
@@ -727,13 +739,22 @@ export default function TasksPlanner({
     if (filterSubject !== 'ALL' && !levelSubjectIds.includes(filterSubject)) {
       setFilterSubject('ALL');
     }
+    if (pendingSubjectFilter !== 'ALL' && !levelSubjectIds.includes(pendingSubjectFilter)) {
+      setPendingSubjectFilter('ALL');
+    }
+    if (missedSubjectFilter !== 'ALL' && !levelSubjectIds.includes(missedSubjectFilter)) {
+      setMissedSubjectFilter('ALL');
+    }
+  }, [levelSubjectIds]);
+
+  useEffect(() => {
     try {
       const savedCp = localStorage.getItem(getLevelScopedKey('practca_roadmap_user_checkpoints'));
       setRoadmapCheckpoints(savedCp ? JSON.parse(savedCp) : []);
     } catch {
       setRoadmapCheckpoints([]);
     }
-  }, [caLevel, levelSubjectIds]);
+  }, [caLevel]);
 
   // Quick-Select Milestone & Auto-Batch (90-Minute & Custom Multi-Day Milestone Study Blocks) State
   const [quickSelectMilestoneFeedback, setQuickSelectMilestoneFeedback] = useState<Record<string, string>>({});
@@ -873,7 +894,10 @@ export default function TasksPlanner({
       const previousClockSlotsByDate: Record<string, any[]> = {};
       uniqueDates.forEach(dStr => {
         try {
-          const rawClock = localStorage.getItem(`practca_24h_target_clock_${dStr}`);
+          const canonicalKey = getClockSlotsStorageKey(dStr, caLevel);
+          const rawClock =
+            localStorage.getItem(canonicalKey) ||
+            (caLevel === 'final' ? localStorage.getItem(`practca_24h_target_clock_${dStr}`) : null);
           previousClockSlotsByDate[dStr] = rawClock ? JSON.parse(rawClock) : [];
         } catch (e) {
           previousClockSlotsByDate[dStr] = [];
@@ -941,7 +965,7 @@ export default function TasksPlanner({
     if (latest.previousClockSlotsByDate) {
       Object.entries(latest.previousClockSlotsByDate).forEach(([dStr, slots]) => {
         try {
-          localStorage.setItem(`practca_24h_target_clock_${dStr}`, JSON.stringify(slots || []));
+          localStorage.setItem(getClockSlotsStorageKey(dStr, caLevel), JSON.stringify(slots || []));
           if (dStr === selectedDate) {
             setTargetClockSlotsForDay(slots || []);
           }
@@ -1385,7 +1409,7 @@ export default function TasksPlanner({
         }
       }
     } catch {}
-    return '2026-11-01';
+    return '';
   };
 
   const getOneDayBeforeExamDate = (dateStr: string): string => {
@@ -1584,9 +1608,9 @@ export default function TasksPlanner({
 
   const matchTaskToChapter = (task: any): { subjectCode: string; chapterName: string; isRevisionTask: boolean } | null => {
     if (!task || isMockTestTask(task) || isNonRevisionReportActivity(task)) return null;
-    const validSubs: SubjectId[] = ['AFM', 'FR', 'Audit', 'DT', 'IDT', 'IBS'];
-    const rawSub = (task.subjectCode || 'IDT').toString().trim();
-    const normSub: SubjectId = validSubs.find(s => s.toUpperCase() === rawSub.toUpperCase()) || 'IDT';
+    const validSubs = Object.keys(OFFICIAL_REVISION_CHAPTERS) as SubjectId[];
+    const rawSub = (task.subjectCode || defaultSubjectId).toString().trim();
+    const normSub: SubjectId = validSubs.find(s => s.toUpperCase() === rawSub.toUpperCase()) || defaultSubjectId;
     const officialChapters = OFFICIAL_REVISION_CHAPTERS[normSub] || [];
 
     const titleStr = (task.cleanTitle || task.title || '').trim();
@@ -1618,9 +1642,9 @@ export default function TasksPlanner({
 
   const getActiveRevisionMilestone = (subCode: string, chapName: string, taskContext?: any) => {
     try {
-      const rawSub = (subCode || 'AFM').toString().trim();
-      const validSubs: SubjectId[] = ['AFM', 'FR', 'Audit', 'DT', 'IDT', 'IBS'];
-      const normSub: SubjectId = validSubs.find(s => s.toUpperCase() === rawSub.toUpperCase()) || 'AFM';
+      const rawSub = (subCode || defaultSubjectId).toString().trim();
+      const validSubs = Object.keys(OFFICIAL_REVISION_CHAPTERS) as SubjectId[];
+      const normSub: SubjectId = validSubs.find(s => s.toUpperCase() === rawSub.toUpperCase()) || defaultSubjectId;
 
       const resolved = resolveActiveRevisionForChapter(normSub, chapName, {
         revKey: taskContext?.revKey,
@@ -1653,9 +1677,9 @@ export default function TasksPlanner({
   const syncRevisionPlannerState = (subjectCode: string, chapterName: string, milestoneKey: string) => {
     try {
       if (!milestoneKey || milestoneKey === 'none') return;
-      const rawSub = (subjectCode || 'AFM').toString().trim();
-      const validSubs: SubjectId[] = ['AFM', 'FR', 'Audit', 'DT', 'IDT', 'IBS'];
-      const normSub: SubjectId = validSubs.find(s => s.toUpperCase() === rawSub.toUpperCase()) || 'AFM';
+      const rawSub = (subjectCode || defaultSubjectId).toString().trim();
+      const validSubs = Object.keys(OFFICIAL_REVISION_CHAPTERS) as SubjectId[];
+      const normSub: SubjectId = validSubs.find(s => s.toUpperCase() === rawSub.toUpperCase()) || defaultSubjectId;
       const officialChapters = OFFICIAL_REVISION_CHAPTERS[normSub] || [];
 
       const resolvedChap = resolveTargetChapterForSubject(normSub, chapterName);
@@ -2010,9 +2034,21 @@ export default function TasksPlanner({
     }
   };
 
-  // Forced strictly to local offline mode to remove cloud sync options
-  const isLocalMode = true;
-  const setIsLocalMode = (_val: boolean) => {};
+  const [manualLocalMode, setManualLocalMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('practca_use_local_mode_manual') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const isLocalMode = !user || user.isAnonymous || manualLocalMode;
+  const setIsLocalMode = (val: boolean) => {
+    setManualLocalMode(val);
+    try {
+      localStorage.setItem('practca_use_local_mode_manual', val ? 'true' : 'false');
+      localStorage.setItem('practca_use_local_mode', val ? 'true' : 'false');
+    } catch {}
+  };
 
   const loadLocalLists = () => {
     try {
@@ -2093,6 +2129,7 @@ export default function TasksPlanner({
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (u) => {
       setUser(u);
+      setToken(u ? 'firestore-enabled' : null);
     });
     return unsubscribe;
   }, []);
@@ -2112,7 +2149,19 @@ export default function TasksPlanner({
   // Real-time synchronization when tasks are updated across other views (e.g. Target Duration Meter / Grind Clock)
   useEffect(() => {
     const handleSyncTasks = () => {
-      loadLocalTasks();
+      if (isLocalMode) {
+        loadLocalTasks();
+      } else {
+        try {
+          const cached = localStorage.getItem(getLevelScopedKey('practca_cached_cloud_tasks', caLevel));
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed)) {
+              setTasks(prev => JSON.stringify(prev) === JSON.stringify(parsed) ? prev : parsed);
+            }
+          }
+        } catch {}
+      }
       setDurationsSyncTick(t => t + 1);
     };
     window.addEventListener('storage', handleSyncTasks);
@@ -2127,7 +2176,7 @@ export default function TasksPlanner({
       window.removeEventListener('practca_active_task_duration_adjusted', handleSyncTasks);
       window.removeEventListener('practca_task_target_durations_update', handleSyncTasks);
     };
-  }, []);
+  }, [isLocalMode, caLevel]);
 
   // Handle ESC key for Modals & Ctrl+Z / Cmd+Z for Multi-Step Planner Undo
   useEffect(() => {
@@ -2166,25 +2215,29 @@ export default function TasksPlanner({
     const colRef = collection(db, 'users', user.uid, 'tasks');
 
     const unsubscribe = onSnapshot(colRef, (snapshot) => {
-      const allTasks = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      })) as GoogleTask[];
+      const allTasks = snapshot.docs
+        .map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        }))
+        .filter(t => itemMatchesCALevel(t, caLevel)) as GoogleTask[];
 
       setTasks(allTasks);
-      localStorage.setItem(getLevelScopedKey('practca_cached_cloud_tasks'), JSON.stringify(allTasks));
+      localStorage.setItem(getLevelScopedKey('practca_cached_cloud_tasks', caLevel), JSON.stringify(allTasks));
+      setSyncStatus('Synced');
       setLoading(false);
     }, (error) => {
       console.error("Error with tasks live sync:", error);
       handleFirestoreError(error, OperationType.GET, pathTasks);
       setErrorMsg('Could not fetch cloud goal checklists in real-time.');
+      setSyncStatus('Sync Error');
       setLoading(false);
     });
 
     return () => {
       unsubscribe();
     };
-  }, [user?.uid, isLocalMode]);
+  }, [user?.uid, isLocalMode, caLevel]);
 
   const triggerGoogleSignIn = async () => {
     setLoading(true);
@@ -2210,7 +2263,7 @@ export default function TasksPlanner({
       setToken(null);
       setUser(null);
       setTasks([]);
-      setTaskLists(prev => []);
+      setTaskLists([]);
       setSelectedListId('');
       setIsLocalMode(true);
       localStorage.setItem('practca_use_local_mode', 'true');
@@ -2231,28 +2284,31 @@ export default function TasksPlanner({
     setErrorMsg(null);
     const pathLists = `users/${user.uid}/taskLists`;
     try {
-      // Fetch from Firestore collection users/{user.uid}/taskLists
       const colRef = collection(db, 'users', user.uid, 'taskLists');
       let snapshot;
       try {
         snapshot = await getDocs(colRef);
       } catch (error) {
         handleFirestoreError(error, OperationType.GET, pathLists);
+        throw error;
       }
-      let lists = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      })) as GoogleTaskList[];
+      let lists = snapshot.docs
+        .map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        }))
+        .filter((l: any) => (l.caLevel ? l.caLevel === caLevel : caLevel === 'final')) as GoogleTaskList[];
 
       if (lists.length === 0) {
-        // Seed a default list
-        const defaultList: GoogleTaskList = {
-          id: 'cloud-default',
-          title: '🎓 practACE Board Goals'
+        const defaultListId = caLevel === 'final' ? 'cloud-default' : `cloud-default-${caLevel}`;
+        const defaultList: GoogleTaskList & { caLevel: string } = {
+          id: defaultListId,
+          title: '🎓 practACE Board Goals',
+          caLevel
         };
-        const pathDefault = `users/${user.uid}/taskLists/cloud-default`;
+        const pathDefault = `users/${user.uid}/taskLists/${defaultListId}`;
         try {
-          await setDoc(firestoreDoc(db, 'users', user.uid, 'taskLists', 'cloud-default'), defaultList);
+          await setDoc(firestoreDoc(db, 'users', user.uid, 'taskLists', defaultListId), defaultList, { merge: true });
         } catch (error) {
           handleFirestoreError(error, OperationType.WRITE, pathDefault);
         }
@@ -2260,7 +2316,7 @@ export default function TasksPlanner({
       }
 
       setTaskLists(lists);
-      localStorage.setItem('practca_cached_cloud_task_lists', JSON.stringify(lists));
+      localStorage.setItem(getLevelScopedKey('practca_cached_cloud_task_lists', caLevel), JSON.stringify(lists));
       if (lists.length > 0) {
         if (!selectedListId || !lists.some((l) => l.id === selectedListId)) {
           setSelectedListId(lists[0].id);
@@ -2332,9 +2388,10 @@ export default function TasksPlanner({
     const newListId = `cloud-list-${Date.now()}`;
     const pathList = `users/${user.uid}/taskLists/${newListId}`;
     try {
-      const newListObj: GoogleTaskList = {
+      const newListObj: GoogleTaskList & { caLevel?: string } = {
         id: newListId,
-        title: trimmed
+        title: trimmed,
+        caLevel
       };
       try {
         await setDoc(firestoreDoc(db, 'users', user.uid, 'taskLists', newListId), newListObj);
@@ -2432,7 +2489,7 @@ export default function TasksPlanner({
     setErrorMsg(null);
     const taskId = `cloud-task-${Date.now()}`;
     const pathTask = `users/${user.uid}/tasks/${taskId}`;
-    const newTaskObj: GoogleTask = {
+    const newTaskObj: GoogleTask & { caLevel?: string } = {
       id: taskId,
       title: fullTitle,
       notes: fullNotes,
@@ -2441,7 +2498,8 @@ export default function TasksPlanner({
       listId: selectedListId,
       subjectCode: subjectCode as SubjectId,
       chapterName: checkChap,
-      targetDurationMinutes: initialSlabMins
+      targetDurationMinutes: initialSlabMins,
+      caLevel
     };
 
     // WRITE-THROUGH CACHE: instantly update state and localStorage
@@ -3271,7 +3329,8 @@ export default function TasksPlanner({
                   status: nt.status,
                   listId: nt.listId || targetListId,
                   priority: nt.priority,
-                  subjectCode: nt.subjectCode
+                  subjectCode: nt.subjectCode,
+                  caLevel
                 }
               ).catch(() => {})
             )
@@ -3823,11 +3882,18 @@ export default function TasksPlanner({
   useEffect(() => {
     const loadDayClockSlots = () => {
       try {
-        const raw = localStorage.getItem(`practca_24h_target_clock_${selectedDate}`);
+        const canonicalKey = getClockSlotsStorageKey(selectedDate, caLevel);
+        const raw =
+          localStorage.getItem(canonicalKey) ||
+          (caLevel === 'final' ? localStorage.getItem(`practca_24h_target_clock_${selectedDate}`) : null);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
-            setTargetClockSlotsForDay(parsed.sort((a: any, b: any) => (a.startMinutes || 0) - (b.startMinutes || 0)));
+            const activeSubSet = new Set<string>(levelSubjectIds);
+            const filtered = parsed.filter(
+              (s: any) => !s?.subjectCode || s.subjectCode === 'General' || activeSubSet.has(s.subjectCode)
+            );
+            setTargetClockSlotsForDay(filtered.sort((a: any, b: any) => (a.startMinutes || 0) - (b.startMinutes || 0)));
             return;
           }
         }
@@ -3846,7 +3912,7 @@ export default function TasksPlanner({
       window.removeEventListener('practca_active_task_duration_adjusted', loadDayClockSlots);
       window.removeEventListener('storage', loadDayClockSlots);
     };
-  }, [selectedDate]);
+  }, [selectedDate, caLevel, levelSubjectIds]);
 
   const minutesToHHMM = (mins: number): string => {
     const clamped = ((Math.round(mins) % 1440) + 1440) % 1440;
@@ -4201,7 +4267,7 @@ export default function TasksPlanner({
     const startStr = is15SprintCp
       ? (rawStartStr <= targetStr ? rawStartStr : getOneDayBeforeExamDate(targetStr))
       : rawStartStr;
-    const isSubjectFinalExam = is15SprintCp && targetStr >= masterExamDate;
+    const isSubjectFinalExam = is15SprintCp && (!masterExamDate || targetStr >= masterExamDate);
 
     // Calculate calendar days between startStr and targetStr (inclusive)
     const startDateObj = new Date(`${startStr}T00:00:00`);
@@ -5206,15 +5272,23 @@ export default function TasksPlanner({
     pushPlannerUndoSnapshot(`Auto-Batched ${chaptersToBatch.length} ch into 90m Clock`, [selectedDate]);
 
     // 2. Load existing 24-hour target clock slots for `selectedDate`
-    const clockStorageKey = `practca_24h_target_clock_${selectedDate}`;
+    const clockStorageKey = getClockSlotsStorageKey(selectedDate, caLevel);
+    const activeSubSetForBatch = new Set<string>(levelSubjectIds);
     let existingSlots: any[] = [];
     try {
-      const raw = localStorage.getItem(clockStorageKey);
+      const raw =
+        localStorage.getItem(clockStorageKey) ||
+        (caLevel === 'final' ? localStorage.getItem(`practca_24h_target_clock_${selectedDate}`) : null);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
           existingSlots = replaceExistingAutoBatches
-            ? parsed.filter((s: any) => !String(s.id || '').startsWith('slot_autobatch_'))
+            ? parsed.filter((s: any) => {
+                const isBatch = String(s.id || '').startsWith('slot_autobatch_');
+                if (!isBatch) return true;
+                // Preserve inactive group slots non-destructively
+                return Boolean(s?.subjectCode && s.subjectCode !== 'General' && !activeSubSetForBatch.has(s.subjectCode));
+              })
             : parsed;
         }
       }
@@ -5433,13 +5507,29 @@ export default function TasksPlanner({
     setTimeout(() => setAutoBatchBannerMsg(null), 6000);
   };
 
-  // Clear only auto-batched 90m slots for `selectedDate`
+  // Clear only auto-batched 90m slots for `selectedDate` (preserving inactive-group slots non-destructively)
   const handleClearAutoBatchedSlots = () => {
-    const clockStorageKey = `practca_24h_target_clock_${selectedDate}`;
-    const remaining = targetClockSlotsForDay.filter(s => !String(s.id || '').startsWith('slot_autobatch_'));
-    setTargetClockSlotsForDay(remaining);
+    const clockStorageKey = getClockSlotsStorageKey(selectedDate, caLevel);
+    const activeSubSet = new Set<string>(levelSubjectIds);
+    let persistedAll: any[] = [];
     try {
-      localStorage.setItem(clockStorageKey, JSON.stringify(remaining));
+      const rawAll =
+        localStorage.getItem(clockStorageKey) ||
+        (caLevel === 'final' ? localStorage.getItem(`practca_24h_target_clock_${selectedDate}`) : null);
+      if (rawAll) {
+        const parsed = JSON.parse(rawAll);
+        if (Array.isArray(parsed)) persistedAll = parsed;
+      }
+    } catch (e) {}
+    const shouldKeepSlot = (s: any) => {
+      if (!String(s?.id || '').startsWith('slot_autobatch_')) return true;
+      return Boolean(s?.subjectCode && s.subjectCode !== 'General' && !activeSubSet.has(s.subjectCode));
+    };
+    const nextPersisted = persistedAll.length > 0 ? persistedAll.filter(shouldKeepSlot) : targetClockSlotsForDay.filter(shouldKeepSlot);
+    const remainingForDisplay = targetClockSlotsForDay.filter((s: any) => !String(s?.id || '').startsWith('slot_autobatch_'));
+    setTargetClockSlotsForDay(remainingForDisplay);
+    try {
+      localStorage.setItem(clockStorageKey, JSON.stringify(nextPersisted));
       window.dispatchEvent(new Event('practca_target_clock_updated'));
       window.dispatchEvent(new Event('practca_flow_updated'));
     } catch (e) {}
@@ -5516,11 +5606,13 @@ export default function TasksPlanner({
       }
     }
 
-    const subjects: SubjectId[] = ['AFM', 'FR', 'Audit', 'DT', 'IDT', 'IBS'];
+    const allLevelSubjects = getAllLevelSubjectIds(caLevel);
+    const activeGroupSet = new Set<string>(levelSubjectIds);
+    const subjects = Object.keys(OFFICIAL_REVISION_CHAPTERS) as SubjectId[];
 
     return listFilteredTasks.map(t => {
       let relevance: 'General' | 'Revision' | 'Final Revision' = 'Revision';
-      let subjectCode: SubjectId = 'IDT';
+      let subjectCode: SubjectId = defaultSubjectId;
       let cleanTitle = t.title;
 
       const titleUpper = t.title.toUpperCase();
@@ -5563,13 +5655,18 @@ export default function TasksPlanner({
       }
       relevance = parsedRelevance || 'Revision';
 
-      // 2. Subject Determination (Line-by-line "Subject:" first, then bracketMatch, then keyword fallbacks)
+      // 2. Subject Determination (Direct subjectCode, "Subject:", bracketMatch, then keyword fallbacks)
       let parsedSubject: SubjectId | undefined = undefined;
+      if (t.subjectCode) {
+        const foundDirect = subjects.find(s => s.toUpperCase() === String(t.subjectCode).toUpperCase());
+        if (foundDirect) parsedSubject = foundDirect;
+      }
+
       const subjectLine = (t.notes || '')
         .split('\n')
         .find(line => line.trim().toUpperCase().startsWith('SUBJECT:'));
       
-      if (subjectLine) {
+      if (!parsedSubject && subjectLine) {
         const val = subjectLine.split(':')[1]?.trim().toUpperCase();
         const found = subjects.find(s => s.toUpperCase() === val);
         if (found) {
@@ -5578,7 +5675,7 @@ export default function TasksPlanner({
       }
 
       if (!parsedSubject) {
-        const bracketMatch = t.title.match(/\[\s*(AFM|FR|Audit|DT|IDT|IBS)\s*\]/i);
+        const bracketMatch = t.title.match(/\[\s*(Accounts|Law|MathStats|Econ|AdvAcc|CorpLaw|Tax|Cost|AuditInter|FMSM|FR|AFM|Audit|DT|IDT|IBS|CMA[A-Za-z0-9]+)\s*\]/i);
         if (bracketMatch) {
           const val = bracketMatch[1].toUpperCase();
           const found = subjects.find(s => s.toUpperCase() === val);
@@ -5588,7 +5685,7 @@ export default function TasksPlanner({
         }
       }
 
-      if (!parsedSubject) {
+      if (!parsedSubject && allLevelSubjects.includes('FR')) {
         const frKeywords = ['FR:', 'FINANCIAL REPORTING', 'IND AS', 'CONSOLIDATION', 'AMALGAMATION', 'ASSET RECONCILIATION'];
         const afmKeywords = ['AFM:', 'ADVANCED FINANCIAL MANAGEMENT', 'DERIVATIVES', 'PORTFOLIO', 'MUTUAL FUNDS', 'FOREX', 'VALUATION'];
         const auditKeywords = ['AUDIT:', 'AUDITING', 'SA ', 'STANDARDS ON AUDITING', 'PROFESSIONAL ETHICS', 'PEER REVIEW'];
@@ -5607,13 +5704,13 @@ export default function TasksPlanner({
           parsedSubject = 'DT';
         }
       }
-      subjectCode = parsedSubject || 'IDT';
+      subjectCode = parsedSubject || defaultSubjectId;
 
       // Robust Title cleanup (strip all bracket metadata, status emojis, and clean leftover spaces/hyphens)
       cleanTitle = t.title
         .replace(/[🔴🟡🔵]/g, '')
         .replace(/\[\s*(High|Medium|Low|General|Revision|Final Revision)\s*\]/ig, '')
-        .replace(/\[\s*(AFM|FR|Audit|DT|IDT|IBS)\s*\]/ig, '')
+        .replace(/\[\s*(Accounts|Law|MathStats|Econ|AdvAcc|CorpLaw|Tax|Cost|AuditInter|FMSM|FR|AFM|Audit|DT|IDT|IBS|CMA[A-Za-z0-9]+)\s*\]/ig, '')
         .replace(/^[\s\-\|]+|[\s\-\|]+$/g, '')
         .trim();
 
@@ -5694,8 +5791,8 @@ export default function TasksPlanner({
         taskDate,
         position
       };
-    });
-  }, [tasks, isLocalMode, selectedListId, lmrActiveFlag, durationsSyncTick]);
+    }).filter((mapped) => activeGroupSet.has(mapped.subjectCode));
+  }, [tasks, isLocalMode, selectedListId, lmrActiveFlag, durationsSyncTick, caLevel, levelSubjectIds, defaultSubjectId]);
 
   // Selected Date Filters
   const selectedDayTasks = React.useMemo(() => {
@@ -6151,7 +6248,7 @@ export default function TasksPlanner({
   }, [selectedDayTasks]);
 
   const subjectChartData = React.useMemo(() => {
-    const subjects = ['AFM', 'FR', 'Audit', 'DT', 'IDT', 'IBS'];
+    const subjects = levelSubjectIds;
     return subjects.map(s => {
       const match = selectedDayTasks.filter(t => t.subjectCode === s);
       return {
@@ -6161,7 +6258,7 @@ export default function TasksPlanner({
         Unachieved: match.filter(t => t.status === 'unachieved').length,
       };
     });
-  }, [selectedDayTasks]);
+  }, [selectedDayTasks, levelSubjectIds]);
 
   // Group daily tasks by subject dynamically into dedicated checklists
   const subjectChecklistGroups = React.useMemo(() => {
@@ -6173,12 +6270,12 @@ export default function TasksPlanner({
       colorInfo: { text: string; bg: string; border: string; glow: string; colorCode: string };
       completionRate: number;
     }[] = [];
-    const standardSubjects: SubjectId[] = ['AFM', 'FR', 'Audit', 'DT', 'IDT', 'IBS'];
+    const standardSubjects: SubjectId[] = levelSubjectIds;
 
     // Collect all subjects that have active or completed tasks for this day
     const presentSubjects = new Set<string>();
-    sortedActiveTasks.forEach(t => presentSubjects.add(t.subjectCode || 'IDT'));
-    selectedDayCompletedTasks.forEach(t => presentSubjects.add(t.subjectCode || 'IDT'));
+    sortedActiveTasks.forEach(t => presentSubjects.add(t.subjectCode || defaultSubjectId));
+    selectedDayCompletedTasks.forEach(t => presentSubjects.add(t.subjectCode || defaultSubjectId));
 
     let subjectKeys: string[] = [];
     if (filterSubject !== 'ALL') {
@@ -6191,8 +6288,8 @@ export default function TasksPlanner({
     }
 
     subjectKeys.forEach(subKey => {
-      const subActive = sortedActiveTasks.filter(t => (t.subjectCode || 'IDT') === subKey);
-      const subCompleted = selectedDayCompletedTasks.filter(t => (t.subjectCode || 'IDT') === subKey);
+      const subActive = sortedActiveTasks.filter(t => (t.subjectCode || defaultSubjectId) === subKey);
+      const subCompleted = selectedDayCompletedTasks.filter(t => (t.subjectCode || defaultSubjectId) === subKey);
 
       if (subActive.length > 0 || subCompleted.length > 0 || filterSubject !== 'ALL') {
         const colorInfo = SUBJECT_COLORS[subKey as SubjectId] || {
@@ -6217,13 +6314,13 @@ export default function TasksPlanner({
     });
 
     return groups;
-  }, [sortedActiveTasks, selectedDayCompletedTasks, filterSubject]);
+  }, [sortedActiveTasks, selectedDayCompletedTasks, filterSubject, levelSubjectIds, defaultSubjectId]);
 
   const unusedSubjects = React.useMemo(() => {
-    const standardSubjects: SubjectId[] = ['AFM', 'FR', 'Audit', 'DT', 'IDT', 'IBS'];
+    const standardSubjects: SubjectId[] = levelSubjectIds;
     const activeSubjectSet = new Set(subjectChecklistGroups.map(g => g.subjectCode));
     return standardSubjects.filter(s => !activeSubjectSet.has(s));
-  }, [subjectChecklistGroups]);
+  }, [subjectChecklistGroups, levelSubjectIds]);
 
   const toggleSubjectCollapse = (subjectCode: string) => {
     setCollapsedSubjectChecklists(prev => ({
@@ -6299,8 +6396,10 @@ export default function TasksPlanner({
   // Helper to sync updated task durations directly into 24-hour target clock slots for the active date
   const syncClockSlotsForTasks = (dateStr: string, updatedTasksList: any[], affectedTaskIds: Set<string>) => {
     try {
-      const clockKey = `practca_24h_target_clock_${dateStr}`;
-      const rawClock = localStorage.getItem(clockKey);
+      const clockKey = getClockSlotsStorageKey(dateStr, caLevel);
+      const rawClock =
+        localStorage.getItem(clockKey) ||
+        (caLevel === 'final' ? localStorage.getItem(`practca_24h_target_clock_${dateStr}`) : null);
       if (!rawClock) return;
       const parsedClock = JSON.parse(rawClock);
       if (!Array.isArray(parsedClock)) return;
@@ -8293,18 +8392,15 @@ export default function TasksPlanner({
       {/* Unified Header & Segmented Command Bar (Locked & Scroll-Diminished) */}
       <div className={viewFormat === 'roadmap' ? 'shrink-0 pt-[2px]' : 'locked-internal-header'}>
       <div className={`locked-internal-header-card rounded-2xl bg-gradient-to-r from-[#0c2338] via-[#112c46] to-[#162840] border border-emerald-400/55 ring-1 ring-white/[0.06] text-white relative font-sans ${viewFormat === 'roadmap' ? 'px-5 py-4.5 sm:px-6 sm:py-5 shrink-0 overflow-visible' : 'px-5 py-5 sm:px-7 sm:py-6 overflow-hidden space-y-3.5'}`}>
-        {/* Top Luminous Emerald-Amber-Cyan Hairline */}
-        <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-emerald-400 via-amber-400 to-cyan-400 opacity-90 pointer-events-none rounded-t-2xl" />
-
         {/* Row 1: 3 Core Pillar View Tabs & Unified Segmented Command Bar */}
         <div className={`flex flex-wrap items-center justify-between gap-3 relative z-10 ${viewFormat === 'roadmap' ? 'pb-0' : 'border-b border-slate-700/75 pb-3.5'}`}>
           {/* Left: Main Heading + 3 Core Pillar View Switcher Tabs (Roadmap | Schedule [Daily/Weekly] | Backlog [Pending/Missed]) */}
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex items-center gap-3 pr-1">
-              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-400/30 to-teal-500/15 border border-emerald-300/60 shadow-[0_0_14px_rgba(16,185,129,0.28)] flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-400/30 to-teal-500/15 border border-emerald-300/60 flex items-center justify-center shrink-0">
                 <ListTodo className="h-5 w-5 text-emerald-200 shrink-0" />
               </div>
-              <h1 className="text-xl sm:text-2xl font-display font-black text-white tracking-tight drop-shadow-xs">
+              <h1 className="text-xl sm:text-2xl font-display font-black text-white tracking-tight">
                 Study Planner
               </h1>
             </div>
@@ -8337,7 +8433,7 @@ export default function TasksPlanner({
                   onClick={() => setViewFormat('daily')}
                   className={`py-0.5 px-2.5 rounded-md text-[11px] font-bold flex items-center gap-1 transition-all duration-150 cursor-pointer whitespace-nowrap ${
                     viewFormat === 'daily'
-                      ? 'bg-slate-100 text-slate-950 font-black shadow-2xs'
+                      ? 'bg-cyan-400 text-slate-950 font-black shadow-2xs'
                       : 'text-slate-400 hover:text-white'
                   }`}
                   title={lmrActiveFlag ? "1.5-Day Daily Sprint Checklist" : "Schedule — Daily Execution View"}
@@ -8350,7 +8446,7 @@ export default function TasksPlanner({
                   onClick={() => setViewFormat('weekly')}
                   className={`py-0.5 px-2 rounded-md text-[10.5px] font-bold flex items-center gap-1 transition-all duration-150 cursor-pointer whitespace-nowrap ${
                     viewFormat === 'weekly'
-                      ? 'bg-slate-100 text-slate-950 font-black shadow-2xs'
+                      ? 'bg-cyan-400 text-slate-950 font-black shadow-2xs'
                       : 'text-slate-400 hover:text-white'
                   }`}
                   title={lmrActiveFlag ? "1.5-Day Sprint Schedule" : "Schedule — Weekly Mon–Sun Overview"}
@@ -11241,7 +11337,7 @@ export default function TasksPlanner({
                               title={`[${blk.subjectCode}] ${blk.title} • ${blk.startTime}–${blk.endTime} (${formatMinutes(blk.durMins)})${blk.isPreview ? ' [Preview — Click to open 24h Studio]' : ''}`}
                             >
                               <span className="text-[8.5px] font-black tracking-tighter truncate">
-                                {blk.subjectCode}
+                                {getSubjectShortLabel(blk.subjectCode)}
                               </span>
                               {widthPct >= 6 && (
                                 <span className="text-[8px] font-bold truncate opacity-90">
@@ -11370,12 +11466,7 @@ export default function TasksPlanner({
                         const sprintAllowed = lmrActiveFlag ? getSprintAllowedSubjects() : null;
                         const allOpts: { value: string; label: string }[] = [
                           { value: 'ALL', label: 'All' },
-                          { value: 'FR', label: 'FR' },
-                          { value: 'AFM', label: 'AFM' },
-                          { value: 'Audit', label: 'Audit' },
-                          { value: 'DT', label: 'DT' },
-                          { value: 'IDT', label: 'IDT' },
-                          { value: 'IBS', label: 'IBS' }
+                          ...levelSubjectIds.map((subId) => ({ value: subId, label: subId }))
                         ];
                         const visibleOpts = sprintAllowed
                           ? allOpts.filter(
@@ -11728,8 +11819,8 @@ export default function TasksPlanner({
                                 onClick={() => toggleSubjectCollapse(group.subjectCode)}
                                 className="flex items-center gap-2 text-left cursor-pointer group"
                               >
-                                <span className={`px-2 py-0.5 rounded-md text-[11px] font-black font-mono border ${group.colorInfo.text} ${group.colorInfo.bg} ${group.colorInfo.border}`}>
-                                  {group.subjectCode}
+                                <span className={`px-2 py-0.5 rounded-md text-[11px] font-black font-mono border shrink-0 ${group.colorInfo.text} ${group.colorInfo.bg} ${group.colorInfo.border}`}>
+                                  {getSubjectShortLabel(group.subjectCode)}
                                 </span>
                                 <h3 className="font-bold text-xs sm:text-sm text-slate-100 group-hover:text-white tracking-tight truncate">
                                   {group.subjectName}
@@ -11824,7 +11915,7 @@ export default function TasksPlanner({
                                   >
                                     <CheckCircle2 className="h-3 w-3" />
                                     <span>
-                                      {isCompletedExpanded ? 'Hide' : 'Show'} {group.completedTasks.length} Completed {group.subjectCode} Target{group.completedTasks.length !== 1 ? 's' : ''}
+                                      {isCompletedExpanded ? 'Hide' : 'Show'} {group.completedTasks.length} Completed {getSubjectShortLabel(group.subjectCode)} Target{group.completedTasks.length !== 1 ? 's' : ''}
                                     </span>
                                   </button>
                                   {isCompletedExpanded && (
@@ -11920,7 +12011,7 @@ export default function TasksPlanner({
                                 title="Skipped / Missed target"
                               />
                               <span className="text-[9px] font-bold text-rose-200 bg-rose-950/70 px-1.5 py-0.5 border border-rose-500/35 rounded font-mono uppercase shrink-0">
-                                {task.subjectCode}
+                                {getSubjectShortLabel(task.subjectCode)}
                               </span>
                               <span className="text-[9px] font-bold text-rose-300 bg-rose-500/20 px-1.5 py-0.5 border border-rose-500/35 rounded font-mono shrink-0 flex items-center gap-0.5">
                                 <Flag className="h-2.5 w-2.5 opacity-80" />
@@ -11986,7 +12077,7 @@ export default function TasksPlanner({
                               </span>
                             )}
                           </h3>
-                          <span className="text-[10px] text-slate-500 font-bold font-mono uppercase block select-none">
+                          <span className="text-[10px] px-2 py-0.5 rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-bold font-mono uppercase block select-none">
                             {day.monthLabel} {day.dayNum}
                           </span>
                         </div>
@@ -12116,7 +12207,7 @@ export default function TasksPlanner({
                                         className="text-[8px] font-black uppercase tracking-wider font-mono border border-slate-800 hover:border-slate-700 hover:text-[#00f3ff] text-slate-355 bg-slate-900 px-1.5 py-0.5 rounded shrink-0 cursor-pointer transition-colors"
                                         title="Click to edit subject"
                                       >
-                                        {task.subjectCode}
+                                        {getSubjectShortLabel(task.subjectCode)}
                                       </span>
                                       <span 
                                         onClick={(e) => { e.stopPropagation(); startEditingTask(task); }}
@@ -12422,7 +12513,7 @@ export default function TasksPlanner({
                           className="text-[10px] font-black px-2 py-0.5 rounded font-mono border"
                           style={{ color: color, borderColor: `${color}40`, backgroundColor: `${color}15` }}
                         >
-                          {task.subjectCode}
+                          {getSubjectShortLabel(task.subjectCode)}
                         </span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded font-mono bg-slate-800 text-slate-300 border border-slate-700">
                           {task.relevance}
@@ -12640,7 +12731,7 @@ export default function TasksPlanner({
                               className="text-[10px] font-black px-2 py-0.5 rounded font-mono border"
                               style={{ color: color, borderColor: `${color}40`, backgroundColor: `${color}15` }}
                             >
-                              {task.subjectCode}
+                              {getSubjectShortLabel(task.subjectCode)}
                             </span>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded font-mono bg-slate-800 text-slate-300 border border-slate-700">
                               {task.relevance}
@@ -13808,14 +13899,14 @@ export default function TasksPlanner({
                                         ? `${col?.bg || 'bg-indigo-500/20'} ${col?.text || 'text-indigo-300'} border ${col?.border || 'border-indigo-500/40'} shadow-sm cursor-pointer`
                                         : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800 hover:border-slate-700 cursor-pointer'
                                   }`}
-                                  title={isLocked ? `${subId} Final Exam & 1.5D Sprint Completed (Locked)` : subId}
+                                  title={isLocked ? `${getSubjectShortLabel(subId)} Final Exam & 1.5D Sprint Completed (Locked)` : getSubjectShortLabel(subId)}
                                 >
                                   {isLocked ? (
                                     <Lock className="w-3 h-3 text-emerald-400" />
                                   ) : (
                                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: col?.colorCode || '#6366f1' }}></span>
                                   )}
-                                  <span>{subId}</span>
+                                  <span>{getSubjectShortLabel(subId)}</span>
                                 </button>
                               );
                             })}

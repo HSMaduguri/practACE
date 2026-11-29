@@ -565,11 +565,6 @@ export const CalmBreathStudio: React.FC<CalmBreathStudioProps> = ({
         id="calm-breath-studio"
         className="relative overflow-hidden bg-gradient-to-br from-[#0d1b2a] via-[#132238] to-[#171d36] border border-teal-400/35 rounded-2xl p-4 sm:p-6 shadow-xl space-y-5"
       >
-        {/* Subtle Top Luminous Hairline */}
-        <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-teal-400 via-sky-400 to-violet-400 opacity-90 pointer-events-none" />
-        <div className="absolute -top-16 right-8 h-44 w-44 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-16 left-8 h-44 w-44 bg-violet-500/10 rounded-full blur-3xl pointer-events-none" />
-
         {/* Header Row */}
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-700/60 pb-3.5">
           <div className="space-y-1">
@@ -580,9 +575,6 @@ export const CalmBreathStudio: React.FC<CalmBreathStudioProps> = ({
               <h2 className="text-sm sm:text-base font-display font-black text-white uppercase tracking-wider">
                 Guided Breathing & Calm Reset Studio
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-teal-500/15 text-teal-200 border border-teal-400/35 text-[10px] font-mono font-extrabold uppercase tracking-wider">
-                Autonomic Reset
-              </span>
             </div>
           </div>
 

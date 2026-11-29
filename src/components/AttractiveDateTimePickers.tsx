@@ -244,7 +244,7 @@ export const AttractiveDatePicker: React.FC<AttractiveDatePickerProps> = ({
           e.stopPropagation();
           if (!disabled) setOpen((prev) => !prev);
         }}
-        className={`group inline-flex items-center justify-between gap-1.5 bg-gradient-to-b from-[#13253a] to-[#0b1828] border border-white/15 ${accentStyles.ring} rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-all cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed tabular-nums ${className}`}
+        className={`attractive-date-trigger group inline-flex items-center justify-between gap-1.5 bg-gradient-to-b from-[#13253a] to-[#0b1828] border border-white/15 ${accentStyles.ring} rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-all cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed tabular-nums ${className}`}
       >
         <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
           <Calendar className={`h-3.5 w-3.5 shrink-0 ${accentStyles.icon} transition-transform group-hover:scale-105`} />
@@ -263,7 +263,7 @@ export const AttractiveDatePicker: React.FC<AttractiveDatePickerProps> = ({
             ref={popoverRef}
             onClick={(e) => e.stopPropagation()}
             style={{ top: coords.top, left: coords.left, width: 276 }}
-            className="fixed z-[260] bg-[#0b192c]/98 backdrop-blur-xl border border-white/15 rounded-2xl p-3 shadow-[0_20px_50px_rgba(2,6,18,0.85),inset_0_1px_0_rgba(255,255,255,0.12)] text-white select-none"
+            className="attractive-picker-popover fixed z-[260] bg-[#0b192c]/98 backdrop-blur-xl border border-white/15 rounded-2xl p-3 shadow-[0_20px_50px_rgba(2,6,18,0.85),inset_0_1px_0_rgba(255,255,255,0.12)] text-white select-none"
           >
             {/* Header: Month & Year Navigation */}
             <div className="flex items-center justify-between gap-1 pb-2.5 mb-2 border-b border-slate-800/90">
@@ -291,9 +291,9 @@ export const AttractiveDatePicker: React.FC<AttractiveDatePickerProps> = ({
             </div>
 
             {/* Weekday Header */}
-            <div className="grid grid-cols-7 gap-1 mb-1 text-center">
+            <div className="grid grid-cols-7 gap-1 mb-1.5 text-center">
               {WEEKDAYS.map((wd) => (
-                <span key={wd} className="text-[10px] font-mono font-bold text-slate-400 py-0.5">
+                <span key={wd} className="text-[10px] font-mono font-bold text-slate-600 dark:text-slate-400 py-0.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
                   {wd}
                 </span>
               ))}
@@ -314,16 +314,16 @@ export const AttractiveDatePicker: React.FC<AttractiveDatePickerProps> = ({
                       onChange(cell.dateStr);
                       setOpen(false);
                     }}
-                    className={`h-7 rounded-lg flex items-center justify-center transition cursor-pointer ${
+                    className={`h-7 rounded-lg border flex items-center justify-center transition cursor-pointer ${
                       cell.isDisabled
-                        ? 'text-slate-700 cursor-not-allowed opacity-45'
+                        ? 'border-slate-200 dark:border-slate-800/50 text-slate-400 dark:text-slate-700 cursor-not-allowed opacity-45'
                         : isSelected
-                        ? accentStyles.activeDay
+                        ? `border-amber-400 ${accentStyles.activeDay}`
                         : isToday
-                        ? `border ${accentStyles.todayRing} bg-slate-900/80 font-bold`
+                        ? `border-2 ${accentStyles.todayRing} bg-amber-50 dark:bg-slate-900/80 font-bold`
                         : cell.isCurrentMonth
-                        ? 'text-slate-200 hover:bg-white/10 hover:text-white font-semibold'
-                        : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'
+                        ? 'border-slate-300 dark:border-slate-700/80 bg-white dark:bg-slate-900/60 text-slate-800 dark:text-slate-200 hover:bg-amber-50 dark:hover:bg-slate-800 hover:border-amber-400 dark:hover:border-slate-500 hover:text-slate-950 dark:hover:text-white font-semibold'
+                        : 'border-slate-200 dark:border-slate-800/60 bg-slate-50/70 dark:bg-slate-950/40 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-900 hover:text-slate-700 dark:hover:text-slate-300'
                     }`}
                   >
                     {cell.dayNum}
@@ -531,7 +531,7 @@ export const AttractiveTimePicker: React.FC<AttractiveTimePickerProps> = ({
             ref={popoverRef}
             onClick={(e) => e.stopPropagation()}
             style={{ top: coords.top, left: coords.left, width: 264 }}
-            className="fixed z-[260] bg-[#0b192c]/98 backdrop-blur-xl border border-white/15 rounded-2xl p-3 shadow-[0_20px_50px_rgba(2,6,18,0.85),inset_0_1px_0_rgba(255,255,255,0.12)] text-white select-none space-y-2.5"
+            className="attractive-picker-popover fixed z-[260] bg-[#0b192c]/98 backdrop-blur-xl border border-white/15 rounded-2xl p-3 shadow-[0_20px_50px_rgba(2,6,18,0.85),inset_0_1px_0_rgba(255,255,255,0.12)] text-white select-none space-y-2.5"
           >
             {/* Header Display */}
             <div className="flex items-center justify-between pb-2 border-b border-slate-800/90">

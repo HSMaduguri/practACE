@@ -7,6 +7,7 @@ import { SubjectId } from '../types';
 import { AUDIT_ALL_CHAPTER_FLASHCARDS } from './audit/auditFlashcards';
 import { OTHER_SUBJECTS_FLASHCARDS } from './otherSubjectsFlashcards';
 import { FOUNDATION_INTER_FLASHCARDS } from './foundationAndInterPracticeData';
+import { CMA_CONCEPT_FLASHCARDS } from './cmaFlashcardsData';
 
 export interface Flashcard {
   id: string;
@@ -342,5 +343,6 @@ export const HIGH_YIELD_FLASHCARDS: Flashcard[] = [
     `,
     summaryClean: "Cross-functional analysis links foreign parent royalties under FEMA remits, GST reverse charges, and Income Tax transfer pricing (ALP)."
   },
-  ...FOUNDATION_INTER_FLASHCARDS
+  ...FOUNDATION_INTER_FLASHCARDS,
+  ...CMA_CONCEPT_FLASHCARDS
 ];

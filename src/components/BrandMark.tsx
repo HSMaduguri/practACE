@@ -92,9 +92,9 @@ export default function BrandMark({
         >
           <defs>
             <linearGradient id={goldGradId} x1="180" y1="120" x2="880" y2="820" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#EAC15A" />
-              <stop offset="45%" stopColor="#DDA93E" />
-              <stop offset="100%" stopColor="#C28B28" />
+              <stop offset="0%" stopColor="var(--brand-gold-1, #EAC15A)" />
+              <stop offset="45%" stopColor="var(--brand-gold-2, #DDA93E)" />
+              <stop offset="100%" stopColor="var(--brand-gold-3, #C28B28)" />
             </linearGradient>
           </defs>
 
@@ -144,9 +144,9 @@ export default function BrandMark({
         >
           <defs>
             <linearGradient id={topGoldGradId} x1="180" y1="120" x2="880" y2="820" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#EAC15A" />
-              <stop offset="45%" stopColor="#DDA93E" />
-              <stop offset="100%" stopColor="#C28B28" />
+              <stop offset="0%" stopColor="var(--brand-gold-1, #EAC15A)" />
+              <stop offset="45%" stopColor="var(--brand-gold-2, #DDA93E)" />
+              <stop offset="100%" stopColor="var(--brand-gold-3, #C28B28)" />
             </linearGradient>
           </defs>
 
@@ -184,9 +184,9 @@ export default function BrandMark({
       >
         <defs>
           <linearGradient id={goldGradId} x1="0" y1="20" x2="1152" y2="215" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#EAC15A" />
-            <stop offset="50%" stopColor="#DCA83E" />
-            <stop offset="100%" stopColor="#C38C29" />
+            <stop offset="0%" stopColor="var(--brand-gold-1, #EAC15A)" />
+            <stop offset="50%" stopColor="var(--brand-gold-2, #DCA83E)" />
+            <stop offset="100%" stopColor="var(--brand-gold-3, #C38C29)" />
           </linearGradient>
         </defs>
 
@@ -221,10 +221,10 @@ export default function BrandMark({
         )}
 
         {/* =====================================================================
-            PART 2: EXACT EXTRACTED "pract" WORDMARK (PURE WHITE #FFFFFF)
+            PART 2: EXACT EXTRACTED "pract" WORDMARK (ADAPTIVE LIGHT/DARK INK)
             All letters converted to exact geometric outlines matching practCA Logo.png
            ===================================================================== */}
-        <g fill="#FFFFFF">
+        <g fill="currentColor" className="practca-wordmark-pract text-[#0f172a] dark:text-white">
           {/* Letter 'p' (with descender) */}
           <path
             className={animated ? 'practca-anim-item practca-anim-p' : undefined}

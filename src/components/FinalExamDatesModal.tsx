@@ -14,9 +14,13 @@ import { CALevel, CA_CURRICULUM_LEVELS, getSelectedCALevel, useCALevel } from '.
 import {
   getLevelScopedKey,
   getLevelFirestoreDocId,
-  getDefaultExamDateForLevel,
   getClockSlotsStorageKey,
-  isClockSlotsStorageKeyForLevel
+  isClockSlotsStorageKeyForLevel,
+  useCoursePreference,
+  isGroupSelectedInPreference,
+  shouldShowGroup1ForPreference,
+  shouldShowGroup2ForPreference,
+  getShortGroupLabelForLevel,
 } from '../utils/levelStorage';
 import {
   resolveSprintStartDateForSubject,
@@ -32,18 +36,18 @@ export interface IcaiPaperDefinition {
 }
 
 export const ICAI_FOUNDATION_PAPERS: IcaiPaperDefinition[] = [
-  { paperNumber: 1, subjectId: 'Accounts', codeLabel: 'Paper 1', fullName: 'Accounting (Accounts)', group: 'All 4 Papers' },
+  { paperNumber: 1, subjectId: 'Accounts', codeLabel: 'Paper 1', fullName: 'Accounting (Acc)', group: 'All 4 Papers' },
   { paperNumber: 2, subjectId: 'Law', codeLabel: 'Paper 2', fullName: 'Business Laws (Law)', group: 'All 4 Papers' },
-  { paperNumber: 3, subjectId: 'MathStats', codeLabel: 'Paper 3', fullName: 'Quantitative Aptitude (Math/Stats)', group: 'All 4 Papers' },
+  { paperNumber: 3, subjectId: 'MathStats', codeLabel: 'Paper 3', fullName: 'Quantitative Aptitude (QA)', group: 'All 4 Papers' },
   { paperNumber: 4, subjectId: 'Econ', codeLabel: 'Paper 4', fullName: 'Business Economics (Econ)', group: 'All 4 Papers' },
 ];
 
 export const ICAI_INTERMEDIATE_PAPERS: IcaiPaperDefinition[] = [
   { paperNumber: 1, subjectId: 'AdvAcc', codeLabel: 'Paper 1', fullName: 'Advanced Accounting (AdvAcc)', group: 'Group I' },
-  { paperNumber: 2, subjectId: 'CorpLaw', codeLabel: 'Paper 2', fullName: 'Corporate and Other Laws (CorpLaw)', group: 'Group I' },
+  { paperNumber: 2, subjectId: 'CorpLaw', codeLabel: 'Paper 2', fullName: 'Corporate and Other Laws (Law)', group: 'Group I' },
   { paperNumber: 3, subjectId: 'Tax', codeLabel: 'Paper 3', fullName: 'Taxation — Income Tax & GST (Tax)', group: 'Group I' },
   { paperNumber: 4, subjectId: 'Cost', codeLabel: 'Paper 4', fullName: 'Cost & Management Accounting (Cost)', group: 'Group II' },
-  { paperNumber: 5, subjectId: 'AuditInter', codeLabel: 'Paper 5', fullName: 'Auditing and Ethics (AuditInter)', group: 'Group II' },
+  { paperNumber: 5, subjectId: 'AuditInter', codeLabel: 'Paper 5', fullName: 'Auditing and Ethics (Audit)', group: 'Group II' },
   { paperNumber: 6, subjectId: 'FMSM', codeLabel: 'Paper 6', fullName: 'Financial Mgmt & Strategic Mgmt (FMSM)', group: 'Group II' },
 ];
 
@@ -93,32 +97,32 @@ export const ICAI_SEQUENTIAL_PAPERS: IcaiPaperDefinition[] = [
 ];
 
 export const ICMAI_FOUNDATION_PAPERS: IcaiPaperDefinition[] = [
-  { paperNumber: 1, subjectId: 'CMAFoundLaw', codeLabel: 'Paper 1', fullName: 'Fundamentals of Business Laws & Communication (CMAFoundLaw)', group: 'All 4 Papers' },
-  { paperNumber: 2, subjectId: 'CMAFoundAcc', codeLabel: 'Paper 2', fullName: 'Fundamentals of Financial & Cost Accounting (CMAFoundAcc)', group: 'All 4 Papers' },
-  { paperNumber: 3, subjectId: 'CMAFoundMath', codeLabel: 'Paper 3', fullName: 'Fundamentals of Business Maths & Statistics (CMAFoundMath)', group: 'All 4 Papers' },
-  { paperNumber: 4, subjectId: 'CMAFoundEcon', codeLabel: 'Paper 4', fullName: 'Fundamentals of Business Economics & Management (CMAFoundEcon)', group: 'All 4 Papers' },
+  { paperNumber: 1, subjectId: 'CMAFoundLaw', codeLabel: 'Paper 1', fullName: 'Fundamentals of Business Laws & Communication (Law)', group: 'All 4 Papers' },
+  { paperNumber: 2, subjectId: 'CMAFoundAcc', codeLabel: 'Paper 2', fullName: 'Fundamentals of Financial & Cost Accounting (Acc)', group: 'All 4 Papers' },
+  { paperNumber: 3, subjectId: 'CMAFoundMath', codeLabel: 'Paper 3', fullName: 'Fundamentals of Business Maths & Statistics (Math)', group: 'All 4 Papers' },
+  { paperNumber: 4, subjectId: 'CMAFoundEcon', codeLabel: 'Paper 4', fullName: 'Fundamentals of Business Economics & Management (Econ)', group: 'All 4 Papers' },
 ];
 
 export const ICMAI_INTERMEDIATE_PAPERS: IcaiPaperDefinition[] = [
-  { paperNumber: 5, subjectId: 'CMAInterLaw', codeLabel: 'Paper 5', fullName: 'Business Laws and Ethics (CMAInterLaw)', group: 'Group I' },
-  { paperNumber: 6, subjectId: 'CMAInterFA', codeLabel: 'Paper 6', fullName: 'Financial Accounting (CMAInterFA)', group: 'Group I' },
-  { paperNumber: 7, subjectId: 'CMAInterTax', codeLabel: 'Paper 7', fullName: 'Direct and Indirect Taxation (CMAInterTax)', group: 'Group I' },
-  { paperNumber: 8, subjectId: 'CMAInterCost', codeLabel: 'Paper 8', fullName: 'Cost Accounting (CMAInterCost)', group: 'Group I' },
-  { paperNumber: 9, subjectId: 'CMAInterOMSM', codeLabel: 'Paper 9', fullName: 'Operations Mgmt & Strategic Mgmt (CMAInterOMSM)', group: 'Group II' },
-  { paperNumber: 10, subjectId: 'CMAInterCAA', codeLabel: 'Paper 10', fullName: 'Corporate Accounting and Auditing (CMAInterCAA)', group: 'Group II' },
-  { paperNumber: 11, subjectId: 'CMAInterFMDA', codeLabel: 'Paper 11', fullName: 'Financial Mgmt & Business Data Analytics (CMAInterFMDA)', group: 'Group II' },
-  { paperNumber: 12, subjectId: 'CMAInterMA', codeLabel: 'Paper 12', fullName: 'Management Accounting (CMAInterMA)', group: 'Group II' },
+  { paperNumber: 5, subjectId: 'CMAInterLaw', codeLabel: 'Paper 5', fullName: 'Business Laws and Ethics (Law)', group: 'Group I' },
+  { paperNumber: 6, subjectId: 'CMAInterFA', codeLabel: 'Paper 6', fullName: 'Financial Accounting (FA)', group: 'Group I' },
+  { paperNumber: 7, subjectId: 'CMAInterTax', codeLabel: 'Paper 7', fullName: 'Direct and Indirect Taxation (Tax)', group: 'Group I' },
+  { paperNumber: 8, subjectId: 'CMAInterCost', codeLabel: 'Paper 8', fullName: 'Cost Accounting (Cost)', group: 'Group I' },
+  { paperNumber: 9, subjectId: 'CMAInterOMSM', codeLabel: 'Paper 9', fullName: 'Operations Mgmt & Strategic Mgmt (OMSM)', group: 'Group II' },
+  { paperNumber: 10, subjectId: 'CMAInterCAA', codeLabel: 'Paper 10', fullName: 'Corporate Accounting and Auditing (CAA)', group: 'Group II' },
+  { paperNumber: 11, subjectId: 'CMAInterFMDA', codeLabel: 'Paper 11', fullName: 'Financial Mgmt & Business Data Analytics (FMDA)', group: 'Group II' },
+  { paperNumber: 12, subjectId: 'CMAInterMA', codeLabel: 'Paper 12', fullName: 'Management Accounting (MA)', group: 'Group II' },
 ];
 
 export const ICMAI_FINAL_PAPERS: IcaiPaperDefinition[] = [
-  { paperNumber: 13, subjectId: 'CMAFinalLaw', codeLabel: 'Paper 13', fullName: 'Corporate and Economic Laws (CMAFinalLaw)', group: 'Group I' },
-  { paperNumber: 14, subjectId: 'CMAFinalSFM', codeLabel: 'Paper 14', fullName: 'Strategic Financial Management (CMAFinalSFM)', group: 'Group I' },
-  { paperNumber: 15, subjectId: 'CMAFinalDT', codeLabel: 'Paper 15', fullName: 'Direct Tax Laws and International Taxation (CMAFinalDT)', group: 'Group I' },
-  { paperNumber: 16, subjectId: 'CMAFinalSCM', codeLabel: 'Paper 16', fullName: 'Strategic Cost Management (CMAFinalSCM)', group: 'Group I' },
-  { paperNumber: 17, subjectId: 'CMAFinalCMA', codeLabel: 'Paper 17', fullName: 'Cost and Management Audit (CMAFinalCMA)', group: 'Group II' },
-  { paperNumber: 18, subjectId: 'CMAFinalCFR', codeLabel: 'Paper 18', fullName: 'Corporate Financial Reporting (CMAFinalCFR)', group: 'Group II' },
-  { paperNumber: 19, subjectId: 'CMAFinalIDT', codeLabel: 'Paper 19', fullName: 'Indirect Tax Laws and Practice (CMAFinalIDT)', group: 'Group II' },
-  { paperNumber: 20, subjectId: 'CMAFinalSPBV', codeLabel: 'Paper 20', fullName: 'Strategic Performance Mgmt & Business Valuation (CMAFinalSPBV)', group: 'Group II' },
+  { paperNumber: 13, subjectId: 'CMAFinalLaw', codeLabel: 'Paper 13', fullName: 'Corporate and Economic Laws (Law)', group: 'Group I' },
+  { paperNumber: 14, subjectId: 'CMAFinalSFM', codeLabel: 'Paper 14', fullName: 'Strategic Financial Management (SFM)', group: 'Group I' },
+  { paperNumber: 15, subjectId: 'CMAFinalDT', codeLabel: 'Paper 15', fullName: 'Direct Tax Laws and International Taxation (DT)', group: 'Group I' },
+  { paperNumber: 16, subjectId: 'CMAFinalSCM', codeLabel: 'Paper 16', fullName: 'Strategic Cost Management (SCM)', group: 'Group I' },
+  { paperNumber: 17, subjectId: 'CMAFinalCMA', codeLabel: 'Paper 17', fullName: 'Cost and Management Audit (CMA)', group: 'Group II' },
+  { paperNumber: 18, subjectId: 'CMAFinalCFR', codeLabel: 'Paper 18', fullName: 'Corporate Financial Reporting (CFR)', group: 'Group II' },
+  { paperNumber: 19, subjectId: 'CMAFinalIDT', codeLabel: 'Paper 19', fullName: 'Indirect Tax Laws and Practice (IDT)', group: 'Group II' },
+  { paperNumber: 20, subjectId: 'CMAFinalSPBV', codeLabel: 'Paper 20', fullName: 'Strategic Performance Mgmt & Business Valuation (SPBV)', group: 'Group II' },
 ];
 
 export function getSequentialPapersForLevel(level: CALevel = getSelectedCALevel()): IcaiPaperDefinition[] {
@@ -170,6 +174,9 @@ function minutesToHHMM(mins: number): string {
 
 export function getStoredTargetExamDate(level: CALevel = getSelectedCALevel()): string {
   try {
+    if (localStorage.getItem(getLevelScopedKey('practca_exam_attempt_cleared', level)) === 'true') {
+      return '';
+    }
     const globalExam = localStorage.getItem(getLevelScopedKey(STORAGE_KEY_EXAM_DATE, level));
     if (globalExam && /^\d{4}-\d{2}-\d{2}$/.test(globalExam)) return globalExam;
     const stored = localStorage.getItem(getLevelScopedKey(STORAGE_KEY_DATES, level));
@@ -180,7 +187,7 @@ export function getStoredTargetExamDate(level: CALevel = getSelectedCALevel()): 
       }
     }
   } catch {}
-  return getDefaultExamDateForLevel(level);
+  return '';
 }
 
 const createEmptySubjectStringMap = (): Record<SubjectId, string> => ({
@@ -251,8 +258,15 @@ export default function FinalExamDatesModal({
   onSaved
 }: FinalExamDatesModalProps) {
   const caLevel = useCALevel();
+  const coursePreference = useCoursePreference(caLevel);
   const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
-  const sequentialPapers = getSequentialPapersForLevel(caLevel);
+  const allSequentialPapers = getSequentialPapersForLevel(caLevel);
+  const sequentialPapers = allSequentialPapers.filter(p =>
+    isGroupSelectedInPreference(p.group, coursePreference, caLevel)
+  );
+  const showGroup1Clear = shouldShowGroup1ForPreference(coursePreference, caLevel);
+  const showGroup2Clear = shouldShowGroup2ForPreference(coursePreference, caLevel);
+  const activeGroupLabel = levelInfo.hasGroups ? getShortGroupLabelForLevel(coursePreference, caLevel) : '';
   const [targetExamDate, setTargetExamDate] = useState<string>(() => getStoredTargetExamDate(caLevel));
   // Inherited Year-Month (`YYYY-MM`) from the user's Target Exam Date; editable if needed
   const [baseYearMonth, setBaseYearMonth] = useState<string>(() => getStoredTargetExamDate(caLevel).slice(0, 7));
@@ -267,9 +281,9 @@ export default function FinalExamDatesModal({
       const rawTDate = getStoredTargetExamDate(caLevel);
       const stored = loadStoredSubjectExamDates(caLevel);
 
-      // If previous attempt already concluded (all stored dates < todayStr and no upcoming paper), allow scheduling from today onward
+      // If no scheduled exam or previous attempt already concluded, allow scheduling from today onward
       const hasUpcomingPaper = sequentialPapers.some((p) => Boolean(stored[p.subjectId] && stored[p.subjectId] >= todayStr));
-      const effectiveTargetDate = rawTDate < todayStr && !hasUpcomingPaper ? todayStr : rawTDate;
+      const effectiveTargetDate = !rawTDate || (rawTDate < todayStr && !hasUpcomingPaper) ? todayStr : rawTDate;
 
       setTargetExamDate(effectiveTargetDate);
       const tYM = effectiveTargetDate.slice(0, 7);
@@ -292,7 +306,7 @@ export default function FinalExamDatesModal({
       setDayDrafts(drafts);
       setShowFullDateOverride(false);
     }
-  }, [isOpen, caLevel]);
+  }, [isOpen, caLevel, coursePreference]);
 
   // Build a valid full date `YYYY-MM-DD` on or after `targetExamDate` when the user types only the day (`DD`)
   const buildDateFromDayNumber = (dayNum: number, ymStr: string): string => {
@@ -425,8 +439,22 @@ export default function FinalExamDatesModal({
       Boolean(paperDates[p.subjectId] && /^\d{4}-\d{2}-\d{2}$/.test(paperDates[p.subjectId]))
     );
 
-    // 1. Persist Subject Final Exam Dates Map (clamped >= targetExamDate)
+    // 1. Persist Subject Final Exam Dates Map (preserve inactive group dates while updating active group's papers)
+    const activeGroupSet = new Set(sequentialPapers.map(p => p.subjectId));
     const cleanDatesMap: Record<string, string> = {};
+    try {
+      const existingRaw = localStorage.getItem(getLevelScopedKey(STORAGE_KEY_SUBJECT_EXAM_DATES, caLevel));
+      if (existingRaw) {
+        const existingParsed = JSON.parse(existingRaw);
+        if (existingParsed && typeof existingParsed === 'object') {
+          Object.keys(existingParsed).forEach(k => {
+            if (!activeGroupSet.has(k as SubjectId) && typeof existingParsed[k] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(existingParsed[k])) {
+              cleanDatesMap[k] = existingParsed[k];
+            }
+          });
+        }
+      }
+    } catch {}
     activePapers.forEach(p => {
       const rawDate = paperDates[p.subjectId];
       cleanDatesMap[p.subjectId] = rawDate < targetExamDate ? targetExamDate : rawDate;
@@ -440,7 +468,8 @@ export default function FinalExamDatesModal({
     const savedPaperDates = Object.values(cleanDatesMap).sort();
     const earliestSavedPaperDate = savedPaperDates[0];
     let earliestExamDate = targetExamDate;
-    if (earliestSavedPaperDate && getStoredTargetExamDate(caLevel) < targetExamDate) {
+    const prevStoredTarget = getStoredTargetExamDate(caLevel);
+    if (earliestSavedPaperDate && (!prevStoredTarget || prevStoredTarget < targetExamDate)) {
       earliestExamDate = earliestSavedPaperDate;
       localStorage.setItem(getLevelScopedKey(STORAGE_KEY_EXAM_DATE, caLevel), earliestExamDate);
       try {
@@ -779,7 +808,7 @@ export default function FinalExamDatesModal({
           <div className="flex items-center justify-between gap-2 border-b border-slate-800/90 pb-2.5">
             <div>
               <h3 className="text-xs sm:text-sm font-bold text-slate-100 tracking-tight">
-                {levelInfo.shortName} Exam Dates (Papers 1 – {sequentialPapers.length})
+                {levelInfo.shortName}{activeGroupLabel ? ` · ${activeGroupLabel}` : ''} Exam Dates ({sequentialPapers.length} {sequentialPapers.length === 1 ? 'Paper' : 'Papers'})
               </h3>
             </div>
             <button
@@ -825,21 +854,21 @@ export default function FinalExamDatesModal({
                 <Wand2 className="h-2.5 w-2.5 text-slate-300" />
                 <span>+2d Auto-Fill</span>
               </button>
-              {levelInfo.hasGroups && (
+              {levelInfo.hasGroups && showGroup1Clear && showGroup2Clear && (
                 <>
                   <button
                     type="button"
                     onClick={() => handleClearGroup('Group II')}
                     className="px-1.5 py-0.5 rounded bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800 text-[10px] cursor-pointer transition"
                   >
-                    Grp I
+                    {caLevel === 'cma_final' ? 'Grp 3' : 'Grp 1'}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleClearGroup('Group I')}
                     className="px-1.5 py-0.5 rounded bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800 text-[10px] cursor-pointer transition"
                   >
-                    Grp II
+                    {caLevel === 'cma_final' ? 'Grp 4' : 'Grp 2'}
                   </button>
                 </>
               )}

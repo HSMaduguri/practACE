@@ -6,10 +6,10 @@ import {
   PanelRightOpen, RefreshCw, Compass, MapPin, ChevronRight, Search
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { SubjectId, GoogleTask } from '../types';
+import { SubjectId, GoogleTask, getSubjectShortLabel } from '../types';
 import { SUBJECTS_METADATA } from '../data/syllabus';
-import { getLevelSubjectIds } from '../data/curriculumLevels';
-import { useCALevel, getLevelScopedKey } from '../utils/levelStorage';
+import { getLevelSubjectIds, CA_CURRICULUM_LEVELS } from '../data/curriculumLevels';
+import { useCALevel, getLevelScopedKey, useCoursePreference, getActiveGroupSubjectIds } from '../utils/levelStorage';
 import { ModalPortal } from './ModalPortal';
 import { auth, db } from '../lib/firebase';
 import { doc as firestoreDoc, setDoc } from 'firebase/firestore';
@@ -287,7 +287,13 @@ export default function PreparationRoadmapView({
   onToggleTaskCompleted
 }: PreparationRoadmapViewProps) {
   const caLevel = useCALevel();
-  const DEFAULT_SUBJECTS = useMemo(() => getLevelSubjectIds(caLevel), [caLevel]);
+  const coursePreference = useCoursePreference(caLevel);
+  const allLevelSubjects = useMemo(() => getLevelSubjectIds(caLevel, true), [caLevel]);
+  const DEFAULT_SUBJECTS = useMemo(
+    () => getActiveGroupSubjectIds(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
+  const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
   const STORAGE_KEY_CONFIG = getLevelScopedKey(BASE_STORAGE_KEY_CONFIG, caLevel);
   const STORAGE_KEY_REVISIONS = getLevelScopedKey(BASE_STORAGE_KEY_REVISIONS, caLevel);
 
@@ -313,9 +319,7 @@ export default function PreparationRoadmapView({
         if (parsed.examDate) return parsed.examDate;
       }
     } catch (e) {}
-    const d = new Date();
-    d.setDate(d.getDate() + 90);
-    return d.toISOString().split('T')[0];
+    return '';
   });
 
   // 2. Revisions State (1st Revision, 2nd Revision, 3rd Revision)
@@ -338,7 +342,7 @@ export default function PreparationRoadmapView({
     const rev1Plans: Partial<Record<SubjectId, SubjectRevisionPlan>> = {};
     const rev2Plans: Partial<Record<SubjectId, SubjectRevisionPlan>> = {};
     const rev3Plans: Partial<Record<SubjectId, SubjectRevisionPlan>> = {};
-    DEFAULT_SUBJECTS.forEach((subId, idx) => {
+    allLevelSubjects.forEach((subId, idx) => {
       const chapsCount = SUBJECTS_METADATA[subId]?.chapters?.length || 15;
       rev1Plans[subId] = { subjectId: subId, targetDate: addDays(today, (idx + 1) * 11), targetChapters: chapsCount, completedChapters: [] };
       rev2Plans[subId] = { subjectId: subId, targetDate: addDays(today, 65 + (idx + 1) * 4), targetChapters: chapsCount, completedChapters: [] };
@@ -390,6 +394,12 @@ export default function PreparationRoadmapView({
 
   // Unified Target System Synchronization Hook
   const { syncVersion, roadmapRevisions } = useTargetSystemSync();
+
+  useEffect(() => {
+    if (inspectCheckpointSubId && !DEFAULT_SUBJECTS.includes(inspectCheckpointSubId)) {
+      setInspectCheckpointSubId(null);
+    }
+  }, [DEFAULT_SUBJECTS, inspectCheckpointSubId]);
 
   useEffect(() => {
     if (Array.isArray(roadmapRevisions) && roadmapRevisions.length > 0) {
@@ -564,7 +574,7 @@ export default function PreparationRoadmapView({
     });
 
     return result;
-  }, [tasks, currentRevision, examDate]);
+  }, [tasks, currentRevision, examDate, DEFAULT_SUBJECTS, prepStartDate, revisions.length]);
 
   // Overall Map Fill %
   const overallRevisionFill = useMemo(() => {
@@ -702,7 +712,7 @@ export default function PreparationRoadmapView({
     const targetEnd = newRevEndDate || examDate;
 
     const initialPlans: Partial<Record<SubjectId, SubjectRevisionPlan>> = {};
-    DEFAULT_SUBJECTS.forEach((subId, idx) => {
+    allLevelSubjects.forEach((subId, idx) => {
       initialPlans[subId] = { subjectId: subId, targetDate: addDays(today, (idx + 1) * 10), completedChapters: [] };
     });
 
@@ -722,11 +732,13 @@ export default function PreparationRoadmapView({
   };
 
   const sidelineTasks = useMemo(() => {
+    const activeSet = new Set<string>(DEFAULT_SUBJECTS);
     return tasks.filter(t => {
+      if (t.subjectCode && !activeSet.has(t.subjectCode)) return false;
       const tDate = t.due ? t.due.split('T')[0] : (t as any).taskDate;
       return tDate === sidelineDate;
     });
-  }, [tasks, sidelineDate]);
+  }, [tasks, sidelineDate, DEFAULT_SUBJECTS]);
 
   // Compute active checkpoint subject currently being inspected
   const activeInspectData = inspectCheckpointSubId ? subjectAnalytics[inspectCheckpointSubId] : null;
@@ -896,41 +908,23 @@ export default function PreparationRoadmapView({
           />
         </svg>
 
-        {/* ── ROW 1: START KICKOFF ➔ CHECKPOINT 1 (FR) ➔ CHECKPOINT 2 (AFM) ➔ CHECKPOINT 3 (AUDIT) ── */}
-        <div className="relative z-10 grid grid-cols-4 gap-3 sm:gap-4 md:gap-6 items-center">
-          
-          {/* Node 0: Preparation Kickoff */}
-          <div className="p-3 sm:p-4 rounded-2xl bg-[#0b0e1e]/90 border border-slate-700/80 shadow-xl backdrop-blur-md flex flex-col justify-between h-[150px] sm:h-[165px] group hover:border-slate-500 transition">
-            <div className="flex items-center justify-between">
-              <span className="px-2 py-0.5 rounded-md text-[9px] font-mono font-black uppercase bg-slate-800 text-slate-300">
-                Kickoff
-              </span>
-              <span className="text-xl">🚩</span>
-            </div>
-            <div className="space-y-0.5 text-left">
-              <h4 className="text-xs sm:text-sm font-black text-white font-mono">Day 1 Kickoff</h4>
-              <p className="text-[10px] text-slate-400">Curriculum Groundwork</p>
-            </div>
-            <div className="pt-1.5 border-t border-slate-800">
-              <span className="text-[9px] font-mono uppercase text-slate-500 block">Start Date:</span>
-              <input
-                type="date"
-                value={prepStartDate}
-                onChange={(e) => e.target.value && setPrepStartDate(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-750 text-slate-200 text-[10px] font-mono rounded px-1.5 py-0.5 focus:outline-hidden cursor-pointer"
-              />
-            </div>
-          </div>
+        {/* ── ROW 1: START KICKOFF ➔ FIRST HALF CHECKPOINTS ── */}
+        {(() => {
+          const splitIndex = Math.ceil(DEFAULT_SUBJECTS.length / 2);
+          const row1Subjects = DEFAULT_SUBJECTS.slice(0, splitIndex);
+          const row2Subjects = [...DEFAULT_SUBJECTS.slice(splitIndex)].reverse();
+          const row1Cols = Math.max(2, row1Subjects.length + 1);
+          const row2Cols = Math.max(2, row2Subjects.length + 1);
 
-          {/* Checkpoint 1: FR */}
-          {(() => {
-            const subId = 'FR';
+          const renderCheckpointCard = (subId: SubjectId) => {
             const data = subjectAnalytics[subId];
-            const colors = SUBJECT_COLORS[subId];
+            if (!data) return null;
+            const colors = SUBJECT_COLORS[subId] || SUBJECT_COLORS.FR;
             const isComplete = data.fillPercentage >= 100;
 
             return (
-              <div 
+              <div
+                key={subId}
                 onClick={() => setInspectCheckpointSubId(subId)}
                 className={`p-3 sm:p-4 rounded-2xl border transition shadow-xl backdrop-blur-md flex flex-col justify-between h-[150px] sm:h-[165px] cursor-pointer group hover:scale-[1.03] ${
                   isComplete ? 'bg-[#0e1628]/95 border-emerald-500/60 shadow-emerald-500/10' : `bg-[#0b0e1e]/95 ${colors.border}`
@@ -939,7 +933,7 @@ export default function PreparationRoadmapView({
               >
                 <div className="flex items-center justify-between">
                   <span className={`px-2 py-0.5 rounded-md text-[9.5px] font-mono font-black border ${colors.bg} ${colors.text} ${colors.border}`}>
-                    CP 1 • {subId}
+                    CP {data.checkpointNum} • {getSubjectShortLabel(subId)}
                   </span>
                   {isComplete ? (
                     <span className="h-5 w-5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center font-bold text-xs">✓</span>
@@ -952,15 +946,14 @@ export default function PreparationRoadmapView({
 
                 <div className="space-y-0.5 text-left">
                   <h4 className="text-xs sm:text-sm font-black text-white truncate font-sans group-hover:text-amber-300 transition">
-                    Financial Reporting
+                    {SUBJECT_FULL_NAMES[subId] || subId}
                   </h4>
                   <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
                     <span>{data.completedChaptersCount}/{data.totalChapters} Chaps</span>
                     <strong className={isComplete ? 'text-emerald-400' : colors.text}>{data.fillPercentage}%</strong>
                   </div>
-                  {/* Fill progress bar */}
                   <div className="h-2 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800">
-                    <div 
+                    <div
                       className={`h-full rounded-full transition-all duration-500 ${isComplete ? 'bg-emerald-500' : colors.bar}`}
                       style={{ width: `${data.fillPercentage}%` }}
                     />
@@ -973,309 +966,95 @@ export default function PreparationRoadmapView({
                 </div>
               </div>
             );
-          })()}
+          };
 
-          {/* Checkpoint 2: AFM */}
-          {(() => {
-            const subId = 'AFM';
-            const data = subjectAnalytics[subId];
-            const colors = SUBJECT_COLORS[subId];
-            const isComplete = data.fillPercentage >= 100;
-
-            return (
-              <div 
-                onClick={() => setInspectCheckpointSubId(subId)}
-                className={`p-3 sm:p-4 rounded-2xl border transition shadow-xl backdrop-blur-md flex flex-col justify-between h-[150px] sm:h-[165px] cursor-pointer group hover:scale-[1.03] ${
-                  isComplete ? 'bg-[#0e1628]/95 border-emerald-500/60 shadow-emerald-500/10' : `bg-[#0b0e1e]/95 ${colors.border}`
-                }`}
-                style={{ boxShadow: isComplete ? '0 0 20px rgba(16, 185, 129, 0.2)' : `0 0 15px ${colors.glow}` }}
+          return (
+            <>
+              <div
+                className="relative z-10 grid gap-3 sm:gap-4 md:gap-6 items-center"
+                style={{ gridTemplateColumns: `repeat(${row1Cols}, minmax(0, 1fr))` }}
               >
-                <div className="flex items-center justify-between">
-                  <span className={`px-2 py-0.5 rounded-md text-[9.5px] font-mono font-black border ${colors.bg} ${colors.text} ${colors.border}`}>
-                    CP 2 • {subId}
-                  </span>
-                  {isComplete ? (
-                    <span className="h-5 w-5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center font-bold text-xs">✓</span>
-                  ) : data.isOverdue ? (
-                    <span className="h-5 w-5 rounded-full bg-rose-500 text-white flex items-center justify-center font-bold text-xs animate-pulse">!</span>
-                  ) : (
-                    <span className="text-[10px] font-mono text-slate-400">{data.daysRemaining}d</span>
-                  )}
-                </div>
-
-                <div className="space-y-0.5 text-left">
-                  <h4 className="text-xs sm:text-sm font-black text-white truncate font-sans group-hover:text-amber-300 transition">
-                    Adv Financial Mgmt
-                  </h4>
-                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
-                    <span>{data.completedChaptersCount}/{data.totalChapters} Chaps</span>
-                    <strong className={isComplete ? 'text-emerald-400' : colors.text}>{data.fillPercentage}%</strong>
+                {/* Node 0: Preparation Kickoff */}
+                <div className="p-3 sm:p-4 rounded-2xl bg-[#0b0e1e]/90 border border-slate-700/80 shadow-xl backdrop-blur-md flex flex-col justify-between h-[150px] sm:h-[165px] group hover:border-slate-500 transition">
+                  <div className="flex items-center justify-between">
+                    <span className="px-2 py-0.5 rounded-md text-[9px] font-mono font-black uppercase bg-slate-800 text-slate-300">
+                      Kickoff
+                    </span>
+                    <span className="text-xl">🚩</span>
                   </div>
-                  <div className="h-2 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800">
-                    <div 
-                      className={`h-full rounded-full transition-all duration-500 ${isComplete ? 'bg-emerald-500' : colors.bar}`}
-                      style={{ width: `${data.fillPercentage}%` }}
+                  <div className="space-y-0.5 text-left">
+                    <h4 className="text-xs sm:text-sm font-black text-white font-mono">Day 1 Kickoff</h4>
+                    <p className="text-[10px] text-slate-400">Curriculum Groundwork</p>
+                  </div>
+                  <div className="pt-1.5 border-t border-slate-800">
+                    <span className="text-[9px] font-mono uppercase text-slate-500 block">Start Date:</span>
+                    <input
+                      type="date"
+                      value={prepStartDate}
+                      onChange={(e) => e.target.value && setPrepStartDate(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-750 text-slate-200 text-[10px] font-mono rounded px-1.5 py-0.5 focus:outline-hidden cursor-pointer"
                     />
                   </div>
                 </div>
 
-                <div className="pt-1.5 border-t border-slate-800/80 flex items-center justify-between text-[9.5px] font-mono text-slate-400">
-                  <span>Finish: <strong className="text-slate-200">{data.targetDate}</strong></span>
-                  <span className="text-amber-400 underline">Inspect ➔</span>
+                {row1Subjects.map(renderCheckpointCard)}
+              </div>
+
+              {/* ── ROADWAY MID-ZONE INDICATOR: Real-time progress milestone bar ── */}
+              <div className="relative z-10 flex items-center justify-between px-6 py-1 bg-slate-950/70 border border-slate-800/60 rounded-2xl backdrop-blur-xs font-mono text-[10.5px]">
+                <div className="flex items-center gap-2">
+                  <span className="text-amber-400 font-bold uppercase tracking-wider">
+                    Highway Turn ➔ Final Stretch ({DEFAULT_SUBJECTS.length} Papers)
+                  </span>
+                  <span className="text-slate-500">•</span>
+                  <span className="text-slate-400">
+                    Master all {DEFAULT_SUBJECTS.length} checkpoints sequentially to complete this revision phase
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-slate-300">
+                  <span>Points Earned:</span>
+                  <strong className="text-amber-300 font-black">{totalPrepStudyPoints.toLocaleString()} pts</strong>
                 </div>
               </div>
-            );
-          })()}
 
-          {/* Checkpoint 3: Audit */}
-          {(() => {
-            const subId = 'Audit';
-            const data = subjectAnalytics[subId];
-            const colors = SUBJECT_COLORS[subId];
-            const isComplete = data.fillPercentage >= 100;
-
-            return (
-              <div 
-                onClick={() => setInspectCheckpointSubId(subId)}
-                className={`p-3 sm:p-4 rounded-2xl border transition shadow-xl backdrop-blur-md flex flex-col justify-between h-[150px] sm:h-[165px] cursor-pointer group hover:scale-[1.03] ${
-                  isComplete ? 'bg-[#0e1628]/95 border-emerald-500/60 shadow-emerald-500/10' : `bg-[#0b0e1e]/95 ${colors.border}`
-                }`}
-                style={{ boxShadow: isComplete ? '0 0 20px rgba(16, 185, 129, 0.2)' : `0 0 15px ${colors.glow}` }}
+              {/* ── ROW 2: DESTINATION 🏆 ◀ REMAINING CHECKPOINTS ── */}
+              <div
+                className="relative z-10 grid gap-3 sm:gap-4 md:gap-6 items-center"
+                style={{ gridTemplateColumns: `repeat(${row2Cols}, minmax(0, 1fr))` }}
               >
-                <div className="flex items-center justify-between">
-                  <span className={`px-2 py-0.5 rounded-md text-[9.5px] font-mono font-black border ${colors.bg} ${colors.text} ${colors.border}`}>
-                    CP 3 • {subId}
-                  </span>
-                  {isComplete ? (
-                    <span className="h-5 w-5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center font-bold text-xs">✓</span>
-                  ) : data.isOverdue ? (
-                    <span className="h-5 w-5 rounded-full bg-rose-500 text-white flex items-center justify-center font-bold text-xs animate-pulse">!</span>
-                  ) : (
-                    <span className="text-[10px] font-mono text-slate-400">{data.daysRemaining}d</span>
-                  )}
-                </div>
-
-                <div className="space-y-0.5 text-left">
-                  <h4 className="text-xs sm:text-sm font-black text-white truncate font-sans group-hover:text-amber-300 transition">
-                    Auditing & Ethics
-                  </h4>
-                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
-                    <span>{data.completedChaptersCount}/{data.totalChapters} Chaps</span>
-                    <strong className={isComplete ? 'text-emerald-400' : colors.text}>{data.fillPercentage}%</strong>
+                {/* Final Goal: Exam Day */}
+                <div className="p-3 sm:p-4 rounded-2xl bg-gradient-to-tr from-[#1b1706] to-[#2c2005] border-2 border-yellow-400/50 shadow-2xl flex flex-col justify-between h-[150px] sm:h-[165px] group hover:scale-[1.03] transition">
+                  <div className="flex items-center justify-between">
+                    <span className="px-2 py-0.5 rounded-md text-[9px] font-mono font-black uppercase bg-amber-500 text-slate-950">
+                      Destination
+                    </span>
+                    <span className="text-2xl animate-bounce">🏆</span>
                   </div>
-                  <div className="h-2 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800">
-                    <div 
-                      className={`h-full rounded-full transition-all duration-500 ${isComplete ? 'bg-emerald-500' : colors.bar}`}
-                      style={{ width: `${data.fillPercentage}%` }}
+                  <div className="space-y-0.5 text-left">
+                    <h4 className="text-xs sm:text-sm font-black text-amber-300 font-mono">
+                      {levelInfo?.shortName || 'CA Final'} Exam Day
+                    </h4>
+                    <p className="text-[10px] text-amber-200/80">
+                      {caLevel.startsWith('cma_') ? 'ICMAI Qualification Glory' : 'ICAI Convocation Glory'}
+                    </p>
+                  </div>
+                  <div className="pt-1.5 border-t border-amber-500/30">
+                    <span className="text-[9px] font-mono uppercase text-amber-400/80 block">Exam Date:</span>
+                    <input
+                      type="date"
+                      value={examDate}
+                      onChange={(e) => e.target.value && setExamDate(e.target.value)}
+                      className="w-full bg-slate-950/80 border border-amber-500/40 text-amber-200 text-[10px] font-mono rounded px-1.5 py-0.5 focus:outline-hidden cursor-pointer"
                     />
                   </div>
                 </div>
 
-                <div className="pt-1.5 border-t border-slate-800/80 flex items-center justify-between text-[9.5px] font-mono text-slate-400">
-                  <span>Finish: <strong className="text-slate-200">{data.targetDate}</strong></span>
-                  <span className="text-amber-400 underline">Inspect ➔</span>
-                </div>
+                {row2Subjects.map(renderCheckpointCard)}
               </div>
-            );
-          })()}
-        </div>
-
-        {/* ── ROADWAY MID-ZONE INDICATOR: Real-time progress milestone bar ── */}
-        <div className="relative z-10 flex items-center justify-between px-6 py-1 bg-slate-950/70 border border-slate-800/60 rounded-2xl backdrop-blur-xs font-mono text-[10.5px]">
-          <div className="flex items-center gap-2">
-            <span className="text-amber-400 font-bold uppercase tracking-wider">Highway Turn ➔ Paper 4, 5 & 6</span>
-            <span className="text-slate-500">•</span>
-            <span className="text-slate-400">Master all 6 checkpoints sequentially to complete this revision phase</span>
-          </div>
-
-          <div className="flex items-center gap-2 text-slate-300">
-            <span>Points Earned:</span>
-            <strong className="text-amber-300 font-black">{totalPrepStudyPoints.toLocaleString()} pts</strong>
-          </div>
-        </div>
-
-        {/* ── ROW 2: DESTINATION 🏆 ◀ CHECKPOINT 6 (IBS) ◀ CHECKPOINT 5 (IDT) ◀ CHECKPOINT 4 (DT) ── */}
-        <div className="relative z-10 grid grid-cols-4 gap-3 sm:gap-4 md:gap-6 items-center">
-          
-          {/* Final Goal: CA Final Exam Day */}
-          <div className="p-3 sm:p-4 rounded-2xl bg-gradient-to-tr from-[#1b1706] to-[#2c2005] border-2 border-yellow-400/50 shadow-2xl flex flex-col justify-between h-[150px] sm:h-[165px] group hover:scale-[1.03] transition">
-            <div className="flex items-center justify-between">
-              <span className="px-2 py-0.5 rounded-md text-[9px] font-mono font-black uppercase bg-amber-500 text-slate-950">
-                Destination
-              </span>
-              <span className="text-2xl animate-bounce">🏆</span>
-            </div>
-            <div className="space-y-0.5 text-left">
-              <h4 className="text-xs sm:text-sm font-black text-amber-300 font-mono">CA Final Exam Day</h4>
-              <p className="text-[10px] text-amber-200/80">ICAI Convocation Glory</p>
-            </div>
-            <div className="pt-1.5 border-t border-amber-500/30">
-              <span className="text-[9px] font-mono uppercase text-amber-400/80 block">Exam Date:</span>
-              <input
-                type="date"
-                value={examDate}
-                onChange={(e) => e.target.value && setExamDate(e.target.value)}
-                className="w-full bg-slate-950/80 border border-amber-500/40 text-amber-200 text-[10px] font-mono rounded px-1.5 py-0.5 focus:outline-hidden cursor-pointer"
-              />
-            </div>
-          </div>
-
-          {/* Checkpoint 6: IBS */}
-          {(() => {
-            const subId = 'IBS';
-            const data = subjectAnalytics[subId];
-            const colors = SUBJECT_COLORS[subId];
-            const isComplete = data.fillPercentage >= 100;
-
-            return (
-              <div 
-                onClick={() => setInspectCheckpointSubId(subId)}
-                className={`p-3 sm:p-4 rounded-2xl border transition shadow-xl backdrop-blur-md flex flex-col justify-between h-[150px] sm:h-[165px] cursor-pointer group hover:scale-[1.03] ${
-                  isComplete ? 'bg-[#0e1628]/95 border-emerald-500/60 shadow-emerald-500/10' : `bg-[#0b0e1e]/95 ${colors.border}`
-                }`}
-                style={{ boxShadow: isComplete ? '0 0 20px rgba(16, 185, 129, 0.2)' : `0 0 15px ${colors.glow}` }}
-              >
-                <div className="flex items-center justify-between">
-                  <span className={`px-2 py-0.5 rounded-md text-[9.5px] font-mono font-black border ${colors.bg} ${colors.text} ${colors.border}`}>
-                    CP 6 • {subId}
-                  </span>
-                  {isComplete ? (
-                    <span className="h-5 w-5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center font-bold text-xs">✓</span>
-                  ) : data.isOverdue ? (
-                    <span className="h-5 w-5 rounded-full bg-rose-500 text-white flex items-center justify-center font-bold text-xs animate-pulse">!</span>
-                  ) : (
-                    <span className="text-[10px] font-mono text-slate-400">{data.daysRemaining}d</span>
-                  )}
-                </div>
-
-                <div className="space-y-0.5 text-left">
-                  <h4 className="text-xs sm:text-sm font-black text-white truncate font-sans group-hover:text-amber-300 transition">
-                    Int. Business Solutions
-                  </h4>
-                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
-                    <span>{data.completedChaptersCount}/{data.totalChapters} Chaps</span>
-                    <strong className={isComplete ? 'text-emerald-400' : colors.text}>{data.fillPercentage}%</strong>
-                  </div>
-                  <div className="h-2 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800">
-                    <div 
-                      className={`h-full rounded-full transition-all duration-500 ${isComplete ? 'bg-emerald-500' : colors.bar}`}
-                      style={{ width: `${data.fillPercentage}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-1.5 border-t border-slate-800/80 flex items-center justify-between text-[9.5px] font-mono text-slate-400">
-                  <span>Finish: <strong className="text-slate-200">{data.targetDate}</strong></span>
-                  <span className="text-amber-400 underline">Inspect ➔</span>
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Checkpoint 5: IDT */}
-          {(() => {
-            const subId = 'IDT';
-            const data = subjectAnalytics[subId];
-            const colors = SUBJECT_COLORS[subId];
-            const isComplete = data.fillPercentage >= 100;
-
-            return (
-              <div 
-                onClick={() => setInspectCheckpointSubId(subId)}
-                className={`p-3 sm:p-4 rounded-2xl border transition shadow-xl backdrop-blur-md flex flex-col justify-between h-[150px] sm:h-[165px] cursor-pointer group hover:scale-[1.03] ${
-                  isComplete ? 'bg-[#0e1628]/95 border-emerald-500/60 shadow-emerald-500/10' : `bg-[#0b0e1e]/95 ${colors.border}`
-                }`}
-                style={{ boxShadow: isComplete ? '0 0 20px rgba(16, 185, 129, 0.2)' : `0 0 15px ${colors.glow}` }}
-              >
-                <div className="flex items-center justify-between">
-                  <span className={`px-2 py-0.5 rounded-md text-[9.5px] font-mono font-black border ${colors.bg} ${colors.text} ${colors.border}`}>
-                    CP 5 • {subId}
-                  </span>
-                  {isComplete ? (
-                    <span className="h-5 w-5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center font-bold text-xs">✓</span>
-                  ) : data.isOverdue ? (
-                    <span className="h-5 w-5 rounded-full bg-rose-500 text-white flex items-center justify-center font-bold text-xs animate-pulse">!</span>
-                  ) : (
-                    <span className="text-[10px] font-mono text-slate-400">{data.daysRemaining}d</span>
-                  )}
-                </div>
-
-                <div className="space-y-0.5 text-left">
-                  <h4 className="text-xs sm:text-sm font-black text-white truncate font-sans group-hover:text-amber-300 transition">
-                    Indirect Tax Laws
-                  </h4>
-                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
-                    <span>{data.completedChaptersCount}/{data.totalChapters} Chaps</span>
-                    <strong className={isComplete ? 'text-emerald-400' : colors.text}>{data.fillPercentage}%</strong>
-                  </div>
-                  <div className="h-2 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800">
-                    <div 
-                      className={`h-full rounded-full transition-all duration-500 ${isComplete ? 'bg-emerald-500' : colors.bar}`}
-                      style={{ width: `${data.fillPercentage}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-1.5 border-t border-slate-800/80 flex items-center justify-between text-[9.5px] font-mono text-slate-400">
-                  <span>Finish: <strong className="text-slate-200">{data.targetDate}</strong></span>
-                  <span className="text-amber-400 underline">Inspect ➔</span>
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Checkpoint 4: DT */}
-          {(() => {
-            const subId = 'DT';
-            const data = subjectAnalytics[subId];
-            const colors = SUBJECT_COLORS[subId];
-            const isComplete = data.fillPercentage >= 100;
-
-            return (
-              <div 
-                onClick={() => setInspectCheckpointSubId(subId)}
-                className={`p-3 sm:p-4 rounded-2xl border transition shadow-xl backdrop-blur-md flex flex-col justify-between h-[150px] sm:h-[165px] cursor-pointer group hover:scale-[1.03] ${
-                  isComplete ? 'bg-[#0e1628]/95 border-emerald-500/60 shadow-emerald-500/10' : `bg-[#0b0e1e]/95 ${colors.border}`
-                }`}
-                style={{ boxShadow: isComplete ? '0 0 20px rgba(16, 185, 129, 0.2)' : `0 0 15px ${colors.glow}` }}
-              >
-                <div className="flex items-center justify-between">
-                  <span className={`px-2 py-0.5 rounded-md text-[9.5px] font-mono font-black border ${colors.bg} ${colors.text} ${colors.border}`}>
-                    CP 4 • {subId}
-                  </span>
-                  {isComplete ? (
-                    <span className="h-5 w-5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center font-bold text-xs">✓</span>
-                  ) : data.isOverdue ? (
-                    <span className="h-5 w-5 rounded-full bg-rose-500 text-white flex items-center justify-center font-bold text-xs animate-pulse">!</span>
-                  ) : (
-                    <span className="text-[10px] font-mono text-slate-400">{data.daysRemaining}d</span>
-                  )}
-                </div>
-
-                <div className="space-y-0.5 text-left">
-                  <h4 className="text-xs sm:text-sm font-black text-white truncate font-sans group-hover:text-amber-300 transition">
-                    Direct Tax & Int'l Tax
-                  </h4>
-                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
-                    <span>{data.completedChaptersCount}/{data.totalChapters} Chaps</span>
-                    <strong className={isComplete ? 'text-emerald-400' : colors.text}>{data.fillPercentage}%</strong>
-                  </div>
-                  <div className="h-2 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800">
-                    <div 
-                      className={`h-full rounded-full transition-all duration-500 ${isComplete ? 'bg-emerald-500' : colors.bar}`}
-                      style={{ width: `${data.fillPercentage}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-1.5 border-t border-slate-800/80 flex items-center justify-between text-[9.5px] font-mono text-slate-400">
-                  <span>Finish: <strong className="text-slate-200">{data.targetDate}</strong></span>
-                  <span className="text-amber-400 underline">Inspect ➔</span>
-                </div>
-              </div>
-            );
-          })()}
-        </div>
+            </>
+          );
+        })()}
       </div>
 
       {/* ─────────────────────────────────────────────────────────────
@@ -1304,7 +1083,7 @@ export default function PreparationRoadmapView({
               <div className="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between gap-3 bg-[#0a0d1b]">
                 <div className="flex items-center gap-2.5">
                   <span className={`px-2.5 py-1 rounded-xl text-xs font-mono font-black border ${SUBJECT_COLORS[inspectCheckpointSubId].bg} ${SUBJECT_COLORS[inspectCheckpointSubId].text} ${SUBJECT_COLORS[inspectCheckpointSubId].border}`}>
-                    Checkpoint {activeInspectData.checkpointNum} • {inspectCheckpointSubId}
+                    Checkpoint {activeInspectData.checkpointNum} • {getSubjectShortLabel(inspectCheckpointSubId)}
                   </span>
                   <div>
                     <h3 className="text-sm sm:text-base font-black text-white font-sans">
@@ -1556,7 +1335,7 @@ export default function PreparationRoadmapView({
                           </div>
 
                           <span className={`px-1 py-0.2 rounded text-[8px] font-mono font-black border ${colors.bg} ${colors.text} ${colors.border} shrink-0`}>
-                            {subId}
+                            {getSubjectShortLabel(subId)}
                           </span>
                         </div>
                       </div>

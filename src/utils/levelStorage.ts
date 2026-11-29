@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { useState, useEffect } from 'react';
 import {
   SubjectId,
   FINAL_SUBJECT_IDS,
@@ -14,6 +15,7 @@ import {
 } from '../types';
 import {
   CALevel,
+  CALevelSubjectSpec,
   CA_CURRICULUM_LEVELS,
   getSelectedCALevel,
   getActiveCALevel,
@@ -32,9 +34,14 @@ import {
   getBaseStageFromCALevel,
   resolveCALevel,
   ALL_CA_LEVELS,
+  COURSE_LEVEL_CONFIRMED_KEY,
+  hasExplicitCourseLevelSelection,
+  setCourseLevelConfirmed,
+  clearCourseLevelSelection,
+  useHasCourseLevelSelected,
 } from '../data/curriculumLevels';
 
-export type { CALevel };
+export type { CALevel, CALevelSubjectSpec };
 export {
   CA_CURRICULUM_LEVELS,
   getSelectedCALevel,
@@ -54,12 +61,14 @@ export {
   getBaseStageFromCALevel,
   resolveCALevel,
   ALL_CA_LEVELS,
+  COURSE_LEVEL_CONFIRMED_KEY,
+  hasExplicitCourseLevelSelection,
+  setCourseLevelConfirmed,
+  clearCourseLevelSelection,
+  useHasCourseLevelSelected,
 };
 
-/**
- * Returns the canonical list of SubjectIds belonging to the specified CA/CMA level.
- */
-export function getLevelSubjectIds(level: CALevel = getSelectedCALevel()): SubjectId[] {
+export function getAllLevelSubjectIds(level: CALevel = getSelectedCALevel()): SubjectId[] {
   if (level === 'foundation') return [...FOUNDATION_SUBJECT_IDS];
   if (level === 'intermediate') return [...INTERMEDIATE_SUBJECT_IDS];
   if (level === 'cma_foundation') return [...CMA_FOUNDATION_SUBJECT_IDS];
@@ -68,21 +77,92 @@ export function getLevelSubjectIds(level: CALevel = getSelectedCALevel()): Subje
   return [...FINAL_SUBJECT_IDS];
 }
 
-export function isSubjectInLevel(
-  subjectId: string | undefined | null,
-  level: CALevel = getSelectedCALevel()
-): boolean {
-  if (!subjectId) return false;
-  return getLevelSubjectIds(level).includes(subjectId as SubjectId);
+/**
+ * Returns SubjectIds belonging to the specified CA/CMA level, scoped to the active group preference
+ * unless includeAllGroups is explicitly passed as true.
+ */
+export function getLevelSubjectIds(
+  level: CALevel = getSelectedCALevel(),
+  includeAllGroups: boolean = false
+): SubjectId[] {
+  if (includeAllGroups) {
+    return getAllLevelSubjectIds(level);
+  }
+  return getActiveGroupSubjectIds(level);
 }
 
-export function getDefaultSubjectForLevel(level: CALevel = getSelectedCALevel()): SubjectId {
+export function isSubjectInLevel(
+  subjectId: string | undefined | null,
+  level: CALevel = getSelectedCALevel(),
+  includeAllGroups: boolean = false
+): boolean {
+  if (!subjectId) return false;
+  return getLevelSubjectIds(level, includeAllGroups).includes(subjectId as SubjectId);
+}
+
+export function itemMatchesCALevel(item: any, level: CALevel = getSelectedCALevel()): boolean {
+  if (!item) return false;
+  if (isValidCALevelValue(item.caLevel)) {
+    return item.caLevel === level;
+  }
+  const sub = item.subjectCode || item.subjectId;
+  if (sub) {
+    return getLevelForSubject(String(sub)) === level;
+  }
+  return level === 'final';
+}
+
+export function getDefaultSubjectForLevel(
+  level: CALevel = getSelectedCALevel(),
+  includeAllGroups: boolean = false
+): SubjectId {
+  const ids = getLevelSubjectIds(level, includeAllGroups);
+  if (ids.length > 0) return ids[0];
   if (level === 'foundation') return 'Accounts';
   if (level === 'intermediate') return 'AdvAcc';
   if (level === 'cma_foundation') return 'CMAFoundLaw';
   if (level === 'cma_intermediate') return 'CMAInterLaw';
   if (level === 'cma_final') return 'CMAFinalLaw';
   return 'FR';
+}
+
+export interface GroupOptionItem {
+  value: string;
+  label: string;
+  shortLabel: string;
+}
+
+export function getGroupOptionsForLevel(
+  level: CALevel = getSelectedCALevel()
+): GroupOptionItem[] {
+  if (level === 'foundation' || level === 'cma_foundation') {
+    return [
+      {
+        value: 'All 4 Papers',
+        label: 'Blocked — Unified (All 4 Papers)',
+        shortLabel: 'All 4 Papers',
+      },
+    ];
+  }
+  if (level === 'cma_final') {
+    return [
+      { value: 'Both Groups', label: 'Both Groups (Group 3 & 4)', shortLabel: 'Group 3 & 4' },
+      { value: 'Group 3 Only', label: 'Group 3 Only (P13–P16)', shortLabel: 'Group 3' },
+      { value: 'Group 4 Only', label: 'Group 4 Only (P17–P20)', shortLabel: 'Group 4' },
+    ];
+  }
+  if (level === 'cma_intermediate') {
+    return [
+      { value: 'Both Groups', label: 'Both Groups (Group 1 & 2)', shortLabel: 'Group 1 & 2' },
+      { value: 'Group 1 Only', label: 'Group 1 Only (P5–P8)', shortLabel: 'Group 1' },
+      { value: 'Group 2 Only', label: 'Group 2 Only (P9–P12)', shortLabel: 'Group 2' },
+    ];
+  }
+  return [
+    { value: 'Both Groups', label: 'Both Groups (Group 1 & 2)', shortLabel: 'Group 1 & 2' },
+    { value: 'Group 1 Only', label: 'Group 1 Only (P1–P3)', shortLabel: 'Group 1' },
+    { value: 'Group 2 Only', label: 'Group 2 Only (P4–P6)', shortLabel: 'Group 2' },
+  ];
 }
 
 export function normalizeCoursePreferenceForLevel(
@@ -92,10 +172,167 @@ export function normalizeCoursePreferenceForLevel(
   if (level === 'foundation' || level === 'cma_foundation') {
     return 'All 4 Papers';
   }
-  if (pref === 'Group 1 Only' || pref === 'Group 2 Only' || pref === 'Both Groups') {
-    return pref;
+  if (level === 'cma_final') {
+    if (pref === 'Group 3 Only' || pref === 'Group 1 Only') return 'Group 3 Only';
+    if (pref === 'Group 4 Only' || pref === 'Group 2 Only') return 'Group 4 Only';
+    return 'Both Groups';
   }
+  if (pref === 'Group 1 Only' || pref === 'Group 3 Only') return 'Group 1 Only';
+  if (pref === 'Group 2 Only' || pref === 'Group 4 Only') return 'Group 2 Only';
   return 'Both Groups';
+}
+
+export function getShortGroupLabelForLevel(
+  pref: string | undefined | null,
+  level: CALevel = getSelectedCALevel()
+): string {
+  const normalized = normalizeCoursePreferenceForLevel(pref, level);
+  const options = getGroupOptionsForLevel(level);
+  const found = options.find((opt) => opt.value === normalized);
+  return found ? found.shortLabel : normalized;
+}
+
+export function getSelectedCoursePreference(
+  level: CALevel = getSelectedCALevel(),
+  fallback?: string | null
+): string {
+  if (level === 'foundation' || level === 'cma_foundation') {
+    return 'All 4 Papers';
+  }
+  try {
+    const scoped = localStorage.getItem(getLevelScopedKey('practca_course_preference', level));
+    if (scoped) {
+      return normalizeCoursePreferenceForLevel(scoped, level);
+    }
+  } catch {}
+  return normalizeCoursePreferenceForLevel(fallback, level);
+}
+
+export function setSelectedCoursePreference(
+  pref: string | undefined | null,
+  level: CALevel = getSelectedCALevel()
+): string {
+  const normalized = normalizeCoursePreferenceForLevel(pref, level);
+  try {
+    localStorage.setItem(getLevelScopedKey('practca_course_preference', level), normalized);
+    window.dispatchEvent(
+      new CustomEvent('practca_course_preference_updated', {
+        detail: { level, coursePreference: normalized },
+      })
+    );
+  } catch {}
+  return normalized;
+}
+
+export function shouldShowGroup1ForPreference(
+  pref?: string | null,
+  level: CALevel = getSelectedCALevel()
+): boolean {
+  if (level === 'foundation' || level === 'cma_foundation') return true;
+  const normalized = normalizeCoursePreferenceForLevel(
+    pref ?? getSelectedCoursePreference(level),
+    level
+  );
+  return normalized !== 'Group 2 Only' && normalized !== 'Group 4 Only';
+}
+
+export function shouldShowGroup2ForPreference(
+  pref?: string | null,
+  level: CALevel = getSelectedCALevel()
+): boolean {
+  if (level === 'foundation' || level === 'cma_foundation') return true;
+  const normalized = normalizeCoursePreferenceForLevel(
+    pref ?? getSelectedCoursePreference(level),
+    level
+  );
+  return normalized !== 'Group 1 Only' && normalized !== 'Group 3 Only';
+}
+
+export const readCoursePreference = getSelectedCoursePreference;
+
+export function isGroupSelectedInPreference(
+  subjectGroup: 'Group I' | 'Group II' | 'Unified' | 'All 4 Papers' | string,
+  pref?: string | null,
+  level: CALevel = getSelectedCALevel()
+): boolean {
+  if (
+    subjectGroup === 'Unified' ||
+    subjectGroup === 'All 4 Papers' ||
+    level === 'foundation' ||
+    level === 'cma_foundation'
+  ) {
+    return true;
+  }
+  if (subjectGroup === 'Group I') {
+    return shouldShowGroup1ForPreference(pref, level);
+  }
+  if (subjectGroup === 'Group II') {
+    return shouldShowGroup2ForPreference(pref, level);
+  }
+  return true;
+}
+
+export function getActiveGroupSubjectSpecs(
+  level: CALevel = getSelectedCALevel(),
+  pref?: string | null
+): CALevelSubjectSpec[] {
+  const resolvedPref = pref ?? getSelectedCoursePreference(level);
+  const allSpecs = CA_CURRICULUM_LEVELS[level]?.subjects || CA_CURRICULUM_LEVELS.final.subjects;
+  return allSpecs.filter((sub) =>
+    isGroupSelectedInPreference(sub.group, resolvedPref, level)
+  );
+}
+
+export function getActiveGroupSubjectIds(
+  level: CALevel = getSelectedCALevel(),
+  pref?: string | null
+): SubjectId[] {
+  const specs = getActiveGroupSubjectSpecs(level, pref);
+  return specs.map((s) => s.code);
+}
+
+export function getDefaultSubjectForLevelAndGroup(
+  level: CALevel = getSelectedCALevel(),
+  pref?: string | null
+): SubjectId {
+  const activeIds = getActiveGroupSubjectIds(level, pref);
+  return activeIds[0] || getDefaultSubjectForLevel(level, true);
+}
+
+export function isSubjectInActiveGroup(
+  subjectId: string | undefined | null,
+  level: CALevel = getSelectedCALevel(),
+  pref?: string | null
+): boolean {
+  if (!subjectId) return false;
+  return getActiveGroupSubjectIds(level, pref).includes(subjectId as SubjectId);
+}
+
+export function useCoursePreference(level?: CALevel): string {
+  const activeLevel = useCALevel();
+  const targetLevel = level ?? activeLevel;
+  const [coursePreference, setCoursePreference] = useState<string>(() =>
+    getSelectedCoursePreference(targetLevel)
+  );
+
+  useEffect(() => {
+    const syncPref = () => {
+      setCoursePreference(getSelectedCoursePreference(targetLevel));
+    };
+    syncPref();
+    window.addEventListener('practca_course_preference_updated', syncPref);
+    window.addEventListener('practca_level_changed', syncPref);
+    window.addEventListener('practca_ca_level_changed', syncPref);
+    window.addEventListener('storage', syncPref);
+    return () => {
+      window.removeEventListener('practca_course_preference_updated', syncPref);
+      window.removeEventListener('practca_level_changed', syncPref);
+      window.removeEventListener('practca_ca_level_changed', syncPref);
+      window.removeEventListener('storage', syncPref);
+    };
+  }, [targetLevel]);
+
+  return coursePreference;
 }
 
 export function getLevelStorageSuffix(level: CALevel = getSelectedCALevel()): string {

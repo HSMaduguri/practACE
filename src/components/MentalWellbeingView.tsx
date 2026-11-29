@@ -1041,39 +1041,30 @@ export default function MentalWellbeingView({
       {/* Dynamic Upper Header Section (Locked & Scroll-Diminished) */}
       <div className="locked-internal-header">
         <div className="locked-internal-header-card relative overflow-hidden bg-gradient-to-r from-[#131f3b] via-[#1c264b] to-[#172844] border border-violet-400/55 ring-1 ring-white/[0.06] rounded-2xl px-5 py-5 sm:px-7 sm:py-6">
-          {/* Top Luminous Violet-Rose-Emerald Hairline */}
-          <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-violet-400 via-rose-400 to-emerald-400 opacity-90 pointer-events-none" />
-          <div className="absolute top-0 right-12 h-32 w-48 bg-violet-500/12 rounded-full blur-2xl pointer-events-none" />
-          
           <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-3">
-                <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-violet-400/30 to-rose-500/15 border border-violet-300/60 shadow-[0_0_14px_rgba(139,92,246,0.3)] flex items-center justify-center shrink-0">
+                <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-violet-400/30 to-rose-500/15 border border-violet-300/60 flex items-center justify-center shrink-0">
                   <Moon className="h-5 w-5 text-violet-200" />
                 </div>
-                <h1 className="text-xl sm:text-2xl font-display font-black tracking-tight text-white mr-1 drop-shadow-xs">
+                <h1 className="text-xl sm:text-2xl font-display font-black tracking-tight text-white mr-1">
                   Mind Space
                 </h1>
-                <span className="px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-200 text-[10.5px] font-mono font-extrabold uppercase tracking-widest border border-violet-400/45 shadow-2xs">
-                  Mental Equilibrium
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 text-[10px] font-mono font-extrabold uppercase tracking-widest border border-emerald-400/45 shadow-2xs">
-                  Syllabus Stamina
-                </span>
                 <a 
                   href="#calm-breath-studio" 
-                  className="px-2.5 py-0.5 rounded-full bg-teal-500/20 hover:bg-teal-400 text-teal-200 hover:text-slate-950 text-[10px] font-mono font-extrabold uppercase tracking-widest border border-teal-400/50 transition flex items-center gap-1 cursor-pointer shadow-2xs"
+                  className="text-teal-300 hover:text-teal-200 text-xs font-semibold hover:underline transition inline-flex items-center gap-1 cursor-pointer"
                   title="Jump to Guided Breathing & Calm Reset Studio"
                 >
-                  <Wind className="h-3 w-3" />
+                  <Wind className="h-3.5 w-3.5" />
                   <span>Calm Breath Studio</span>
                 </a>
+                <span aria-hidden="true" className="text-slate-600 text-xs">·</span>
                 <a 
                   href="#habits-section" 
-                  className="px-2.5 py-0.5 rounded-full bg-amber-500/20 hover:bg-amber-400 text-amber-200 hover:text-slate-950 text-[10px] font-mono font-extrabold uppercase tracking-widest border border-amber-400/50 transition flex items-center gap-1 cursor-pointer shadow-2xs"
+                  className="text-amber-300 hover:text-amber-200 text-xs font-semibold hover:underline transition inline-flex items-center gap-1 cursor-pointer"
                   title="Jump directly to Routine Meal Habits & Heatmap"
                 >
-                  <Utensils className="h-3 w-3" />
+                  <Utensils className="h-3.5 w-3.5" />
                   <span>Habits Heatmap</span>
                 </a>
               </div>

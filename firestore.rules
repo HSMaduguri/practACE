@@ -50,7 +50,7 @@ service cloud.firestore {
     }
 
     function isValidPracticeAttempt(data) {
-      return data.questionId is string 
+      return data.questionId is string
         && data.questionId.size() <= 128
         && isValidSubjectId(data.subjectId)
         && data.chapterName is string
@@ -104,7 +104,17 @@ service cloud.firestore {
         && (!('coursePreference' in data) || (data.coursePreference is string && data.coursePreference.size() <= 200))
         && (!('emote' in data) || (data.emote is string && data.emote.size() <= 100))
         && (!('examDate' in data) || (data.examDate is string && data.examDate.size() <= 100))
-        && (!('dailyGoalMinutes' in data) || (data.dailyGoalMinutes >= 0 && data.dailyGoalMinutes <= 1440))
+        && (!('examDate_foundation' in data) || (data.examDate_foundation is string && data.examDate_foundation.size() <= 100))
+        && (!('examDate_intermediate' in data) || (data.examDate_intermediate is string && data.examDate_intermediate.size() <= 100))
+        && (!('examDate_cma_foundation' in data) || (data.examDate_cma_foundation is string && data.examDate_cma_foundation.size() <= 100))
+        && (!('examDate_cma_intermediate' in data) || (data.examDate_cma_intermediate is string && data.examDate_cma_intermediate.size() <= 100))
+        && (!('examDate_cma_final' in data) || (data.examDate_cma_final is string && data.examDate_cma_final.size() <= 100))
+        && (!('dailyGoalMinutes' in data) || (data.dailyGoalMinutes is number && data.dailyGoalMinutes >= 0 && data.dailyGoalMinutes <= 1440))
+        && (!('dailyGoalMinutes_foundation' in data) || (data.dailyGoalMinutes_foundation is number && data.dailyGoalMinutes_foundation >= 0 && data.dailyGoalMinutes_foundation <= 1440))
+        && (!('dailyGoalMinutes_intermediate' in data) || (data.dailyGoalMinutes_intermediate is number && data.dailyGoalMinutes_intermediate >= 0 && data.dailyGoalMinutes_intermediate <= 1440))
+        && (!('dailyGoalMinutes_cma_foundation' in data) || (data.dailyGoalMinutes_cma_foundation is number && data.dailyGoalMinutes_cma_foundation >= 0 && data.dailyGoalMinutes_cma_foundation <= 1440))
+        && (!('dailyGoalMinutes_cma_intermediate' in data) || (data.dailyGoalMinutes_cma_intermediate is number && data.dailyGoalMinutes_cma_intermediate >= 0 && data.dailyGoalMinutes_cma_intermediate <= 1440))
+        && (!('dailyGoalMinutes_cma_final' in data) || (data.dailyGoalMinutes_cma_final is number && data.dailyGoalMinutes_cma_final >= 0 && data.dailyGoalMinutes_cma_final <= 1440))
         && (!('uid' in data) || (data.uid is string && data.uid.size() <= 128))
         && (!('email' in data) || (data.email is string && data.email.size() <= 256))
         && (!('studentHandle' in data) || (data.studentHandle is string && data.studentHandle.size() <= 128))
@@ -129,6 +139,8 @@ service cloud.firestore {
         && (!('last_practice_screen_date' in data) || (data.last_practice_screen_date is string && data.last_practice_screen_date.size() <= 32))
         && (!('practiced_question_ids' in data) || (data.practiced_question_ids is list && data.practiced_question_ids.size() <= 500))
         && (!('time_budget_mode' in data) || (data.time_budget_mode is string && data.time_budget_mode.size() <= 32))
+        && (!('course' in data) || (data.course is string && (data.course == 'CA' || data.course == 'CMA')))
+        && (!('courseLevelSelected' in data) || data.courseLevelSelected is bool)
         && (!('caLevel' in data) || isValidCALevel(data.caLevel));
     }
 
@@ -165,7 +177,10 @@ service cloud.firestore {
         && data.timestamp is string
         && data.timestamp.size() <= 128
         && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
-        && (!('sessionType' in data) || (data.sessionType == 'work' || data.sessionType == 'break'));
+        && (!('sessionType' in data) || (data.sessionType == 'work' || data.sessionType == 'break' || data.sessionType == 'routine'))
+        && (!('chapterName' in data) || (data.chapterName is string && data.chapterName.size() <= 300))
+        && (!('relevance' in data) || (data.relevance is string && data.relevance.size() <= 64))
+        && (!('revKey' in data) || (data.revKey is string && data.revKey.size() <= 64));
     }
 
     function isValidPeerChatMessage(data) {
@@ -239,6 +254,21 @@ service cloud.firestore {
         && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
     }
 
+    function isValidUserDataRecord(data) {
+      return data.updatedAt is string
+        && data.updatedAt.size() <= 64
+        && (!('caLevel' in data) || isValidCALevel(data.caLevel));
+    }
+
+    function isPeerOf(userId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(userId)/peers/$(request.auth.uid));
+    }
+
+    // --- Connection Check Route ---
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
     // --- Path Routes ---
     match /usernames/{usernameId} {
       allow get, list: if isSignedIn();
@@ -273,7 +303,7 @@ service cloud.firestore {
         && incoming().keys().size() <= 12
         && isValidPeerChatMessage(incoming())
         && incoming().senderId == request.auth.uid
-        && (chatId == 'group_lounge' 
+        && (chatId == 'group_lounge'
             || chatId.startsWith('circle_')
             || chatId.startsWith('room_')
             || chatId.matches('^.*' + request.auth.uid + '.*$'));
@@ -282,7 +312,7 @@ service cloud.firestore {
         && isValidId(chatId)
         && isValidId(messageId)
         && isValidPeerChatMessage(incoming())
-        && (chatId == 'group_lounge' 
+        && (chatId == 'group_lounge'
             || chatId.startsWith('circle_')
             || chatId.startsWith('room_')
             || chatId.matches('^.*' + request.auth.uid + '.*$'));
@@ -307,24 +337,24 @@ service cloud.firestore {
     match /peerRequests/{requestId} {
       allow get: if isSignedIn();
       allow list: if isSignedIn() && (
-        resource == null 
-        || !('fromUserId' in resource.data) 
-        || resource.data.fromUserId == request.auth.uid 
+        resource == null
+        || !('fromUserId' in resource.data)
+        || resource.data.fromUserId == request.auth.uid
         || resource.data.toUserId == request.auth.uid
       );
       allow create: if isSignedIn() && isValidId(requestId) && (
-        !('fromUserId' in incoming()) 
+        !('fromUserId' in incoming())
         || incoming().fromUserId == request.auth.uid
       );
       allow update: if isSignedIn() && isValidId(requestId) && (
-        !('fromUserId' in incoming()) 
-        || incoming().fromUserId == request.auth.uid 
+        !('fromUserId' in incoming())
+        || incoming().fromUserId == request.auth.uid
         || incoming().toUserId == request.auth.uid
       );
       allow delete: if isSignedIn() && (
-        resource == null 
-        || !('fromUserId' in resource.data) 
-        || resource.data.fromUserId == request.auth.uid 
+        resource == null
+        || !('fromUserId' in resource.data)
+        || resource.data.fromUserId == request.auth.uid
         || resource.data.toUserId == request.auth.uid
       );
     }
@@ -347,87 +377,247 @@ service cloud.firestore {
         allow delete: if isOwner(userId) || (isSignedIn() && request.auth.uid == peerId);
       }
 
-      match /practiceAttempts/{attemptId} {
-        allow get, list: if isOwner(userId) 
-          || (isSignedIn() && exists(/databases/$(database)/documents/users/$(userId)/peers/$(request.auth.uid)));
-        
-        allow create, update: if isOwner(userId)
-          && isValidId(attemptId)
-          && incoming().keys().hasAll(['questionId', 'subjectId', 'chapterName', 'isCorrect', 'timestamp'])
-          && isValidPracticeAttempt(incoming());
-
+      // --- Generic User Workspace State (global_prefs & level prefs) ---
+      match /userData/{docId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(docId) && isValidUserDataRecord(incoming());
         allow delete: if isOwner(userId);
       }
 
+      // --- Practice Attempts (Final + Level-Scoped) ---
+      match /practiceAttempts/{attemptId} {
+        allow get, list: if isOwner(userId) || isPeerOf(userId);
+        allow create, update: if isOwner(userId) && isValidId(attemptId) && incoming().keys().hasAll(['questionId', 'subjectId', 'chapterName', 'isCorrect', 'timestamp']) && isValidPracticeAttempt(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /practiceAttempts_foundation/{attemptId} {
+        allow get, list: if isOwner(userId) || isPeerOf(userId);
+        allow create, update: if isOwner(userId) && isValidId(attemptId) && incoming().keys().hasAll(['questionId', 'subjectId', 'chapterName', 'isCorrect', 'timestamp']) && isValidPracticeAttempt(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /practiceAttempts_intermediate/{attemptId} {
+        allow get, list: if isOwner(userId) || isPeerOf(userId);
+        allow create, update: if isOwner(userId) && isValidId(attemptId) && incoming().keys().hasAll(['questionId', 'subjectId', 'chapterName', 'isCorrect', 'timestamp']) && isValidPracticeAttempt(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /practiceAttempts_cma_foundation/{attemptId} {
+        allow get, list: if isOwner(userId) || isPeerOf(userId);
+        allow create, update: if isOwner(userId) && isValidId(attemptId) && incoming().keys().hasAll(['questionId', 'subjectId', 'chapterName', 'isCorrect', 'timestamp']) && isValidPracticeAttempt(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /practiceAttempts_cma_intermediate/{attemptId} {
+        allow get, list: if isOwner(userId) || isPeerOf(userId);
+        allow create, update: if isOwner(userId) && isValidId(attemptId) && incoming().keys().hasAll(['questionId', 'subjectId', 'chapterName', 'isCorrect', 'timestamp']) && isValidPracticeAttempt(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /practiceAttempts_cma_final/{attemptId} {
+        allow get, list: if isOwner(userId) || isPeerOf(userId);
+        allow create, update: if isOwner(userId) && isValidId(attemptId) && incoming().keys().hasAll(['questionId', 'subjectId', 'chapterName', 'isCorrect', 'timestamp']) && isValidPracticeAttempt(incoming());
+        allow delete: if isOwner(userId);
+      }
+
+      // --- Bookmarked Sections (Final + Level-Scoped) ---
       match /bookmarkedSections/{bookmarkId} {
         allow get, list: if isOwner(userId);
-        
-        allow create, update: if isOwner(userId)
-          && isValidId(bookmarkId)
-          && incoming().keys().hasAll(['subjectId', 'number', 'heading', 'purpose'])
-          && isValidBookmarkedSection(incoming());
-
+        allow create, update: if isOwner(userId) && isValidId(bookmarkId) && incoming().keys().hasAll(['subjectId', 'number', 'heading', 'purpose']) && isValidBookmarkedSection(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /bookmarkedSections_foundation/{bookmarkId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(bookmarkId) && incoming().keys().hasAll(['subjectId', 'number', 'heading', 'purpose']) && isValidBookmarkedSection(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /bookmarkedSections_intermediate/{bookmarkId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(bookmarkId) && incoming().keys().hasAll(['subjectId', 'number', 'heading', 'purpose']) && isValidBookmarkedSection(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /bookmarkedSections_cma_foundation/{bookmarkId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(bookmarkId) && incoming().keys().hasAll(['subjectId', 'number', 'heading', 'purpose']) && isValidBookmarkedSection(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /bookmarkedSections_cma_intermediate/{bookmarkId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(bookmarkId) && incoming().keys().hasAll(['subjectId', 'number', 'heading', 'purpose']) && isValidBookmarkedSection(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /bookmarkedSections_cma_final/{bookmarkId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(bookmarkId) && incoming().keys().hasAll(['subjectId', 'number', 'heading', 'purpose']) && isValidBookmarkedSection(incoming());
         allow delete: if isOwner(userId);
       }
 
+      // --- Bookmarked Questions (Final + Level-Scoped) ---
       match /bookmarkedQuestions/{questionId} {
         allow get, list: if isOwner(userId);
-
-        allow create, update: if isOwner(userId)
-          && isValidId(questionId)
-          && incoming().keys().hasAll(['questionId', 'subjectId', 'attempt', 'attemptLabel', 'questionNumber', 'marks', 'chapterName', 'topicTag', 'questionPreview', 'savedAt'])
-          && incoming().keys().hasOnly(['questionId', 'subjectId', 'attempt', 'attemptLabel', 'questionNumber', 'marks', 'chapterName', 'topicTag', 'questionPreview', 'savedAt'])
-          && isValidBookmarkedQuestion(incoming());
-
+        allow create, update: if isOwner(userId) && isValidId(questionId) && incoming().keys().hasAll(['questionId', 'subjectId', 'attempt', 'attemptLabel', 'questionNumber', 'marks', 'chapterName', 'topicTag', 'questionPreview', 'savedAt']) && incoming().keys().hasOnly(['questionId', 'subjectId', 'attempt', 'attemptLabel', 'questionNumber', 'marks', 'chapterName', 'topicTag', 'questionPreview', 'savedAt']) && isValidBookmarkedQuestion(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /bookmarkedQuestions_foundation/{questionId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(questionId) && incoming().keys().hasAll(['questionId', 'subjectId', 'attempt', 'attemptLabel', 'questionNumber', 'marks', 'chapterName', 'topicTag', 'questionPreview', 'savedAt']) && incoming().keys().hasOnly(['questionId', 'subjectId', 'attempt', 'attemptLabel', 'questionNumber', 'marks', 'chapterName', 'topicTag', 'questionPreview', 'savedAt']) && isValidBookmarkedQuestion(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /bookmarkedQuestions_intermediate/{questionId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(questionId) && incoming().keys().hasAll(['questionId', 'subjectId', 'attempt', 'attemptLabel', 'questionNumber', 'marks', 'chapterName', 'topicTag', 'questionPreview', 'savedAt']) && incoming().keys().hasOnly(['questionId', 'subjectId', 'attempt', 'attemptLabel', 'questionNumber', 'marks', 'chapterName', 'topicTag', 'questionPreview', 'savedAt']) && isValidBookmarkedQuestion(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /bookmarkedQuestions_cma_foundation/{questionId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(questionId) && incoming().keys().hasAll(['questionId', 'subjectId', 'attempt', 'attemptLabel', 'questionNumber', 'marks', 'chapterName', 'topicTag', 'questionPreview', 'savedAt']) && incoming().keys().hasOnly(['questionId', 'subjectId', 'attempt', 'attemptLabel', 'questionNumber', 'marks', 'chapterName', 'topicTag', 'questionPreview', 'savedAt']) && isValidBookmarkedQuestion(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /bookmarkedQuestions_cma_intermediate/{questionId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(questionId) && incoming().keys().hasAll(['questionId', 'subjectId', 'attempt', 'attemptLabel', 'questionNumber', 'marks', 'chapterName', 'topicTag', 'questionPreview', 'savedAt']) && incoming().keys().hasOnly(['questionId', 'subjectId', 'attempt', 'attemptLabel', 'questionNumber', 'marks', 'chapterName', 'topicTag', 'questionPreview', 'savedAt']) && isValidBookmarkedQuestion(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /bookmarkedQuestions_cma_final/{questionId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(questionId) && incoming().keys().hasAll(['questionId', 'subjectId', 'attempt', 'attemptLabel', 'questionNumber', 'marks', 'chapterName', 'topicTag', 'questionPreview', 'savedAt']) && incoming().keys().hasOnly(['questionId', 'subjectId', 'attempt', 'attemptLabel', 'questionNumber', 'marks', 'chapterName', 'topicTag', 'questionPreview', 'savedAt']) && isValidBookmarkedQuestion(incoming());
         allow delete: if isOwner(userId);
       }
 
+      // --- Revision Planner & Planner Settings ---
       match /revisionPlanner/{subjectId} {
-        allow get, create, update: if isOwner(userId)
-          && isValidId(subjectId);
+        allow get, create, update: if isOwner(userId) && isValidId(subjectId);
         allow list: if isOwner(userId);
         allow delete: if isOwner(userId);
       }
 
       match /planner_settings/{settingId} {
         allow get, list: if isOwner(userId);
-        allow create, update: if isOwner(userId)
-          && isValidId(settingId);
+        allow create, update: if isOwner(userId) && isValidId(settingId);
         allow delete: if isOwner(userId);
       }
 
+      // --- Task Lists (Final + Level-Scoped) ---
       match /taskLists/{taskListId} {
         allow get, list: if isOwner(userId);
-        allow create, update: if isOwner(userId)
-          && isValidId(taskListId)
-          && isValidTaskList(incoming());
+        allow create, update: if isOwner(userId) && isValidId(taskListId) && isValidTaskList(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /taskLists_foundation/{taskListId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(taskListId) && isValidTaskList(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /taskLists_intermediate/{taskListId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(taskListId) && isValidTaskList(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /taskLists_cma_foundation/{taskListId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(taskListId) && isValidTaskList(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /taskLists_cma_intermediate/{taskListId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(taskListId) && isValidTaskList(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /taskLists_cma_final/{taskListId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(taskListId) && isValidTaskList(incoming());
         allow delete: if isOwner(userId);
       }
 
+      // --- Tasks (Final + Level-Scoped) ---
       match /tasks/{taskId} {
         allow get, list: if isOwner(userId);
-        allow create, update: if isOwner(userId)
-          && isValidId(taskId)
-          && isValidTask(incoming());
+        allow create, update: if isOwner(userId) && isValidId(taskId) && isValidTask(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /tasks_foundation/{taskId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(taskId) && isValidTask(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /tasks_intermediate/{taskId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(taskId) && isValidTask(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /tasks_cma_foundation/{taskId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(taskId) && isValidTask(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /tasks_cma_intermediate/{taskId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(taskId) && isValidTask(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /tasks_cma_final/{taskId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(taskId) && isValidTask(incoming());
         allow delete: if isOwner(userId);
       }
 
+      // --- Focus Sessions (Final + Level-Scoped) ---
       match /focusSessions/{sessionId} {
-        allow get, list: if isOwner(userId)
-          || (isSignedIn() && exists(/databases/$(database)/documents/users/$(userId)/peers/$(request.auth.uid)));
-        allow create, update: if isOwner(userId)
-          && isValidId(sessionId)
-          && incoming().keys().hasAll(['id', 'duration', 'subjectId', 'timestamp'])
-          && isValidFocusSession(incoming());
+        allow get, list: if isOwner(userId) || isPeerOf(userId);
+        allow create, update: if isOwner(userId) && isValidId(sessionId) && incoming().keys().hasAll(['id', 'duration', 'subjectId', 'timestamp']) && isValidFocusSession(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /focusSessions_foundation/{sessionId} {
+        allow get, list: if isOwner(userId) || isPeerOf(userId);
+        allow create, update: if isOwner(userId) && isValidId(sessionId) && incoming().keys().hasAll(['id', 'duration', 'subjectId', 'timestamp']) && isValidFocusSession(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /focusSessions_intermediate/{sessionId} {
+        allow get, list: if isOwner(userId) || isPeerOf(userId);
+        allow create, update: if isOwner(userId) && isValidId(sessionId) && incoming().keys().hasAll(['id', 'duration', 'subjectId', 'timestamp']) && isValidFocusSession(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /focusSessions_cma_foundation/{sessionId} {
+        allow get, list: if isOwner(userId) || isPeerOf(userId);
+        allow create, update: if isOwner(userId) && isValidId(sessionId) && incoming().keys().hasAll(['id', 'duration', 'subjectId', 'timestamp']) && isValidFocusSession(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /focusSessions_cma_intermediate/{sessionId} {
+        allow get, list: if isOwner(userId) || isPeerOf(userId);
+        allow create, update: if isOwner(userId) && isValidId(sessionId) && incoming().keys().hasAll(['id', 'duration', 'subjectId', 'timestamp']) && isValidFocusSession(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /focusSessions_cma_final/{sessionId} {
+        allow get, list: if isOwner(userId) || isPeerOf(userId);
+        allow create, update: if isOwner(userId) && isValidId(sessionId) && incoming().keys().hasAll(['id', 'duration', 'subjectId', 'timestamp']) && isValidFocusSession(incoming());
         allow delete: if isOwner(userId);
       }
 
+      // --- Flashcard Ratings (Final + Level-Scoped) ---
       match /flashcardRatings/{ratingId} {
         allow get, list: if isOwner(userId);
-        allow create, update: if isOwner(userId)
-          && isValidId(ratingId)
-          && incoming().keys().hasAll(['cardId', 'subjectId', 'rating'])
-          && isValidFlashcardRating(incoming());
+        allow create, update: if isOwner(userId) && isValidId(ratingId) && incoming().keys().hasAll(['cardId', 'subjectId', 'rating']) && isValidFlashcardRating(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /flashcardRatings_foundation/{ratingId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(ratingId) && incoming().keys().hasAll(['cardId', 'subjectId', 'rating']) && isValidFlashcardRating(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /flashcardRatings_intermediate/{ratingId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(ratingId) && incoming().keys().hasAll(['cardId', 'subjectId', 'rating']) && isValidFlashcardRating(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /flashcardRatings_cma_foundation/{ratingId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(ratingId) && incoming().keys().hasAll(['cardId', 'subjectId', 'rating']) && isValidFlashcardRating(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /flashcardRatings_cma_intermediate/{ratingId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(ratingId) && incoming().keys().hasAll(['cardId', 'subjectId', 'rating']) && isValidFlashcardRating(incoming());
+        allow delete: if isOwner(userId);
+      }
+      match /flashcardRatings_cma_final/{ratingId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(ratingId) && incoming().keys().hasAll(['cardId', 'subjectId', 'rating']) && isValidFlashcardRating(incoming());
         allow delete: if isOwner(userId);
       }
     }

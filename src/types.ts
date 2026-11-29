@@ -153,6 +153,61 @@ export const SUBJECT_NAMES: Record<SubjectId, string> = {
   CMAFinalSPBV: 'Strategic Performance Management and Business Valuation',
 };
 
+export const SUBJECT_SHORT_LABELS: Record<SubjectId, string> = {
+  // CA Final
+  AFM: 'AFM',
+  FR: 'FR',
+  Audit: 'Audit',
+  DT: 'DT',
+  IDT: 'IDT',
+  IBS: 'IBS',
+  // CA Intermediate
+  AdvAcc: 'AdvAcc',
+  CorpLaw: 'Law',
+  Tax: 'Tax',
+  Cost: 'Cost',
+  AuditInter: 'Audit',
+  FMSM: 'FMSM',
+  // CA Foundation
+  Accounts: 'Acc',
+  Law: 'Law',
+  MathStats: 'QA',
+  Econ: 'Econ',
+  // CMA Foundation
+  CMAFoundLaw: 'Law',
+  CMAFoundAcc: 'Acc',
+  CMAFoundMath: 'Math',
+  CMAFoundEcon: 'Econ',
+  // CMA Intermediate
+  CMAInterLaw: 'Law',
+  CMAInterFA: 'FA',
+  CMAInterTax: 'Tax',
+  CMAInterCost: 'Cost',
+  CMAInterOMSM: 'OMSM',
+  CMAInterCAA: 'CAA',
+  CMAInterFMDA: 'FMDA',
+  CMAInterMA: 'MA',
+  // CMA Final
+  CMAFinalLaw: 'Law',
+  CMAFinalSFM: 'SFM',
+  CMAFinalDT: 'DT',
+  CMAFinalSCM: 'SCM',
+  CMAFinalCMA: 'CMA',
+  CMAFinalCFR: 'CFR',
+  CMAFinalIDT: 'IDT',
+  CMAFinalSPBV: 'SPBV',
+};
+
+export function getSubjectShortLabel(subjectId?: string | null): string {
+  if (!subjectId) return '';
+  if (subjectId in SUBJECT_SHORT_LABELS) {
+    return SUBJECT_SHORT_LABELS[subjectId as SubjectId];
+  }
+  return subjectId
+    .replace(/^CMA(Found|Inter|Final)/, '')
+    .replace(/Inter$/, '');
+}
+
 export interface BookmarkedSection {
   subjectId: SubjectId;
   number: string;

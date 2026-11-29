@@ -155,10 +155,13 @@ export function resolveCurrentRegisteredAttemptKey(
     const storedExamDate =
       localStorage.getItem(getLevelScopedKey('practca_exam_date', level)) ||
       currentUser?.examDate ||
-      '2026-11-01';
-    return `${level}::${String(storedExamDate).trim() || 'default'}`;
+      '';
+    if (!storedExamDate) {
+      return `${level}::unregistered_default`;
+    }
+    return `${level}::${String(storedExamDate).trim() || 'unregistered_default'}`;
   } catch {
-    return `${level}::default`;
+    return `${level}::unregistered_default`;
   }
 }
 

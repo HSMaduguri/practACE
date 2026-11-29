@@ -4,11 +4,16 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Search, X, BookOpen, Scale, Percent, Target, ChevronRight, CornerDownLeft, Command, Compass, BarChart3, Calendar, ListTodo, Clock, FileText, Youtube, Users, Heart } from 'lucide-react';
+import { Search, X, BookOpen, Scale, Percent, Target, ChevronRight, CornerDownLeft, Command, Compass, BarChart3, Calendar, ListTodo, Clock, FileText, Youtube, Users, Heart, Lock } from 'lucide-react';
 import { SUBJECTS_METADATA, CHAPTER_SUMMARIES, STATUTORY_SECTIONS, LIMITS_RATES } from '../data/syllabus';
 import { QUIZ_QUESTIONS } from '../data/questions';
 import { SubjectId, SUBJECT_COLORS } from '../types';
-import { useCALevel, getLevelSubjectIds, getLevelConfig } from '../data/curriculumLevels';
+import { useCALevel, getLevelConfig } from '../data/curriculumLevels';
+import {
+  getActiveGroupSubjectIds,
+  getShortGroupLabelForLevel,
+  useCoursePreference,
+} from '../utils/levelStorage';
 import { ModalPortal } from './ModalPortal';
 
 export type NavigableView = 'home' | 'dashboard' | 'subjects' | 'tasks' | 'revision' | 'pastpapers' | 'practice' | 'wellbeing' | 'profile' | 'peers' | 'pomodora' | 'references';
@@ -39,9 +44,18 @@ interface UniversalSearchProps {
 
 export default function UniversalSearch({ isOpen, onClose, onNavigate }: UniversalSearchProps) {
   const caLevel = useCALevel();
-  const levelConfig = useMemo(() => getLevelConfig(caLevel), [caLevel]);
-  const levelSubjectIds = useMemo(() => getLevelSubjectIds(caLevel), [caLevel]);
+  const isKnowledgeHubLocked = caLevel !== 'final';
+  const coursePreference = useCoursePreference(caLevel);
+  const levelConfig = useMemo(() => getLevelConfig(caLevel), [caLevel, coursePreference]);
+  const levelSubjectIds = useMemo(
+    () => getActiveGroupSubjectIds(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
   const levelSubjectSet = useMemo(() => new Set<SubjectId>(levelSubjectIds), [levelSubjectIds]);
+  const activeGroupLabel = useMemo(
+    () => getShortGroupLabelForLevel(coursePreference, caLevel),
+    [coursePreference, caLevel]
+  );
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<'all' | 'navigation' | 'syllabus' | 'sections' | 'limits' | 'questions'>('all');
@@ -60,7 +74,17 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
       { id: 'nav_revision', title: 'Revision Report', subtitle: 'Workspace View (Alt+2)', extra: 'Track R1, R2, R3, and Final Sprint 1.5-Day revision cycles by chapter', view: 'revision', subjectId: null, keywords: 'revision report cycles r1 r2 r3 1.5 day tracker' },
       { id: 'nav_tasks', title: 'Study Planner', subtitle: 'Workspace View (Alt+3)', extra: 'Manage daily study targets, revision schedules, and exam date milestones', view: 'tasks', subjectId: null, keywords: 'planner study planner tasks todo schedule milestones calendar daily targets' },
       { id: 'nav_pomodora', title: 'Focus Timer', subtitle: 'Workspace View (Alt+4)', extra: '24-hour continuous focus timer, break tracker, and daily routine ledger', view: 'pomodora', subjectId: null, keywords: 'grind clock pomodoro timer focus session study stopwatch' },
-      { id: 'nav_subjects', title: 'Knowledge Hub', subtitle: 'Workspace View (Alt+5)', extra: 'High-yield ICAI statutory blueprints, sections, rates, and 5-min quick reviews', view: 'subjects', subjectId: null, keywords: 'syllabus knowledge hub concept focus chapters blueprints notes' },
+      {
+        id: 'nav_subjects',
+        title: isKnowledgeHubLocked ? 'Knowledge Hub (Under Progress)' : 'Knowledge Hub',
+        subtitle: isKnowledgeHubLocked ? 'Workspace View (Alt+5) · Will be released soon' : 'Workspace View (Alt+5)',
+        extra: isKnowledgeHubLocked
+          ? 'Knowledge Hub for this curriculum level is under progress and will be released soon (CA Final unlocked)'
+          : 'High-yield ICAI statutory blueprints, sections, rates, and 5-min quick reviews',
+        view: 'subjects',
+        subjectId: null,
+        keywords: 'syllabus knowledge hub concept focus chapters blueprints notes',
+      },
       { id: 'nav_references', title: 'Revision Studio', subtitle: 'Workspace View (Alt+6)', extra: 'Curated revision lectures and marathon video references by paper', view: 'references', subjectId: null, keywords: 'revision studio references youtube videos lectures marathon' },
       { id: 'nav_practice', title: 'Practice Arena', subtitle: 'Workspace View (Alt+7)', extra: 'Timed ICAI case scenarios and chapter-wise conceptual MCQ drills', view: 'practice', subjectId: null, keywords: 'practice arena mcq quiz test questions drill' },
       { id: 'nav_pastpapers', title: 'Question Bank', subtitle: 'Workspace View (Alt+8)', extra: 'Chapter-tagged ICAI question bank, exam attempts, and official suggested answers', view: 'pastpapers', subjectId: null, keywords: 'question bank past papers rtp mtp exam questions suggested answers' },
@@ -82,99 +106,101 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
       });
     });
 
-    levelSubjectIds.forEach((subId) => {
-      const subName = SUBJECTS_METADATA[subId]?.fullName || subId;
-      index.push({
-        id: `nav_sub_${subId}`,
-        category: 'navigation',
-        subjectId: subId,
-        subjectName: subName,
-        title: `${subId} — ${subName} (Knowledge Hub)`,
-        subtitle: 'Open Subject Blueprint & Statutory Provisions',
-        content: `${subId} ${subName} knowledge hub concept focus syllabus blueprint sections limits`,
-        extra: `Jump directly to ${subId} chapter blueprints, statutory sections, and limits`,
-        targetView: 'subjects',
-        targetTab: 'blueprint'
+    if (!isKnowledgeHubLocked) {
+      levelSubjectIds.forEach((subId) => {
+        const subName = SUBJECTS_METADATA[subId]?.fullName || subId;
+        index.push({
+          id: `nav_sub_${subId}`,
+          category: 'navigation',
+          subjectId: subId,
+          subjectName: subName,
+          title: `${subId} — ${subName} (Knowledge Hub)`,
+          subtitle: 'Open Subject Blueprint & Statutory Provisions',
+          content: `${subId} ${subName} knowledge hub concept focus syllabus blueprint sections limits`,
+          extra: `Jump directly to ${subId} chapter blueprints, statutory sections, and limits`,
+          targetView: 'subjects',
+          targetTab: 'blueprint'
+        });
       });
-    });
 
-    // 1. Chapters / Syllabus
-    Object.entries(CHAPTER_SUMMARIES).forEach(([subId, chapters]) => {
-      const subjectId = subId as SubjectId;
-      if (!levelSubjectSet.has(subjectId)) return;
-      const subjectName = SUBJECTS_METADATA[subjectId]?.fullName || subjectId;
-      
-      chapters.forEach((ch, idx) => {
-        let contentParts = [ch.chapterName];
-        if (ch.keyPrinciples) {
-          ch.keyPrinciples.forEach(kp => {
-            contentParts.push(kp.title, kp.description);
-            if (kp.exception) contentParts.push(kp.exception);
-            if (kp.example) contentParts.push(kp.example);
-          });
-        }
+      // 1. Chapters / Syllabus
+      Object.entries(CHAPTER_SUMMARIES).forEach(([subId, chapters]) => {
+        const subjectId = subId as SubjectId;
+        if (!levelSubjectSet.has(subjectId)) return;
+        const subjectName = SUBJECTS_METADATA[subjectId]?.fullName || subjectId;
         
-        index.push({
-          id: `chap_${subjectId}_${idx}`,
-          category: 'syllabus',
-          subjectId,
-          subjectName,
-          title: ch.chapterName,
-          subtitle: `Chapter Blueprint`,
-          content: contentParts.join(' '),
-          extra: ch.keyPrinciples ? ch.keyPrinciples.slice(0, 3).map(k => k.title).join(' • ') : undefined
-        });
-      });
-    });
-
-    // 2. Statutory Sections & Subsections
-    Object.entries(STATUTORY_SECTIONS).forEach(([subId, sections]) => {
-      const subjectId = subId as SubjectId;
-      if (!levelSubjectSet.has(subjectId)) return;
-      const subjectName = SUBJECTS_METADATA[subjectId]?.fullName || subjectId;
-
-      sections.forEach((sec, idx) => {
-        let contentParts = [sec.number, sec.heading, sec.purpose];
-        if (sec.subsections) {
-          sec.subsections.forEach(sub => {
-            contentParts.push(sub.number, sub.heading, sub.purpose);
+        chapters.forEach((ch, idx) => {
+          let contentParts = [ch.chapterName];
+          if (ch.keyPrinciples) {
+            ch.keyPrinciples.forEach(kp => {
+              contentParts.push(kp.title, kp.description);
+              if (kp.exception) contentParts.push(kp.exception);
+              if (kp.example) contentParts.push(kp.example);
+            });
+          }
+          
+          index.push({
+            id: `chap_${subjectId}_${idx}`,
+            category: 'syllabus',
+            subjectId,
+            subjectName,
+            title: ch.chapterName,
+            subtitle: `Chapter Blueprint`,
+            content: contentParts.join(' '),
+            extra: ch.keyPrinciples ? ch.keyPrinciples.slice(0, 3).map(k => k.title).join(' • ') : undefined
           });
-        }
-
-        index.push({
-          id: `sec_${subjectId}_${idx}`,
-          category: 'sections',
-          subjectId,
-          subjectName,
-          title: `${sec.number}: ${sec.heading}`,
-          subtitle: `Statutory Code`,
-          content: contentParts.join(' '),
-          extra: sec.purpose,
-          sectionNumber: sec.number
         });
       });
-    });
 
-    // 3. Limits & Rates
-    Object.entries(LIMITS_RATES).forEach(([subId, rates]) => {
-      const subjectId = subId as SubjectId;
-      if (!levelSubjectSet.has(subjectId)) return;
-      const subjectName = SUBJECTS_METADATA[subjectId]?.fullName || subjectId;
+      // 2. Statutory Sections & Subsections
+      Object.entries(STATUTORY_SECTIONS).forEach(([subId, sections]) => {
+        const subjectId = subId as SubjectId;
+        if (!levelSubjectSet.has(subjectId)) return;
+        const subjectName = SUBJECTS_METADATA[subjectId]?.fullName || subjectId;
 
-      rates.forEach((rate, idx) => {
-        let contentParts = [rate.item, rate.limitRate, rate.remarks];
-        index.push({
-          id: `rate_${subjectId}_${idx}`,
-          category: 'limits',
-          subjectId,
-          subjectName,
-          title: rate.item,
-          subtitle: `Rate & Limit Context: ${rate.limitRate}`,
-          content: contentParts.join(' '),
-          extra: rate.remarks
+        sections.forEach((sec, idx) => {
+          let contentParts = [sec.number, sec.heading, sec.purpose];
+          if (sec.subsections) {
+            sec.subsections.forEach(sub => {
+              contentParts.push(sub.number, sub.heading, sub.purpose);
+            });
+          }
+
+          index.push({
+            id: `sec_${subjectId}_${idx}`,
+            category: 'sections',
+            subjectId,
+            subjectName,
+            title: `${sec.number}: ${sec.heading}`,
+            subtitle: `Statutory Code`,
+            content: contentParts.join(' '),
+            extra: sec.purpose,
+            sectionNumber: sec.number
+          });
         });
       });
-    });
+
+      // 3. Limits & Rates
+      Object.entries(LIMITS_RATES).forEach(([subId, rates]) => {
+        const subjectId = subId as SubjectId;
+        if (!levelSubjectSet.has(subjectId)) return;
+        const subjectName = SUBJECTS_METADATA[subjectId]?.fullName || subjectId;
+
+        rates.forEach((rate, idx) => {
+          let contentParts = [rate.item, rate.limitRate, rate.remarks];
+          index.push({
+            id: `rate_${subjectId}_${idx}`,
+            category: 'limits',
+            subjectId,
+            subjectName,
+            title: rate.item,
+            subtitle: `Rate & Limit Context: ${rate.limitRate}`,
+            content: contentParts.join(' '),
+            extra: rate.remarks
+          });
+        });
+      });
+    }
 
     // 4. MCQ Practice Questions
     Object.entries(QUIZ_QUESTIONS).forEach(([subId, questions]) => {
@@ -224,7 +250,7 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
     });
 
     return index;
-  }, [levelSubjectIds, levelSubjectSet]);
+  }, [levelSubjectIds, levelSubjectSet, isKnowledgeHubLocked]);
 
   // Filter & Rank search results
   const filteredResults = useMemo(() => {
@@ -449,36 +475,45 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
               <div className="space-y-2">
                 <div className="flex items-center justify-between px-1">
                   <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider text-slate-400">
-                    1-Click Subject Blueprints ({levelConfig.shortName})
+                    1-Click Subject Blueprints ({levelConfig.shortName} · {activeGroupLabel})
                   </span>
                   <span className="text-[9.5px] font-mono text-slate-500">
                     Knowledge Hub
                   </span>
                 </div>
-                <div className={`grid grid-cols-2 ${levelSubjectIds.length === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-6'} gap-2`}>
-                  {levelSubjectIds.map((subId) => {
-                    const subStyle = SUBJECT_COLORS[subId];
-                    const paperMeta = levelConfig.subjects.find(s => s.id === subId);
-                    return (
-                      <button
-                        key={subId}
-                        type="button"
-                        onClick={() => {
-                          onNavigate({ view: 'subjects', subjectId: subId, activeTab: 'blueprint' });
-                          onClose();
-                        }}
-                        className={`flex flex-col items-center justify-center py-2.5 px-2 rounded-xl border ${subStyle.bg} ${subStyle.border} hover:border-cav-accent/50 transition-all cursor-pointer group`}
-                      >
-                        <span className={`font-mono text-xs font-black ${subStyle.text} group-hover:scale-105 transition-transform`}>
-                          {subId}
-                        </span>
-                        <span className="text-[9px] text-slate-400 font-semibold mt-0.5 truncate max-w-full">
-                          {paperMeta?.paperCode || SUBJECTS_METADATA[subId]?.name || subId}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                {isKnowledgeHubLocked ? (
+                  <div className="flex items-center gap-2.5 px-3.5 py-3 rounded-xl border border-amber-400/35 bg-amber-500/10 text-xs text-slate-200">
+                    <Lock className="h-4 w-4 text-amber-400 shrink-0" />
+                    <span>
+                      <strong className="text-white">Knowledge Hub ({levelConfig.shortName})</strong> is under progress and will be released soon. Only CA Final Knowledge Hub is unlocked.
+                    </span>
+                  </div>
+                ) : (
+                  <div className={`grid grid-cols-2 ${levelSubjectIds.length <= 3 ? 'sm:grid-cols-3' : levelSubjectIds.length === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-6'} gap-2`}>
+                    {levelSubjectIds.map((subId) => {
+                      const subStyle = SUBJECT_COLORS[subId];
+                      const paperMeta = levelConfig.subjects.find(s => s.id === subId);
+                      return (
+                        <button
+                          key={subId}
+                          type="button"
+                          onClick={() => {
+                            onNavigate({ view: 'subjects', subjectId: subId, activeTab: 'blueprint' });
+                            onClose();
+                          }}
+                          className={`flex flex-col items-center justify-center py-2.5 px-2 rounded-xl border ${subStyle.bg} ${subStyle.border} hover:border-cav-accent/50 transition-all cursor-pointer group`}
+                        >
+                          <span className={`font-mono text-xs font-black ${subStyle.text} group-hover:scale-105 transition-transform`}>
+                            {subId}
+                          </span>
+                          <span className="text-[9px] text-slate-400 font-semibold mt-0.5 truncate max-w-full">
+                            {paperMeta?.paperCode || SUBJECTS_METADATA[subId]?.name || subId}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* 1-Click Workspace Quick Navigation */}
@@ -528,7 +563,8 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
                 </div>
               </div>
 
-              {/* High-Yield Statutory & Rate Lookups */}
+              {/* High-Yield Statutory & Rate Lookups (CA Final Knowledge Hub) */}
+              {!isKnowledgeHubLocked && (
               <div className="space-y-2 pt-1 border-t border-slate-800/80">
                 <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider text-slate-400 block px-1">
                   Frequent Statutory &amp; Rate Lookups
@@ -555,6 +591,7 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
                   ))}
                 </div>
               </div>
+              )}
             </div>
           ) : filteredResults.length === 0 ? (
             <div className="py-16 text-center space-y-2">

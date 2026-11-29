@@ -1,6 +1,6 @@
 import React from 'react';
+import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { InlineMath, BlockMath } from 'react-katex';
 
 interface MathFormulaProps {
   math: string;
@@ -44,19 +44,25 @@ export function MathFormula({ math, block = false, className = '' }: MathFormula
   const latex = parseToLatex(math);
 
   try {
+    const html = katex.renderToString(latex, {
+      displayMode: block,
+      throwOnError: true,
+    });
     if (block) {
       return (
-        <div className={`katex-block-wrapper text-white inline-block max-w-full overflow-x-auto ${className}`}>
-          <BlockMath math={latex} />
-        </div>
+        <div
+          className={`katex-block-wrapper text-white inline-block max-w-full overflow-x-auto ${className}`}
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
       );
     }
     return (
-      <span className={`katex-inline-wrapper text-white inline-block ${className}`}>
-        <InlineMath math={latex} />
-      </span>
+      <span
+        className={`katex-inline-wrapper text-white inline-block ${className}`}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
     );
-  } catch (err) {
+  } catch {
     return (
       <span className={`text-white ${className}`} dangerouslySetInnerHTML={{ __html: math }} />
     );

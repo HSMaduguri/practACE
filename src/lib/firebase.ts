@@ -31,68 +31,33 @@ setLogLevel('silent');
 
 export const db = (() => {
   try {
-    return initializeFirestore(
-      app,
-      {
-        experimentalAutoDetectLongPolling: true,
-        experimentalLongPollingOptions: {
-          timeoutSeconds: 25,
-        },
-        ignoreUndefinedProperties: true,
-      },
-      firestoreDatabaseId
-    );
+    return firestoreDatabaseId
+      ? initializeFirestore(
+          app,
+          {
+            experimentalAutoDetectLongPolling: true,
+            experimentalLongPollingOptions: {
+              timeoutSeconds: 25,
+            },
+            ignoreUndefinedProperties: true,
+          },
+          firestoreDatabaseId
+        )
+      : initializeFirestore(app, {
+          experimentalAutoDetectLongPolling: true,
+          experimentalLongPollingOptions: {
+            timeoutSeconds: 25,
+          },
+          ignoreUndefinedProperties: true,
+        });
   } catch {
-    return getFirestore(app, firestoreDatabaseId); /* CRITICAL */
+    return firestoreDatabaseId ? getFirestore(app, firestoreDatabaseId) : getFirestore(app); /* CRITICAL */
   }
 })();
 
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
-googleProvider.addScope('https://www.googleapis.com/auth/tasks');
-
-// Secure cache for Google OAuth Access Token with persistence (3 hours expiry)
-let cachedAccessToken: string | null = null;
-const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
-
-export function setGoogleAccessToken(token: string | null) {
-  cachedAccessToken = token;
-  try {
-    if (token) {
-      localStorage.setItem('practca_google_access_token', token);
-      localStorage.setItem('practca_google_access_token_saved_at', Date.now().toString());
-    } else {
-      localStorage.removeItem('practca_google_access_token');
-      localStorage.removeItem('practca_google_access_token_saved_at');
-    }
-  } catch (e) {
-    console.error("Storage error setting Google Access Token:", e);
-  }
-}
-
-export function getGoogleAccessToken(): string | null {
-  if (cachedAccessToken) {
-    return cachedAccessToken;
-  }
-  try {
-    const token = localStorage.getItem('practca_google_access_token');
-    const savedAtStr = localStorage.getItem('practca_google_access_token_saved_at');
-    if (token && savedAtStr) {
-      const savedAt = parseInt(savedAtStr, 10);
-      if (!isNaN(savedAt) && (Date.now() - savedAt < THREE_HOURS_MS)) {
-        cachedAccessToken = token;
-        return token;
-      } else {
-        // Expired
-        localStorage.removeItem('practca_google_access_token');
-        localStorage.removeItem('practca_google_access_token_saved_at');
-      }
-    }
-  } catch (e) {
-    console.error("Storage error parsing Google Access Token:", e);
-  }
-  return null;
-}
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export { signInWithPopup, GoogleAuthProvider, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut };
 
@@ -148,11 +113,23 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
     path
   };
 
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent('practca_cloud_sync_status', {
+        detail: {
+          status: isPermissionError ? 'permission_error' : 'offline',
+          operationType,
+          path,
+          error: errorMessage,
+          timestamp: new Date().toISOString()
+        }
+      }));
+    } catch {}
+  }
+
   if (isPermissionError) {
-    console.debug('Firestore Permission Alert (using local offline cache):', JSON.stringify(errInfo));
+    console.error('Firestore Error: ', JSON.stringify(errInfo));
   } else {
-    // Gracefully handle other errors (transient network, offline, server unavailable)
-    // to keep the client running from local cache and localStorage
     console.debug('Firestore Operation Offline/Transient Alert:', errInfo.error);
   }
 }
@@ -161,9 +138,14 @@ export async function testConnection() {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
-    // Quietly fallback for offline state
-    console.debug("Firestore connection check noted offline/delayed startup.");
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
   }
+}
+
+if (typeof window !== 'undefined') {
+  void testConnection();
 }
 
 // Normalizes a username handle to lowercase and strips any leading '@' or spaces
@@ -248,11 +230,37 @@ export function saveLocalUsernameRegistry(registry: Record<string, UsernameRegis
   } catch {}
 }
 
+const GUEST_USERNAME_STORAGE_KEY = 'practca_guest_username';
+
+export function getOrCreateGuestUsername(): string {
+  try {
+    const existing = localStorage.getItem(GUEST_USERNAME_STORAGE_KEY);
+    if (existing && /^guest\d{4,10}$/i.test(existing.trim())) {
+      return existing.trim().toLowerCase();
+    }
+    const randomNum = Math.floor(100000 + Math.random() * 900000);
+    const generated = `guest${randomNum}`;
+    localStorage.setItem(GUEST_USERNAME_STORAGE_KEY, generated);
+    return generated;
+  } catch {
+    return `guest${Math.floor(100000 + Math.random() * 900000)}`;
+  }
+}
+
+export function clearGuestIdentityCache(): void {
+  try {
+    localStorage.removeItem(GUEST_USERNAME_STORAGE_KEY);
+    localStorage.removeItem('practca_guest_profile');
+  } catch {}
+}
+
 // Generates a clean student username handle (respects custom studentHandle/displayHandle first)
 export function getSimpleUsername(
-  user: { uid?: string; displayName?: string; email?: string; studentHandle?: string; displayHandle?: string } | null | any
+  user: { uid?: string; displayName?: string; email?: string; studentHandle?: string; displayHandle?: string; isGuest?: boolean } | null | any
 ): string {
-  if (!user) return 'guest_student';
+  if (!user || user.isGuest || user.uid === 'guest_user') {
+    return getOrCreateGuestUsername();
+  }
   if (user.displayHandle) {
     return cleanDisplayUsername(user.displayHandle);
   }

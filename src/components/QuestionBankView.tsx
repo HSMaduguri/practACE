@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { doc, setDoc, deleteDoc, collection, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
-import { BookmarkedQuestion, SubjectId } from '../types';
+import { BookmarkedQuestion, SubjectId, getSubjectShortLabel } from '../types';
 import { isSubjectLockedAfterFinalExam } from '../utils/taskCompletionSync';
 import { StudyVaultTabId } from './StudyVaultInterconnectBar';
 import {
@@ -25,7 +25,11 @@ import {
 } from '../data/pastPapersQuestionBank';
 import { SUBJECTS_METADATA } from '../data/syllabus';
 import { CA_CURRICULUM_LEVELS, useCALevel } from '../data/curriculumLevels';
-import { getDefaultSubjectForLevel } from '../utils/levelStorage';
+import {
+  getDefaultSubjectForLevelAndGroup,
+  isSubjectInActiveGroup,
+  useCoursePreference,
+} from '../utils/levelStorage';
 
 export interface QuestionBankViewProps {
   subjectCode?: SubjectShortCode | null;
@@ -310,9 +314,15 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   onNavigateStudyVault,
 }) => {
   const caLevel = useCALevel();
+  const coursePreference = useCoursePreference(caLevel);
   const [internalSubject, setInternalSubject] = useState<SubjectShortCode>(() =>
-    getDefaultSubjectForLevel(caLevel)
+    getDefaultSubjectForLevelAndGroup(caLevel, coursePreference)
   );
+  useEffect(() => {
+    if (!isSubjectInActiveGroup(internalSubject, caLevel, coursePreference)) {
+      setInternalSubject(getDefaultSubjectForLevelAndGroup(caLevel, coursePreference));
+    }
+  }, [caLevel, coursePreference, internalSubject]);
   const activeSubjectCode: SubjectShortCode = subjectCode || internalSubject;
 
   const [questionBank, setQuestionBank] = useState<ExtractedPastPaperQuestion[]>(
@@ -506,7 +516,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             <div className="flex flex-wrap items-center gap-3">
               <BookOpen className="w-5 h-5 text-amber-400 shrink-0" />
               <h2 className="text-xl sm:text-2xl font-bold text-slate-100 tracking-tight">
-                {meta.code} — {meta.fullName} Question Bank
+                {getSubjectShortLabel(meta.code)} — {meta.fullName} Question Bank
               </h2>
             </div>
           </div>

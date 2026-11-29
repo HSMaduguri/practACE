@@ -9,7 +9,13 @@ import { SUBJECTS_METADATA, CHAPTER_SUMMARIES, FORM_ITEMS } from '../data/syllab
 import { HIGH_YIELD_FLASHCARDS } from '../data/flashcards';
 import { SUBJECT_CHAPTERS, getCanonicalChapterKey } from './RevisionPlanner';
 import { CA_CURRICULUM_LEVELS, getSelectedCALevel, useCALevel } from '../data/curriculumLevels';
-import { getLevelScopedKey, getLevelSubjectIds } from '../utils/levelStorage';
+import {
+  getActiveGroupSubjectIds,
+  getLevelScopedKey,
+  getShortGroupLabelForLevel,
+  isSubjectInActiveGroup,
+  useCoursePreference,
+} from '../utils/levelStorage';
 import {
   Zap,
   Clock,
@@ -83,7 +89,7 @@ export function computeLeastRevisedChapters(targetSubjectId: SubjectId | null): 
   const caLevel = getSelectedCALevel();
   const subjectsToScan: SubjectId[] = targetSubjectId
     ? [targetSubjectId]
-    : getLevelSubjectIds(caLevel);
+    : getActiveGroupSubjectIds(caLevel);
 
   // 1. Load Revision Planner Logs (level-scoped)
   let revLogs: any[] = [];
@@ -492,15 +498,25 @@ export default function QuickReviewQuiz({
   onSelectSubjectAndBlueprint,
   onClose
 }: QuickReviewQuizProps) {
+  const caLevel = useCALevel();
+  const coursePreference = useCoursePreference(caLevel);
+  const activeGroupSubjectIds = useMemo(
+    () => getActiveGroupSubjectIds(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
   const [scopeSubjectId, setScopeSubjectId] = useState<SubjectId | null>(subjectId);
   const [selectedChapterFilter, setSelectedChapterFilter] = useState<string>('ALL');
   const [deckSize, setDeckSize] = useState<number>(10);
 
-  // Sync scopeSubjectId when parent subjectId prop changes
+  // Sync scopeSubjectId when parent subjectId prop or active group changes
   useEffect(() => {
-    setScopeSubjectId(subjectId);
+    if (subjectId && !isSubjectInActiveGroup(subjectId, caLevel, coursePreference)) {
+      setScopeSubjectId(null);
+    } else {
+      setScopeSubjectId(subjectId);
+    }
     setSelectedChapterFilter('ALL');
-  }, [subjectId]);
+  }, [subjectId, caLevel, coursePreference]);
 
   // Load confidence ratings from localStorage
   const [ratingsMap, setRatingsMap] = useState<Record<string, FlashcardRating>>(() => {
@@ -515,7 +531,7 @@ export default function QuickReviewQuiz({
   // Compute least-revised chapters for current scope
   const leastRevisedChapters = useMemo(() => {
     return computeLeastRevisedChapters(scopeSubjectId);
-  }, [scopeSubjectId]);
+  }, [scopeSubjectId, caLevel, coursePreference]);
 
   // Top 6 least-frequently-revised chapters displayed in the diagnostic bar
   const topLeastRevisedChapters = useMemo(() => {
@@ -728,8 +744,6 @@ export default function QuickReviewQuiz({
     >
       {/* Top Control & 5-Minute Countdown Bar */}
       <div className="p-5 rounded-2xl bg-cav-card border border-cav-border shadow-md relative overflow-hidden">
-        <div className="absolute top-0 right-0 h-36 w-36 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -744,14 +758,14 @@ export default function QuickReviewQuiz({
             <h2 className="font-display font-black text-white text-lg sm:text-xl tracking-tight">
               {scopeSubjectId
                 ? `${scopeSubjectId} — High-Yield Recall Sprint`
-                : `All ${getLevelSubjectIds(getSelectedCALevel()).length} ${CA_CURRICULUM_LEVELS[getSelectedCALevel()].shortName} Papers — Least-Revised Sprint`}
+                : `All ${activeGroupSubjectIds.length} ${CA_CURRICULUM_LEVELS[caLevel].shortName} (${getShortGroupLabelForLevel(coursePreference, caLevel)}) Papers — Least-Revised Sprint`}
             </h2>
           </div>
 
           {/* Right Controls: Subject Scope, Timer & Actions */}
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Subject Filter Pills */}
-            <div className="flex items-center gap-1 bg-cav-card2 p-1 rounded-xl border border-cav-border">
+            <div className="flex flex-wrap items-center gap-1 bg-cav-card2 p-1 rounded-xl border border-cav-border">
               <button
                 type="button"
                 onClick={() => {
@@ -766,7 +780,7 @@ export default function QuickReviewQuiz({
               >
                 ALL
               </button>
-              {getLevelSubjectIds(getSelectedCALevel()).map((sub) => (
+              {activeGroupSubjectIds.map((sub) => (
                 <button
                   key={sub}
                   type="button"

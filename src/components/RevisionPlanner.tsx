@@ -13,6 +13,7 @@ import {
   CMA_FOUNDATION_SUBJECT_IDS,
   CMA_INTERMEDIATE_SUBJECT_IDS,
   CMA_FINAL_SUBJECT_IDS,
+  getSubjectShortLabel,
 } from '../types';
 import { SUBJECTS_METADATA } from '../data/syllabus';
 import { CMA_CHAPTERS_MAP } from '../data/cmaSyllabusData';
@@ -27,7 +28,11 @@ import {
   getLevelSubjectIds,
   getDefaultSubjectForLevel,
   getLevelScopedKey,
-  getLevelFirestoreDocId
+  getLevelFirestoreDocId,
+  getActiveGroupSubjectIds,
+  getDefaultSubjectForLevelAndGroup,
+  getShortGroupLabelForLevel,
+  useCoursePreference
 } from '../utils/levelStorage';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
@@ -815,35 +820,45 @@ export const computeSubjectMilestoneRevisionCount = (
 
 export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectChangeProp, onGoToClock, onGoToTasks }: RevisionPlannerProps = {}) {
   const caLevel = useCALevel();
-  const levelSubjects = useMemo(() => getLevelSubjectIds(caLevel), [caLevel]);
+  const coursePreference = useCoursePreference(caLevel);
+  const levelSubjects = useMemo(() => getLevelSubjectIds(caLevel, true), [caLevel]);
+  const activeGroupSubjects = useMemo(
+    () => getActiveGroupSubjectIds(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
   const levelShortName = CA_CURRICULUM_LEVELS[caLevel]?.shortName || 'CA Final';
+  const activeGroupLabel = CA_CURRICULUM_LEVELS[caLevel]?.hasGroups
+    ? getShortGroupLabelForLevel(coursePreference, caLevel)
+    : '';
 
   const [currentUser, setCurrentUser] = useState<User | null>(auth.currentUser);
   const [activeSubjectId, setActiveSubjectId] = useState<SubjectId>(() => {
     const curLevel = getSelectedCALevel();
-    const curSubs = getLevelSubjectIds(curLevel);
+    const curSubs = getActiveGroupSubjectIds(curLevel);
     if (activeSubjectIdProp && curSubs.includes(activeSubjectIdProp)) return activeSubjectIdProp;
     const stored = localStorage.getItem(getLevelScopedKey('practca_last_selected_subject', curLevel)) as SubjectId;
     if (stored && curSubs.includes(stored)) return stored;
-    return getDefaultSubjectForLevel(curLevel);
+    return getDefaultSubjectForLevelAndGroup(curLevel);
   });
   const [loading, setLoading] = useState<boolean>(true);
 
-  // Keep activeSubjectId in sync with activeSubjectIdProp or CA level switches
+  // Keep activeSubjectId in sync with activeSubjectIdProp, CA level, or active group switches
   useEffect(() => {
-    if (activeSubjectIdProp && levelSubjects.includes(activeSubjectIdProp) && activeSubjectIdProp !== activeSubjectId) {
+    if (activeSubjectIdProp && activeGroupSubjects.includes(activeSubjectIdProp) && activeSubjectIdProp !== activeSubjectId) {
       setActiveSubjectId(activeSubjectIdProp);
       return;
     }
-    if (!levelSubjects.includes(activeSubjectId)) {
+    if (!activeGroupSubjects.includes(activeSubjectId)) {
       const stored = localStorage.getItem(getLevelScopedKey('practca_last_selected_subject', caLevel)) as SubjectId;
-      const fallback = (stored && levelSubjects.includes(stored)) ? stored : getDefaultSubjectForLevel(caLevel);
+      const fallback = (stored && activeGroupSubjects.includes(stored))
+        ? stored
+        : getDefaultSubjectForLevelAndGroup(caLevel, coursePreference);
       setActiveSubjectId(fallback);
       if (onActiveSubjectChangeProp) {
         onActiveSubjectChangeProp(fallback);
       }
     }
-  }, [activeSubjectIdProp, caLevel, levelSubjects]);
+  }, [activeSubjectIdProp, caLevel, activeGroupSubjects, coursePreference]);
 
   // Handle active subject change helper
   const handleActiveSubjectChange = (newSubId: SubjectId) => {
@@ -885,8 +900,8 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<string>(getSystemLocalDateString());
 
   // Form states
-  const [formSubject, setFormSubject] = useState<SubjectId>(() => getDefaultSubjectForLevel(getSelectedCALevel()));
-  const [formChapter, setFormChapter] = useState<string>(() => (SUBJECT_CHAPTERS[getDefaultSubjectForLevel(getSelectedCALevel())] || [])[0] || '');
+  const [formSubject, setFormSubject] = useState<SubjectId>(() => getDefaultSubjectForLevelAndGroup(getSelectedCALevel()));
+  const [formChapter, setFormChapter] = useState<string>(() => (SUBJECT_CHAPTERS[getDefaultSubjectForLevelAndGroup(getSelectedCALevel())] || [])[0] || '');
   const [formCycle, setFormCycle] = useState<'rev1' | 'rev2' | 'rev3' | 'rev1.5'>('rev1');
   const [formNotes, setFormNotes] = useState<string>('');
 
@@ -2785,34 +2800,27 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
       {/* Compact Header & Subject Switcher Bar (Locked & Scroll-Diminished) */}
       <div className="locked-internal-header">
         <div className="locked-internal-header-card px-5 py-5 sm:px-7 sm:py-6 rounded-2xl bg-gradient-to-r from-[#0b2338] via-[#102c46] to-[#142740] border border-cyan-400/55 ring-1 ring-white/[0.06] space-y-4 relative overflow-hidden">
-          {/* Top Luminous Emerald-Cyan-Amber Hairline */}
-          <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-400 opacity-90 pointer-events-none" />
-          <div className="absolute -top-10 right-16 w-48 h-20 bg-cyan-400/10 rounded-full blur-2xl pointer-events-none" />
-
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-400/30 to-cyan-500/15 border border-emerald-300/60 shadow-[0_0_14px_rgba(16,185,129,0.28)] flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-400/30 to-cyan-500/15 border border-emerald-300/60 flex items-center justify-center shrink-0">
                 <BookmarkCheck className="h-5 w-5 text-emerald-300 shrink-0" />
               </div>
-              <h2 className="text-xl sm:text-2xl font-display font-black text-white tracking-tight flex items-center gap-2 drop-shadow-xs">
+              <h2 className="text-xl sm:text-2xl font-display font-black text-white tracking-tight flex items-center gap-2">
                 <span>Revision Report</span>
               </h2>
               <div className="h-5 w-px bg-slate-700 hidden sm:block" />
-              <div className="flex items-center gap-2 flex-wrap text-xs font-mono">
-                <span className="px-2.5 py-1 rounded-md bg-cyan-500/18 border border-cyan-400/45 text-cyan-200 font-extrabold shadow-2xs">
+              <div className="flex items-center gap-2 flex-wrap text-xs font-mono text-slate-300 tabular-nums">
+                <span className="font-extrabold text-cyan-300">
                   {activeSubjectId} · {stats.totalChaptersCount} Ch
                 </span>
-                <span className="px-2.5 py-1 rounded-md bg-emerald-500/18 border border-emerald-400/45 text-emerald-200 font-extrabold tabular-nums shadow-2xs">
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <span className="font-extrabold text-emerald-300">
                   {stats.completionRate}% Completed ({stats.completedCheckboxesCount}/{stats.totalCheckboxesCount})
                 </span>
-                <span className="px-2.5 py-1 rounded-md bg-amber-500/18 border border-amber-400/45 text-amber-200 font-extrabold tabular-nums shadow-2xs">
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <span className="font-extrabold text-amber-300">
                   {stats.totalHoursSpent.toFixed(1)}h / {subjectHourlyTargets[activeSubjectId] || 100}h Target
                 </span>
-                {currentUser && (
-                  <span className="header-diminish-hide text-[10px] text-emerald-300 bg-emerald-950/60 border border-emerald-400/35 px-2.5 py-1 rounded-md font-bold">
-                    ● Cloud Synced
-                  </span>
-                )}
               </div>
             </div>
 
@@ -2878,8 +2886,14 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
           </div>
 
           {/* Slim Subject Selector Strip */}
-          <div className={`relative z-10 header-diminish-row grid ${levelSubjects.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3 sm:grid-cols-6'} gap-1.5 pt-2 border-t border-slate-700/70`}>
-            {levelSubjects.map((subId, subIdx) => {
+          <div className={`relative z-10 header-diminish-row grid ${
+            activeGroupSubjects.length <= 3
+              ? 'grid-cols-3'
+              : activeGroupSubjects.length === 4
+              ? 'grid-cols-2 sm:grid-cols-4'
+              : 'grid-cols-3 sm:grid-cols-6'
+          } gap-1.5 pt-2 border-t border-slate-700/70`}>
+            {activeGroupSubjects.map((subId, subIdx) => {
               const isActive = activeSubjectId === subId;
               const chaptersCount = (SUBJECT_CHAPTERS[subId] || []).length;
               const subStats = getSubjectStats(subId);
@@ -2931,13 +2945,13 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
                         : subAccent.idle
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1 w-full">
-                    <div className="flex items-center gap-1">
+                  <div className="flex items-center justify-between gap-1 w-full min-w-0">
+                    <div className="flex items-center gap-1 min-w-0">
                       {isSubLocked && <Lock className="h-3 w-3 text-amber-400 shrink-0" />}
-                      <span className={`text-xs font-black ${isActive ? 'text-white' : 'text-slate-100'}`}>{subId}</span>
-                      <span className="text-[10px] font-mono text-slate-300/80">{chaptersCount}ch</span>
+                      <span className={`text-xs font-black truncate ${isActive ? 'text-white' : 'text-slate-100'}`}>{getSubjectShortLabel(subId)}</span>
+                      <span className="text-[10px] font-mono text-slate-300/80 shrink-0">{chaptersCount}ch</span>
                     </div>
-                    <span className={`text-[10px] font-mono font-extrabold tabular-nums ${
+                    <span className={`text-[10px] font-mono font-extrabold tabular-nums shrink-0 ${
                       isSubLocked ? 'text-amber-300' : subStats.overallPct > 0 ? 'text-emerald-300' : 'text-slate-400'
                     }`}>
                       {isSubLocked ? 'Locked' : `${subStats.overallPct}%`}
@@ -2963,7 +2977,7 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
             <Lock className="h-4 w-4 text-amber-400 shrink-0" />
             <div>
               <span className="font-bold text-amber-300 font-mono uppercase tracking-wider">
-                Final Exam &amp; 1.5-Day Sprint Completed — Read-Only Report ({activeSubjectId})
+                Final Exam &amp; 1.5-Day Sprint Completed — Read-Only Report ({getSubjectShortLabel(activeSubjectId)})
               </span>
             </div>
           </div>
@@ -2997,7 +3011,7 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
                 onClick={() => setSelectedRevisionFilter(f.id)}
                 className={`px-2.5 py-1 rounded-md border text-[11px] font-mono font-semibold transition cursor-pointer ${
                   isSelected
-                    ? 'bg-slate-800 border-slate-600 text-white'
+                    ? 'bg-amber-400 border-amber-300 text-slate-950 font-black shadow-2xs'
                     : 'bg-slate-950/60 border-slate-800/80 text-slate-400 hover:bg-slate-900 hover:text-slate-200'
                 }`}
               >
@@ -4541,7 +4555,7 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
                     <span className="font-extrabold text-white text-sm group-hover:text-indigo-300 transition-colors">
-                      CA Final Revision Progress Report
+                      {levelShortName}{activeGroupLabel ? ` (${activeGroupLabel})` : ''} Revision Progress Report
                     </span>
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-bold uppercase">
                       PDF
@@ -4624,63 +4638,63 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
                     type="button"
                     onClick={() => {
                       const next = { ...tempModalTargets };
-                      levelSubjects.forEach(s => { next[s] = DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100; });
+                      activeGroupSubjects.forEach(s => { next[s] = DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100; });
                       setTempModalTargets(next);
                     }}
                     className="p-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-amber-500/40 text-left transition cursor-pointer"
                   >
                     <span className="font-bold text-slate-200 block text-[11px]">ICAI Standard</span>
                     <span className="text-[10px] text-amber-400">
-                      {levelSubjects.reduce((acc, s) => acc + (DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100), 0)} hrs total
+                      {activeGroupSubjects.reduce((acc, s) => acc + (DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100), 0)} hrs total
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       const next = { ...tempModalTargets };
-                      levelSubjects.forEach(s => { next[s] = Math.round((DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100) * 1.3); });
+                      activeGroupSubjects.forEach(s => { next[s] = Math.round((DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100) * 1.3); });
                       setTempModalTargets(next);
                     }}
                     className="p-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-amber-500/40 text-left transition cursor-pointer"
                   >
                     <span className="font-bold text-slate-200 block text-[11px]">Ranker Sprint</span>
                     <span className="text-[10px] text-amber-400">
-                      {levelSubjects.reduce((acc, s) => acc + Math.round((DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100) * 1.3), 0)} hrs total
+                      {activeGroupSubjects.reduce((acc, s) => acc + Math.round((DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100) * 1.3), 0)} hrs total
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       const next = { ...tempModalTargets };
-                      levelSubjects.forEach(s => { next[s] = Math.round((DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100) * 0.6); });
+                      activeGroupSubjects.forEach(s => { next[s] = Math.round((DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100) * 0.6); });
                       setTempModalTargets(next);
                     }}
                     className="p-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-amber-500/40 text-left transition cursor-pointer"
                   >
                     <span className="font-bold text-slate-200 block text-[11px]">60-Day Sprint</span>
                     <span className="text-[10px] text-amber-400">
-                      {levelSubjects.reduce((acc, s) => acc + Math.round((DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100) * 0.6), 0)} hrs total
+                      {activeGroupSubjects.reduce((acc, s) => acc + Math.round((DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100) * 0.6), 0)} hrs total
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       const next = { ...tempModalTargets };
-                      levelSubjects.forEach(s => { next[s] = Math.round((DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100) * 0.4); });
+                      activeGroupSubjects.forEach(s => { next[s] = Math.round((DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100) * 0.4); });
                       setTempModalTargets(next);
                     }}
                     className="p-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-amber-500/40 text-left transition cursor-pointer"
                   >
                     <span className="font-bold text-slate-200 block text-[11px]">Express Track</span>
                     <span className="text-[10px] text-amber-400">
-                      {levelSubjects.reduce((acc, s) => acc + Math.round((DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100) * 0.4), 0)} hrs total
+                      {activeGroupSubjects.reduce((acc, s) => acc + Math.round((DEFAULT_SUBJECT_HOURLY_TARGETS[s] || 100) * 0.4), 0)} hrs total
                     </span>
                   </button>
                 </div>
               </div>
 
               <div className="space-y-3 pt-1">
-                {levelSubjects.map((subId) => {
+                {activeGroupSubjects.map((subId) => {
                   const targetVal = tempModalTargets[subId] || DEFAULT_SUBJECT_HOURLY_TARGETS[subId] || 100;
                   const meta = SUBJECTS_METADATA[subId];
                   const subColor = meta?.colorCode || '#00D2FF';
@@ -4695,7 +4709,7 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
                           style={{ backgroundColor: subColor }}
                         />
                         <div>
-                          <span className="font-bold text-white text-xs block">{subId}</span>
+                          <span className="font-bold text-white text-xs block">{getSubjectShortLabel(subId)}</span>
                           <span className="text-[10px] text-slate-400 block truncate max-w-[180px]">
                             {meta?.fullName || subId}
                           </span>
@@ -4736,9 +4750,11 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
               </div>
 
               <div className="flex items-center justify-between text-xs font-mono p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <span className="text-slate-400 font-bold uppercase text-[10px]">Total Curriculum Target:</span>
+                <span className="text-slate-400 font-bold uppercase text-[10px]">
+                  Total {activeGroupLabel || 'Curriculum'} Target:
+                </span>
                 <span className="font-black text-amber-400 text-sm font-sans tabular-nums">
-                  {levelSubjects.reduce((a: number, s: SubjectId) => a + (Number(tempModalTargets[s] ?? DEFAULT_SUBJECT_HOURLY_TARGETS[s]) || 0), 0)} Hours
+                  {activeGroupSubjects.reduce((a: number, s: SubjectId) => a + (Number(tempModalTargets[s] ?? DEFAULT_SUBJECT_HOURLY_TARGETS[s]) || 0), 0)} Hours
                 </span>
               </div>
 

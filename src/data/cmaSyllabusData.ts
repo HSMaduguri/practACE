@@ -20,6 +20,17 @@ import type {
 } from '../types.ts';
 import { CA_CURRICULUM_LEVELS } from './curriculumLevels.ts';
 import type { CALevel } from './curriculumLevels.ts';
+import {
+  CMA_INTER_TAX_CHAPTER_SUMMARIES,
+  CMA_INTER_TAX_FORMULAS,
+  CMA_INTER_TAX_SECTIONS,
+  CMA_INTER_TAX_LIMITS,
+  CMA_INTER_TAX_QUIZ_QUESTIONS,
+} from './cmaInterTaxData.ts';
+import { CMA_INTER_OMSM_MCQS } from './cmaInterOmsmMcqs.ts';
+import { CMA_INTER_CAA_MCQS } from './cmaInterCaaMcqs.ts';
+import { CMA_INTER_FMDA_MCQS } from './cmaInterFmdaMcqs.ts';
+import { CMA_INTER_MA_MCQS } from './cmaInterMaMcqs.ts';
 
 const ALL_CMA_LEVELS: CALevel[] = ['cma_foundation', 'cma_intermediate', 'cma_final'];
 export const ALL_CMA_SUBJECT_IDS: CMASubjectId[] = [
@@ -44,6 +55,7 @@ const FORMULA_SUBJECTS = new Set<CMASubjectId>([
   'CMAFoundMath',
   'CMAFoundEcon',
   'CMAInterFA',
+  'CMAInterTax',
   'CMAInterCost',
   'CMAInterOMSM',
   'CMAInterFMDA',
@@ -88,6 +100,10 @@ export const CMA_CHAPTERS_MAP: Record<CMASubjectId, string[]> = (() => {
 export const CMA_CHAPTER_SUMMARIES: Record<CMASubjectId, ChapterSummary[]> = (() => {
   const map = {} as Record<CMASubjectId, ChapterSummary[]>;
   for (const subId of ALL_CMA_SUBJECT_IDS) {
+    if (subId === 'CMAInterTax') {
+      map[subId] = CMA_INTER_TAX_CHAPTER_SUMMARIES;
+      continue;
+    }
     const meta = CMA_SUBJECTS_METADATA[subId];
     map[subId] = (meta?.chapters || []).map((chapterName, idx) => ({
       chapterName,
@@ -122,6 +138,10 @@ export const CMA_CHAPTER_SUMMARIES: Record<CMASubjectId, ChapterSummary[]> = (()
 export const CMA_FORM_ITEMS: Record<CMASubjectId, FormulaItem[]> = (() => {
   const map = {} as Record<CMASubjectId, FormulaItem[]>;
   for (const subId of ALL_CMA_SUBJECT_IDS) {
+    if (subId === 'CMAInterTax') {
+      map[subId] = CMA_INTER_TAX_FORMULAS;
+      continue;
+    }
     const meta = CMA_SUBJECTS_METADATA[subId];
     const firstChapter = meta?.chapters?.[0] || 'Core Module';
     if (FORMULA_SUBJECTS.has(subId)) {
@@ -171,6 +191,7 @@ export const CMA_STATUTORY_SECTIONS: Partial<Record<CMASubjectId, StatutorySecti
       ],
     },
   ],
+  CMAInterTax: CMA_INTER_TAX_SECTIONS,
   CMAFinalCMA: [
     {
       number: 'Rule 3 & 4 (CCRA 2014)',
@@ -186,6 +207,7 @@ export const CMA_STATUTORY_SECTIONS: Partial<Record<CMASubjectId, StatutorySecti
 };
 
 export const CMA_LIMITS_RATES: Partial<Record<CMASubjectId, LimitRateItem[]>> = {
+  CMAInterTax: CMA_INTER_TAX_LIMITS,
   CMAFinalCMA: [
     { item: 'Cost Records Applicability (Rule 3 CCRA 2014)', limitRate: 'Overall Turnover ≥ ₹35 Crore', remarks: 'Applies to both Regulated (Table A) and Non-Regulated (Table B) sectors based on preceding FY turnover.' },
     { item: 'Cost Audit — Regulated Sector (Rule 4(1) CCRA 2014)', limitRate: 'Overall ≥ ₹50 Cr & Product ≥ ₹25 Cr', remarks: 'Both overall turnover and covered product/service turnover thresholds must be met.' },
@@ -194,9 +216,21 @@ export const CMA_LIMITS_RATES: Partial<Record<CMASubjectId, LimitRateItem[]>> = 
   ],
 };
 
+const CMA_QUIZ_BANK_OVERRIDES: Partial<Record<CMASubjectId, QuizQuestionItem[]>> = {
+  CMAInterTax: CMA_INTER_TAX_QUIZ_QUESTIONS,
+  CMAInterOMSM: CMA_INTER_OMSM_MCQS,
+  CMAInterCAA: CMA_INTER_CAA_MCQS,
+  CMAInterFMDA: CMA_INTER_FMDA_MCQS,
+  CMAInterMA: CMA_INTER_MA_MCQS,
+};
+
 export const CMA_QUIZ_QUESTIONS: Record<CMASubjectId, QuizQuestionItem[]> = (() => {
   const map = {} as Record<CMASubjectId, QuizQuestionItem[]>;
   for (const subId of ALL_CMA_SUBJECT_IDS) {
+    if (CMA_QUIZ_BANK_OVERRIDES[subId]) {
+      map[subId] = CMA_QUIZ_BANK_OVERRIDES[subId]!;
+      continue;
+    }
     const meta = CMA_SUBJECTS_METADATA[subId];
     const firstChapter = meta?.chapters?.[0] || 'Core Module';
     map[subId] = [

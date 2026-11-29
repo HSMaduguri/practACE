@@ -173,8 +173,6 @@ export default function TheoryTestingView({ subjectId, subjectName }: TheoryTest
             id="theory-lobby-card" 
             className="p-6 rounded-2xl border border-slate-800 bg-slate-950 shadow-sm relative overflow-hidden"
           >
-            <div className="absolute top-0 right-0 h-36 w-36 bg-amber-500/5 rounded-full blur-3xl pointer-events-none"></div>
-            
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -531,7 +529,6 @@ export default function TheoryTestingView({ subjectId, subjectName }: TheoryTest
                   
                   {/* Performance Score Circle Card */}
                   <div className="p-6 rounded-2xl border border-slate-800 bg-slate-950 flex flex-col items-center justify-center text-center space-y-2 relative overflow-hidden">
-                    <div className="absolute top-0 right-0 h-16 w-16 bg-amber-500/5 rounded-full blur-xl pointer-events-none"></div>
                     <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest font-mono">
                       Concept Clarity / Retention
                     </span>

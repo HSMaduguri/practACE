@@ -7,7 +7,6 @@ import React from 'react';
 import { Sun, Moon, BookOpen, BarChart3, Mail, LogOut, ShieldCheck } from 'lucide-react';
 import { User } from 'firebase/auth';
 import BrandMark from './BrandMark';
-const logoImg = '/assets/aistudio/practCA_Logo_photo_e935f99f.png';
 
 interface HeaderProps {
   currentView: 'dashboard' | 'subjects';

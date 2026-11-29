@@ -17,6 +17,7 @@ import {
   Shield, 
   Activity,
   LogIn,
+  LogOut,
   Sliders,
   Trash2,
   AlertTriangle,
@@ -24,11 +25,16 @@ import {
   Edit,
   Volume2,
   Play,
-  Check
+  Check,
+  Lock,
+  Sun,
+  Moon,
+  RefreshCw
 } from 'lucide-react';
 import {
   db,
   getSimpleUsername,
+  getOrCreateGuestUsername,
   normalizeUsername,
   cleanDisplayUsername,
   validateUsernameFormat,
@@ -68,15 +74,27 @@ import {
 import {
   getLevelSubjectIds,
   isSubjectInLevel,
+  useCoursePreference,
+  getActiveGroupSubjectIds,
+  isSubjectInActiveGroup,
   normalizeCoursePreferenceForLevel,
+  getGroupOptionsForLevel,
+  getShortGroupLabelForLevel,
+  getSelectedCoursePreference,
+  setSelectedCoursePreference,
+  ALL_CA_LEVELS,
   getLevelScopedKey,
+  getFirestoreSubcollectionName,
   getUserDocExamDateField,
+  getUserDocDailyGoalField,
   getAttemptsForLevel,
   isAttemptDateValidForLevel,
-  getDefaultAttemptDateForLevel,
-  switchWorkspaceCALevel
+  switchWorkspaceCALevel,
+  hasExplicitCourseLevelSelection,
+  useHasCourseLevelSelected
 } from '../utils/levelStorage';
-import { activateNextExamAttemptSchedule } from '../utils/taskCompletionSync';
+import { syncAllUserDataToFirestore } from '../utils/userDataCloudSync';
+import { activateNextExamAttemptSchedule, clearExamAttemptSchedule } from '../utils/taskCompletionSync';
 import {
   isLmrModeCurrentlyOn,
   turnOffLmrModeManually,
@@ -97,8 +115,12 @@ interface ProfileViewProps {
   onToggleQuestionBookmark?: (bookmark: BookmarkedQuestion) => void;
   onOpenQuestionBank?: (subjectId: SubjectId) => void;
   onTriggerSignIn: () => void;
+  onTriggerSignOut?: () => void;
+  isSigningOut?: boolean;
   hydrationSoundEnabled?: boolean;
   onToggleHydrationSound?: (val: boolean) => void;
+  darkMode?: boolean;
+  onToggleDarkMode?: () => void;
 }
 
 const EMOTES_COLLECTION = [
@@ -114,7 +136,7 @@ const EMOTES_COLLECTION = [
 ];
 
 const getMonthYearLabel = (dateStr: string) => {
-  if (!dateStr) return 'NOVEMBER - 2025';
+  if (!dateStr) return 'No Scheduled Exam';
   if (dateStr.toLowerCase().includes('nov 1, 25') || dateStr === '2025-11-01') {
     return 'NOVEMBER - 2025';
   }
@@ -158,29 +180,45 @@ export default function ProfileView({
   onToggleQuestionBookmark,
   onOpenQuestionBank,
   onTriggerSignIn,
+  onTriggerSignOut,
+  isSigningOut = false,
   hydrationSoundEnabled = true,
-  onToggleHydrationSound
+  onToggleHydrationSound,
+  darkMode = true,
+  onToggleDarkMode
 }: ProfileViewProps) {
+  const isSignedInUser = Boolean(
+    currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user'
+  );
+  const isCourseLevelSelected = useHasCourseLevelSelected();
   const caLevel = useCALevel();
+  const activeCoursePreference = useCoursePreference(caLevel);
   const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
-  const levelSubjects = getLevelSubjectIds(caLevel);
-  const [selectedCourse, setSelectedCourse] = useState<CourseStream>(() => getCourseFromCALevel(caLevel));
+  const levelSubjects = getActiveGroupSubjectIds(caLevel, activeCoursePreference);
+  const [selectedCourse, setSelectedCourse] = useState<CourseStream | ''>(() =>
+    hasExplicitCourseLevelSelection() ? getCourseFromCALevel(caLevel) : ''
+  );
+  const [selectedStage, setSelectedStage] = useState<BaseLevelStage | ''>(() =>
+    hasExplicitCourseLevelSelection() ? getBaseStageFromCALevel(caLevel) : ''
+  );
   const [selectedCALevel, setSelectedCALevelState] = useState<CALevel>(caLevel);
   const [selectedAttemptDate, setSelectedAttemptDate] = useState<string>(() =>
-    isAttemptDateValidForLevel(examDate, caLevel)
+    hasExplicitCourseLevelSelection() && examDate && /^\d{4}-\d{2}-\d{2}$/.test(examDate)
       ? examDate
-      : getDefaultAttemptDateForLevel(caLevel)
+      : ''
   );
   const [isSavingCourseLevel, setIsSavingCourseLevel] = useState(false);
   const [justSavedCourseLevel, setJustSavedCourseLevel] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
   const [motto, setMotto] = useState('');
-  const [coursePreference, setCoursePreference] = useState('Both Groups');
-  const [selectedEmote, setSelectedEmote] = useState('👨‍🎓');
+  const [coursePreference, setCoursePreference] = useState<string>(() =>
+    hasExplicitCourseLevelSelection() ? getSelectedCoursePreference(caLevel) : ''
+  );
+  const [selectedEmote, setSelectedEmote] = useState('');
   const [localExamDate, setLocalExamDate] = useState(examDate);
   const [localDailyGoal, setLocalDailyGoal] = useState(dailyGoalMinutes);
-  const [studyStatus, setStudyStatus] = useState('Offline');
+  const [studyStatus, setStudyStatus] = useState('');
   const [customHandleInput, setCustomHandleInput] = useState('');
   const [activeStudentHandle, setActiveStudentHandle] = useState('');
   const [handleCheckState, setHandleCheckState] = useState<
@@ -193,24 +231,41 @@ export default function ProfileView({
   const [isEditingProfile, setIsEditingProfile] = useState(false);
 
   const resolveValidAttemptForLevel = (level: CALevel, candidate?: string | null): string => {
+    if (candidate === '') return '';
     if (candidate && isAttemptDateValidForLevel(candidate, level)) {
       return candidate;
     }
     try {
+      if (localStorage.getItem(getLevelScopedKey('practca_exam_attempt_cleared', level)) === 'true') {
+        return '';
+      }
       const stored = localStorage.getItem(getLevelScopedKey('practca_exam_date', level));
       if (stored && isAttemptDateValidForLevel(stored, level)) {
         return stored;
       }
     } catch {}
-    return getDefaultAttemptDateForLevel(level);
+    return '';
   };
 
   useEffect(() => {
-    setSelectedCALevelState(caLevel);
-    setSelectedCourse(getCourseFromCALevel(caLevel));
-    setSelectedAttemptDate((prev) => resolveValidAttemptForLevel(caLevel, examDate || prev));
+    if (isCourseLevelSelected) {
+      setSelectedCALevelState(caLevel);
+      setSelectedCourse(getCourseFromCALevel(caLevel));
+      setSelectedStage(getBaseStageFromCALevel(caLevel));
+      setCoursePreference(getSelectedCoursePreference(caLevel));
+      setSelectedAttemptDate(
+        examDate && /^\d{4}-\d{2}-\d{2}$/.test(examDate)
+          ? examDate
+          : resolveValidAttemptForLevel(caLevel, examDate)
+      );
+    } else {
+      setSelectedCourse('');
+      setSelectedStage('');
+      setCoursePreference('');
+      setSelectedAttemptDate('');
+    }
     setBookmarkSubjectFilter('ALL');
-  }, [caLevel, examDate]);
+  }, [caLevel, examDate, activeCoursePreference, isCourseLevelSelected]);
 
   // States for student account deletion / purging
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -235,6 +290,8 @@ export default function ProfileView({
   const [isSavingPracticePref, setIsSavingPracticePref] = useState<boolean>(false);
   const [isLaunchingPractice, setIsLaunchingPractice] = useState<boolean>(false);
   const [practicePrefFeedback, setPracticePrefFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isManualSyncing, setIsManualSyncing] = useState<boolean>(false);
+  const [cloudSyncFeedback, setCloudSyncFeedback] = useState<string | null>(null);
 
   // 1.5-Day LMR Sprint Mode (auto-triggered ON during LMR sprint time; can only be turned OFF manually)
   const [isLmrActive, setIsLmrActive] = useState<boolean>(() => isLmrModeCurrentlyOn(caLevel));
@@ -277,57 +334,35 @@ export default function ProfileView({
     const loadedPref = loadUserPracticeTimePreference(currentUser);
     setScheduledSlots(normalizeScheduledSlots(loadedPref.scheduled_slots, loadedPref.preferred_practice_time));
 
-    if (currentUser) {
+    if (isSignedInUser && currentUser) {
       const userLevel = (currentUser.caLevel as CALevel) || caLevel;
       setSelectedCALevelState(userLevel);
-      setSelectedCourse(getCourseFromCALevel(userLevel));
+      if (hasExplicitCourseLevelSelection()) {
+        setSelectedCourse(getCourseFromCALevel(userLevel));
+        setSelectedStage(getBaseStageFromCALevel(userLevel));
+        setCoursePreference(getSelectedCoursePreference(userLevel, currentUser.coursePreference));
+      }
       setDisplayName(currentUser.displayName || '');
       setPhone(currentUser.phone || '');
       setMotto(currentUser.motto || '');
-      setCoursePreference(normalizeCoursePreferenceForLevel(currentUser.coursePreference, userLevel));
       setSelectedEmote(currentUser.emote || '👨‍🎓');
       setStudyStatus(currentUser.studyStatus || 'Offline');
       const initHandle = getSimpleUsername(currentUser);
       setCustomHandleInput(initHandle);
       setActiveStudentHandle(initHandle);
     } else {
-      // Guest mode states
-      const savedGuest = localStorage.getItem('practca_guest_profile');
-      if (savedGuest) {
-        try {
-          const parsed = JSON.parse(savedGuest);
-          const guestLevel = (parsed.caLevel as CALevel) || caLevel;
-          setSelectedCALevelState(guestLevel);
-          setSelectedCourse(getCourseFromCALevel(guestLevel));
-          setDisplayName(parsed.displayName || `${CA_CURRICULUM_LEVELS[guestLevel].shortName} Guest`);
-          setPhone(parsed.phone || '');
-          setMotto(parsed.motto || 'Striving for professional excellence');
-          setCoursePreference(normalizeCoursePreferenceForLevel(parsed.coursePreference, guestLevel));
-          setSelectedEmote(parsed.emote || '🦁');
-          setStudyStatus(parsed.studyStatus || 'Offline');
-          const gHandle = cleanDisplayUsername(parsed.displayHandle || parsed.studentHandle || 'guest_student');
-          setCustomHandleInput(gHandle);
-          setActiveStudentHandle(gHandle);
-        } catch (e) {
-          // Defaults
-          setDisplayName(`${levelInfo.shortName} Guest`);
-          setCoursePreference(normalizeCoursePreferenceForLevel(undefined, caLevel));
-          setSelectedEmote('🦁');
-          setStudyStatus('Offline');
-          setCustomHandleInput('guest_student');
-          setActiveStudentHandle('guest_student');
-        }
-      } else {
-        setDisplayName(`${levelInfo.shortName} Guest`);
-        setCoursePreference(normalizeCoursePreferenceForLevel(undefined, caLevel));
-        setSelectedEmote('🦁');
-        setStudyStatus('Offline');
-        setCustomHandleInput('guest_student');
-        setActiveStudentHandle('guest_student');
-      }
+      const guestHandle = getOrCreateGuestUsername();
+      setDisplayName('');
+      setPhone('');
+      setMotto('');
+      setSelectedEmote('');
+      setStudyStatus('');
+      setCustomHandleInput(guestHandle);
+      setActiveStudentHandle(guestHandle);
+      setIsEditingProfile(false);
     }
 
-  }, [currentUser]);
+  }, [currentUser, isSignedInUser]);
 
   // Listen for cross-component username updates (e.g. from Study Peers Hub)
   useEffect(() => {
@@ -394,7 +429,9 @@ export default function ProfileView({
   // Synchronize dynamic dates/goals if they change from external modals
   useEffect(() => {
     setLocalExamDate(examDate);
-    if (examDate && isAttemptDateValidForLevel(examDate, selectedCALevel)) {
+    if (!examDate) {
+      setSelectedAttemptDate('');
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(examDate)) {
       setSelectedAttemptDate(examDate);
     }
   }, [examDate]);
@@ -481,11 +518,11 @@ export default function ProfileView({
     }
   };
 
-  // Calculate high-yield Revision Stats scoped to active CA level
-  const levelFocusSessions = (focusSessions || []).filter((s) => isSubjectInLevel(s.subjectId, caLevel));
-  const levelPracticeAttempts = (practiceAttempts || []).filter((a) => isSubjectInLevel(a.subjectId, caLevel));
-  const levelBookmarkedSections = (bookmarkedSections || []).filter((b) => isSubjectInLevel(b.subjectId, caLevel));
-  const levelBookmarkedQuestions = activeBookmarkedQuestions.filter((q) => isSubjectInLevel(q.subjectId, caLevel));
+  // Calculate high-yield Revision Stats scoped to active CA level and group preference
+  const levelFocusSessions = (focusSessions || []).filter((s) => isSubjectInActiveGroup(s.subjectId, caLevel, activeCoursePreference));
+  const levelPracticeAttempts = (practiceAttempts || []).filter((a) => isSubjectInActiveGroup(a.subjectId, caLevel, activeCoursePreference));
+  const levelBookmarkedSections = (bookmarkedSections || []).filter((b) => isSubjectInActiveGroup(b.subjectId, caLevel, activeCoursePreference));
+  const levelBookmarkedQuestions = activeBookmarkedQuestions.filter((q) => isSubjectInActiveGroup(q.subjectId, caLevel, activeCoursePreference));
 
   const totalFocusMinutes = levelFocusSessions.reduce((acc, s) => acc + (s.duration || 0), 0);
   const totalAttempts = levelPracticeAttempts.length;
@@ -496,40 +533,64 @@ export default function ProfileView({
   const handleLevelDropdownChange = (nextLevel: CALevel) => {
     setSelectedCALevelState(nextLevel);
     setSelectedCourse(getCourseFromCALevel(nextLevel));
+    setSelectedStage(getBaseStageFromCALevel(nextLevel));
+    setCoursePreference((prev) =>
+      isFoundationLevel(nextLevel)
+        ? 'All 4 Papers'
+        : prev && prev !== 'All 4 Papers'
+          ? normalizeCoursePreferenceForLevel(prev, nextLevel)
+          : ''
+    );
     const nextAttempt = resolveValidAttemptForLevel(nextLevel, selectedAttemptDate);
     setSelectedAttemptDate(nextAttempt);
   };
 
   const handleSelectCourseLevel = async (newLevel: CALevel, attemptOverride?: string) => {
+    if (!selectedCourse || !selectedStage) return;
+    if (!isFoundationLevel(newLevel) && !coursePreference) return;
     setIsSavingCourseLevel(true);
     setJustSavedCourseLevel(false);
     setSelectedCALevelState(newLevel);
     const resolvedCourse = getCourseFromCALevel(newLevel);
     setSelectedCourse(resolvedCourse);
+    setSelectedStage(getBaseStageFromCALevel(newLevel));
     const resolvedAttempt = resolveValidAttemptForLevel(newLevel, attemptOverride ?? selectedAttemptDate);
     setSelectedAttemptDate(resolvedAttempt);
     setLocalExamDate(resolvedAttempt);
-    const normalizedPref = normalizeCoursePreferenceForLevel(coursePreference, newLevel);
+    const normalizedPref = setSelectedCoursePreference(coursePreference, newLevel);
     setCoursePreference(normalizedPref);
 
     try {
-      localStorage.removeItem(getLevelScopedKey('practca_exam_attempt_cleared', newLevel));
-      localStorage.setItem(getLevelScopedKey('practca_exam_date', newLevel), resolvedAttempt);
+      if (resolvedAttempt) {
+        localStorage.removeItem(getLevelScopedKey('practca_exam_attempt_cleared', newLevel));
+        localStorage.setItem(getLevelScopedKey('practca_exam_date', newLevel), resolvedAttempt);
+      } else {
+        localStorage.removeItem(getLevelScopedKey('practca_exam_date', newLevel));
+      }
     } catch {}
 
     switchWorkspaceCALevel(newLevel);
-    activateNextExamAttemptSchedule(resolvedAttempt, newLevel);
+    if (resolvedAttempt) {
+      activateNextExamAttemptSchedule(resolvedAttempt, newLevel);
+    } else {
+      clearExamAttemptSchedule(newLevel);
+    }
     onUpdateExamDate(resolvedAttempt);
 
     const examField = getUserDocExamDateField(newLevel);
     try {
-      if (currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user' && auth.currentUser) {
+      localStorage.setItem('practca_course_level_confirmed', 'true');
+      window.dispatchEvent(
+        new CustomEvent('practca_course_level_confirmed_changed', { detail: { confirmed: true } })
+      );
+      if (isSignedInUser && currentUser && auth.currentUser) {
         await setDoc(
           doc(db, 'users', currentUser.uid),
           {
-            course: selectedCourse,
+            course: resolvedCourse,
             caLevel: newLevel,
             coursePreference: normalizedPref,
+            courseLevelSelected: true,
             [examField]: resolvedAttempt,
             updatedAt: new Date().toISOString()
           },
@@ -537,31 +598,14 @@ export default function ProfileView({
         );
         const mergedUser = {
           ...currentUser,
-          course: selectedCourse,
+          course: resolvedCourse,
           caLevel: newLevel,
           coursePreference: normalizedPref,
+          courseLevelSelected: true,
           [examField]: resolvedAttempt
         };
         localStorage.setItem('practca_custom_user', JSON.stringify(mergedUser));
         onUpdateProfile(mergedUser);
-      } else {
-        const rawGuest = localStorage.getItem('practca_guest_profile');
-        const parsedGuest = rawGuest ? JSON.parse(rawGuest) : {};
-        const nextGuest = {
-          ...parsedGuest,
-          course: selectedCourse,
-          caLevel: newLevel,
-          coursePreference: normalizedPref,
-          [examField]: resolvedAttempt
-        };
-        localStorage.setItem('practca_guest_profile', JSON.stringify(nextGuest));
-        onUpdateProfile({
-          uid: 'guest_user',
-          email: 'guest@student.icai',
-          ...(currentUser || {}),
-          ...nextGuest,
-          isGuest: true
-        });
       }
       setJustSavedCourseLevel(true);
       setTimeout(() => setJustSavedCourseLevel(false), 2000);
@@ -574,6 +618,10 @@ export default function ProfileView({
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isSignedInUser || !currentUser) {
+      onTriggerSignIn();
+      return;
+    }
     setIsSaving(true);
     setSaveMessage(null);
 
@@ -602,12 +650,15 @@ export default function ProfileView({
       setActiveStudentHandle(claimResult.displayHandle);
       setCustomHandleInput(claimResult.displayHandle);
 
-      const normalizedCoursePref = normalizeCoursePreferenceForLevel(coursePreference, selectedCALevel);
+      const normalizedCoursePref = setSelectedCoursePreference(coursePreference, selectedCALevel);
+      setCoursePreference(normalizedCoursePref);
       if (selectedCALevel !== caLevel) {
         switchWorkspaceCALevel(selectedCALevel);
       }
 
-      const updatedData = {
+      const examDateField = getUserDocExamDateField(selectedCALevel);
+      const dailyGoalField = getUserDocDailyGoalField(selectedCALevel);
+      const updatedData: Record<string, any> = {
         displayName: resolvedDisplayName,
         studentHandle: claimResult.normalizedHandle,
         displayHandle: claimResult.displayHandle,
@@ -616,8 +667,8 @@ export default function ProfileView({
         caLevel: selectedCALevel,
         coursePreference: normalizedCoursePref,
         emote: selectedEmote,
-        examDate: localExamDate,
-        dailyGoalMinutes: Number(localDailyGoal),
+        [examDateField]: localExamDate,
+        [dailyGoalField]: Number(localDailyGoal),
         studyStatus: studyStatus,
         preferred_practice_time: scheduledSlots[0]?.time || '14:00',
         scheduled_practice_enabled: scheduledSlots.some((s) => s.enabled)
@@ -633,7 +684,7 @@ export default function ProfileView({
         onUpdateProfile
       );
 
-      if (currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user' && auth.currentUser) {
+      if (auth.currentUser) {
         // Logged in: update on Firestore and sync locally
         const userDocRef = doc(db, 'users', currentUser.uid);
         await setDoc(userDocRef, {
@@ -641,23 +692,17 @@ export default function ProfileView({
           updatedAt: new Date().toISOString()
         }, { merge: true });
 
-        // Update local memory and raise state up
-        const mergedUser = {
-          ...currentUser,
-          ...updatedData
-        };
-        localStorage.setItem('practca_custom_user', JSON.stringify(mergedUser));
-        onUpdateProfile(mergedUser);
-      } else {
-        // Guest mode update
-        localStorage.setItem('practca_guest_profile', JSON.stringify(updatedData));
-        onUpdateProfile({
-          uid: 'guest_user',
-          email: 'guest@student.icai',
-          ...updatedData,
-          isGuest: true
-        });
+        // Also flush workspace prefs/slots to userData
+        await syncAllUserDataToFirestore(currentUser.uid, selectedCALevel, true);
       }
+
+      // Update local memory and raise state up
+      const mergedUser = {
+        ...currentUser,
+        ...updatedData
+      };
+      localStorage.setItem('practca_custom_user', JSON.stringify(mergedUser));
+      onUpdateProfile(mergedUser);
 
       // Propagate countdown and hourly alerts
       onUpdateExamDate(localExamDate);
@@ -689,19 +734,28 @@ export default function ProfileView({
         const userId = currentUser.uid;
         await releaseUsernameOnDelete(userId, activeStudentHandle || currentUser.studentHandle);
 
-        // Subcollections to purge
-        const subcollections = [
+        // Subcollections to purge across all CA/CMA levels
+        const levelSubBase = [
           'practiceAttempts',
           'bookmarkedSections',
           'bookmarkedQuestions',
           'focusSessions',
+          'flashcardRatings',
+        ] as const;
+        const subcollections: string[] = [
           'revisionPlanner',
           'taskLists',
-          'tasks'
+          'tasks',
+          'userData',
         ];
+        ALL_CA_LEVELS.forEach((lvl) => {
+          levelSubBase.forEach((base) => {
+            subcollections.push(getFirestoreSubcollectionName(base, lvl));
+          });
+        });
 
         // Delete each document in all registered subcollections
-        for (const sub of subcollections) {
+        for (const sub of Array.from(new Set(subcollections))) {
           const colRef = collection(db, 'users', userId, sub);
           const qSnap = await getDocs(colRef);
           for (const docSnap of qSnap.docs) {
@@ -721,7 +775,7 @@ export default function ProfileView({
           await deleteUser(auth.currentUser);
         }
         
-        // Finalize cleanup across all CA levels
+        // Finalize cleanup across all CA/CMA levels
         const purgeKeys = [
           'practca_custom_user',
           'practca_guest_profile',
@@ -737,14 +791,14 @@ export default function ProfileView({
           'practca_paper_exam_dates_v1',
         ];
         for (const baseKey of purgeKeys) {
-          localStorage.removeItem(baseKey);
-          localStorage.removeItem(getLevelScopedKey(baseKey, 'foundation'));
-          localStorage.removeItem(getLevelScopedKey(baseKey, 'intermediate'));
+          ALL_CA_LEVELS.forEach((lvl) => {
+            localStorage.removeItem(getLevelScopedKey(baseKey, lvl));
+          });
         }
 
         window.location.reload();
       } else {
-        // Guest mode profile reset across all CA levels
+        // Guest mode profile reset across all CA/CMA levels
         const purgeKeys = [
           'practca_guest_profile',
           'practca_practice_attempts',
@@ -760,9 +814,9 @@ export default function ProfileView({
           'practca_paper_exam_dates_v1',
         ];
         for (const baseKey of purgeKeys) {
-          localStorage.removeItem(baseKey);
-          localStorage.removeItem(getLevelScopedKey(baseKey, 'foundation'));
-          localStorage.removeItem(getLevelScopedKey(baseKey, 'intermediate'));
+          ALL_CA_LEVELS.forEach((lvl) => {
+            localStorage.removeItem(getLevelScopedKey(baseKey, lvl));
+          });
         }
 
         // Reload page to reset state completely
@@ -978,72 +1032,83 @@ export default function ProfileView({
       {/* Banner Card (Locked & Scroll-Diminished) */}
       <div className="locked-internal-header">
         <div className="locked-internal-header-card relative bg-gradient-to-r from-[#102238] via-[#182e4b] to-[#1d2c42] border border-amber-400/55 ring-1 ring-white/[0.06] rounded-2xl px-5 py-5 sm:px-6 sm:py-6 overflow-hidden">
-          {/* Top Luminous Gold-Amber-Emerald Hairline */}
-          <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400 opacity-90 pointer-events-none" />
-          {/* Decorative corner grid background matching the premium UI theme */}
-          <div className="absolute inset-0 bg-[radial-gradient(#fbbf24_1px,transparent_1px)] [background-size:16px_16px] opacity-[0.05] pointer-events-none" />
-          <div className="absolute -top-10 right-12 w-56 h-24 bg-amber-400/12 rounded-full blur-2xl pointer-events-none" />
-          
           <div className="relative flex flex-col md:flex-row items-start md:items-center justify-between gap-4 md:gap-6 z-10">
             <div className="flex items-center gap-4 min-w-0 w-full md:w-auto">
               {/* Avatar Area */}
               <div className="flex flex-col items-center shrink-0">
-                <div className="header-diminish-avatar h-16 w-16 rounded-xl bg-gradient-to-br from-amber-400/25 to-amber-600/15 border-2 border-amber-300 flex items-center justify-center text-3xl shadow-[0_0_16px_rgba(245,158,11,0.3)] transition-all duration-200 relative">
-                  <span className="relative drop-shadow-md select-none leading-none">{selectedEmote}</span>
-                  <div className="header-diminish-hide absolute -bottom-1.5 -right-1.5 bg-[#061322] border border-amber-400/60 text-amber-300 text-[8px] font-mono font-extrabold px-1.5 py-0.5 rounded shadow-xs select-none leading-none">
-                    {isFoundationLevel(caLevel) ? 'FOUND.' : caLevel === 'intermediate' || caLevel === 'cma_intermediate' ? 'INTER' : 'FINAL'}
-                  </div>
+                <div className="header-diminish-avatar h-16 w-16 rounded-xl bg-gradient-to-br from-amber-400/25 to-amber-600/15 border-2 border-amber-300 flex items-center justify-center text-3xl transition-all duration-200 relative">
+                  {isSignedInUser ? (
+                    <>
+                      <span className="relative select-none leading-none">{selectedEmote || '👨‍🎓'}</span>
+                      {isCourseLevelSelected && (
+                        <div className="header-diminish-hide absolute -bottom-1.5 -right-1.5 bg-[#061322] border border-amber-400/60 text-amber-300 text-[8px] font-mono font-extrabold px-1.5 py-0.5 rounded shadow-xs select-none leading-none">
+                          {isFoundationLevel(caLevel) ? 'FOUND.' : caLevel === 'intermediate' || caLevel === 'cma_intermediate' ? 'INTER' : 'FINAL'}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <User className="h-7 w-7 text-amber-300" />
+                  )}
                 </div>
               </div>
 
-              <div className="flex-1 text-left space-y-1.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/45 text-[10.5px] font-mono font-extrabold uppercase tracking-widest text-amber-300">
-                    {levelInfo.shortName}
-                  </span>
-                  <span className="inline-flex items-center px-2.5 py-0.5 text-[10.5px] font-mono font-extrabold tracking-wider rounded-full bg-[#061322]/90 text-amber-300 border border-amber-400/45 shadow-2xs select-none">
-                    @{activeStudentHandle || getSimpleUsername(currentUser || { uid: 'guest_user' })}
-                  </span>
-                </div>
+              <div className="flex-1 text-left space-y-1 min-w-0">
+                {isSignedInUser ? (
+                  <>
+                    <h2 className="text-xl sm:text-2xl font-black text-white font-display tracking-tight leading-tight truncate">
+                      {displayName || (currentUser?.email ? String(currentUser.email).split('@')[0] : 'Student')}
+                    </h2>
+                    <div className="text-xs font-mono font-bold text-amber-300 select-none">
+                      @{activeStudentHandle || getSimpleUsername(currentUser)}
+                    </div>
 
-                <h2 className="text-xl sm:text-2xl font-black text-white font-display tracking-tight leading-tight truncate drop-shadow-xs">
-                  {displayName || (currentUser?.email ? String(currentUser.email).split('@')[0] : `${levelInfo.shortName} Student`)}
-                </h2>
-
-                {motto && (
-                  <div className="header-diminish-hide relative block max-w-2xl">
-                    <p className="text-xs text-slate-200/90 font-mono italic leading-relaxed truncate">
-                      &ldquo;{motto}&rdquo;
-                    </p>
-                  </div>
+                    {motto && (
+                      <div className="header-diminish-hide relative block max-w-2xl">
+                        <p className="text-xs text-slate-200/90 font-mono italic leading-relaxed truncate">
+                          &ldquo;{motto}&rdquo;
+                        </p>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <h2 className="text-xl sm:text-2xl font-black text-white font-display tracking-tight leading-tight truncate">
+                      @{activeStudentHandle || getOrCreateGuestUsername()}
+                    </h2>
+                    <div className="text-xs font-mono font-semibold text-slate-400 select-none">
+                      Not signed in
+                    </div>
+                  </>
                 )}
               </div>
             </div>
 
             <div className="shrink-0 flex flex-wrap items-center justify-start md:justify-end gap-2.5 w-full md:w-auto">
-              <button
-                type="button"
-                onClick={() => setIsEditingProfile(!isEditingProfile)}
-                className={`header-diminish-btn h-10 flex-1 md:flex-none flex items-center justify-center gap-1.5 px-4 text-xs font-mono font-black tracking-wider uppercase rounded-xl transition duration-200 cursor-pointer border whitespace-nowrap ${
-                  isEditingProfile 
-                    ? 'bg-[#061322] border-slate-700 text-slate-200 hover:text-white hover:border-slate-500' 
-                    : 'bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 border-amber-200 shadow-[0_0_14px_rgba(245,158,11,0.3)]'
-                }`}
-              >
-                {isEditingProfile ? (
-                  <>
-                    <X className="h-3.5 w-3.5" />
-                    Close
-                  </>
-                ) : (
-                  <>
-                    <Edit className="h-3.5 w-3.5" />
-                    Edit Profile
-                  </>
-                )}
-              </button>
+              {isSignedInUser && (
+                <button
+                  type="button"
+                  onClick={() => setIsEditingProfile(!isEditingProfile)}
+                  className={`header-diminish-btn h-10 flex-1 md:flex-none flex items-center justify-center gap-1.5 px-4 text-xs font-mono font-black tracking-wider uppercase rounded-xl transition duration-200 cursor-pointer border whitespace-nowrap ${
+                    isEditingProfile 
+                      ? 'bg-[#061322] border-slate-700 text-slate-200 hover:text-white hover:border-slate-500' 
+                      : 'bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 border-amber-200 shadow-[0_0_14px_rgba(245,158,11,0.3)]'
+                  }`}
+                >
+                  {isEditingProfile ? (
+                    <>
+                      <X className="h-3.5 w-3.5" />
+                      Close
+                    </>
+                  ) : (
+                    <>
+                      <Edit className="h-3.5 w-3.5" />
+                      Edit Profile
+                    </>
+                  )}
+                </button>
+              )}
 
-              {!currentUser && (
+              {!isSignedInUser ? (
                 <button
                   type="button"
                   onClick={onTriggerSignIn}
@@ -1051,6 +1116,16 @@ export default function ProfileView({
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   Sign In
+                </button>
+              ) : onTriggerSignOut && (
+                <button
+                  type="button"
+                  disabled={isSigningOut}
+                  onClick={onTriggerSignOut}
+                  className="header-diminish-btn h-10 flex-1 md:flex-none flex items-center justify-center gap-1.5 px-4 bg-[#061322]/90 hover:bg-rose-500/15 text-rose-300 hover:text-rose-200 border border-rose-500/40 text-xs font-mono font-black uppercase tracking-wider rounded-xl transition duration-200 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                >
+                  <LogOut className="h-3.5 w-3.5 shrink-0" />
+                  <span>{isSigningOut ? 'Signing Out...' : 'Sign Out'}</span>
                 </button>
               )}
             </div>
@@ -1142,60 +1217,138 @@ export default function ProfileView({
 
             <div className="divide-y divide-slate-800/70 font-mono text-xs">
               <div className="flex justify-between items-center py-2.5 first:pt-0 gap-3">
-                <span className="text-slate-400 font-medium whitespace-nowrap">Name</span>
-                <span className="text-slate-100 font-bold text-right truncate max-w-[190px]" title={displayName || `${levelInfo.shortName} Candidate`}>
-                  {displayName || `${levelInfo.shortName} Candidate`}
-                </span>
-              </div>
-              <div className="flex justify-between items-center py-2.5 gap-3">
-                <span className="text-slate-400 font-medium whitespace-nowrap">Course &amp; Level</span>
-                <span className="text-amber-300 font-extrabold text-right whitespace-nowrap">{levelInfo.name}</span>
-              </div>
-              <div className="flex justify-between items-center py-2.5 gap-3">
                 <span className="text-slate-400 font-medium whitespace-nowrap">Username</span>
                 <span className="text-amber-400 font-extrabold text-right truncate max-w-[190px]">
-                  @{activeStudentHandle || getSimpleUsername(currentUser || { uid: 'guest_user' })}
+                  @{isSignedInUser ? (activeStudentHandle || getSimpleUsername(currentUser)) : (activeStudentHandle || getOrCreateGuestUsername())}
+                </span>
+              </div>
+
+              {isSignedInUser ? (
+                <>
+                  <div className="flex justify-between items-center py-2.5 gap-3">
+                    <span className="text-slate-400 font-medium whitespace-nowrap">Name</span>
+                    <span className="text-slate-100 font-bold text-right truncate max-w-[190px]" title={displayName || '—'}>
+                      {displayName || '—'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center py-2.5 gap-3">
+                    <span className="text-slate-400 font-medium whitespace-nowrap">Email</span>
+                    <span className="text-slate-200 text-right truncate max-w-[190px]" title={currentUser?.email || '—'}>
+                      {currentUser?.email || '—'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center py-2.5 gap-3">
+                    <span className="text-slate-400 font-medium whitespace-nowrap">Status</span>
+                    <span className={`font-extrabold text-right truncate max-w-[190px] font-mono ${
+                      studyStatus === 'In Focus Session' ? 'text-emerald-400' :
+                      studyStatus === 'On Break' ? 'text-amber-400' :
+                      studyStatus === 'Offline' ? 'text-slate-400' :
+                      'text-cyan-400'
+                    }`}>
+                      {studyStatus || 'Not Selected'}
+                    </span>
+                  </div>
+                </>
+              ) : null}
+
+              <div className="flex justify-between items-center py-2.5 gap-3">
+                <span className="text-slate-400 font-medium whitespace-nowrap">Course</span>
+                <span className="text-amber-300 font-extrabold text-right whitespace-nowrap">
+                  {isCourseLevelSelected ? getCourseFromCALevel(caLevel) : 'Not Selected'}
                 </span>
               </div>
               <div className="flex justify-between items-center py-2.5 gap-3">
-                <span className="text-slate-400 font-medium whitespace-nowrap">Email</span>
-                <span className="text-slate-200 text-right truncate max-w-[190px]" title={currentUser?.email || 'guest@icai.org'}>
-                  {currentUser?.email || 'guest@icai.org'}
-                </span>
-              </div>
-              <div className="flex justify-between items-center py-2.5 gap-3">
-                <span className="text-slate-400 font-medium whitespace-nowrap">Status</span>
-                <span className={`font-extrabold text-right truncate max-w-[190px] font-mono ${
-                  studyStatus === 'In Focus Session' ? 'text-emerald-400' :
-                  studyStatus === 'On Break' ? 'text-amber-400' :
-                  studyStatus === 'Offline' ? 'text-slate-400' :
-                  'text-cyan-400'
-                }`}>
-                  {studyStatus}
+                <span className="text-slate-400 font-medium whitespace-nowrap">Level</span>
+                <span className="text-amber-300 font-extrabold text-right whitespace-nowrap">
+                  {isCourseLevelSelected ? levelInfo.name : 'Not Selected'}
                 </span>
               </div>
               <div className="flex justify-between items-center py-2.5 gap-3">
                 <span className="text-slate-400 font-medium whitespace-nowrap">Groups</span>
-                <span className="text-cav-accent font-bold text-right truncate max-w-[190px]">{coursePreference}</span>
+                <span className="text-cav-accent font-bold text-right truncate max-w-[190px]">
+                  {isCourseLevelSelected
+                    ? isFoundationLevel(caLevel)
+                      ? 'Unified'
+                      : getShortGroupLabelForLevel(activeCoursePreference, caLevel)
+                    : 'Not Selected'}
+                </span>
               </div>
               <div className="flex justify-between items-center py-2.5 gap-3">
                 <span className="text-slate-400 font-medium whitespace-nowrap">Attempt</span>
-                <span className="text-white font-bold text-right whitespace-nowrap">{getMonthYearLabel(localExamDate)}</span>
+                <span className="text-white font-bold text-right whitespace-nowrap">
+                  {isCourseLevelSelected && localExamDate
+                    ? getMonthYearLabel(localExamDate)
+                    : 'Not Selected'}
+                </span>
               </div>
               <div className="flex justify-between items-center py-2.5 gap-3">
                 <span className="text-slate-400 font-medium whitespace-nowrap">Daily Goal</span>
-                <span className="text-white font-bold text-right whitespace-nowrap">{localDailyGoal || 120} Mins/Day</span>
-              </div>
-              <div className="flex justify-between items-center pt-2.5 pb-0.5 gap-3">
-                <span className="text-slate-400 font-medium whitespace-nowrap">Sync</span>
-                <span className={`font-bold text-right whitespace-nowrap ${currentUser ? 'text-emerald-400' : 'text-slate-400'}`}>
-                  {currentUser ? 'Cloud' : 'Local'}
+                <span className="text-white font-bold text-right whitespace-nowrap">
+                  {isSignedInUser && localDailyGoal
+                    ? `${localDailyGoal} Mins/Day`
+                    : 'Not Selected'}
                 </span>
               </div>
+              <div className="flex justify-between items-center pt-2.5 pb-0.5 gap-3">
+                <span className="text-slate-400 font-medium whitespace-nowrap">Cloud Sync</span>
+                <div className="flex items-center gap-2">
+                  <span className={`font-bold text-right whitespace-nowrap ${
+                    isSignedInUser && auth.currentUser ? 'text-emerald-400' : 'text-amber-400'
+                  }`}>
+                    {isSignedInUser && auth.currentUser ? 'Firebase Connected' : 'Not Signed In'}
+                  </span>
+                  {isSignedInUser && auth.currentUser ? (
+                    <button
+                      type="button"
+                      disabled={isManualSyncing}
+                      onClick={async () => {
+                        setIsManualSyncing(true);
+                        setCloudSyncFeedback(null);
+                        try {
+                          await syncAllUserDataToFirestore(currentUser.uid, caLevel, true);
+                          setCloudSyncFeedback('Synced');
+                          setTimeout(() => setCloudSyncFeedback(null), 2500);
+                        } finally {
+                          setIsManualSyncing(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold transition cursor-pointer disabled:opacity-50"
+                      title="Sync all study data to Firebase Cloud now"
+                    >
+                      <RefreshCw className={`h-2.5 w-2.5 ${isManualSyncing ? 'animate-spin' : ''}`} />
+                      <span>{cloudSyncFeedback || (isManualSyncing ? 'Syncing' : 'Sync Now')}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onTriggerSignIn}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[10px] font-bold transition cursor-pointer"
+                    >
+                      <LogIn className="h-2.5 w-2.5" />
+                      <span>Sign In</span>
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
+
+            {isSignedInUser && onTriggerSignOut && (
+              <div className="pt-2 border-t border-cav-border/70">
+                <button
+                  type="button"
+                  disabled={isSigningOut}
+                  onClick={onTriggerSignOut}
+                  className="w-full h-10 flex items-center justify-center gap-2 px-4 rounded-xl border border-slate-700/80 bg-slate-900/80 hover:bg-rose-500/15 hover:border-rose-500/45 text-slate-200 hover:text-rose-300 text-xs font-mono font-bold uppercase tracking-wider transition cursor-pointer whitespace-nowrap disabled:opacity-60"
+                >
+                  <LogOut className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+                  <span>{isSigningOut ? 'Syncing & Signing Out...' : 'Sign Out'}</span>
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Danger Zone */}
+          {/* Danger Zone (Signed-in Users Only) */}
+          {isSignedInUser && (
           <div className="bg-rose-950/15 border border-rose-900/50 rounded-xl p-5 sm:p-6 space-y-4 shadow-sm text-left">
             <div className="flex items-center gap-2 border-b border-rose-900/35 pb-3">
               <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
@@ -1255,11 +1408,12 @@ export default function ProfileView({
               </div>
             )}
           </div>
+          )}
         </div>
 
         {/* Right Primary Workspace */}
         <div className="lg:col-span-8 space-y-6">
-          {/* Course & Level (Course, Level, Attempt & Save button only) */}
+          {/* Course & Level (Course, Level, Group, Attempt & Save) */}
           <div className="bg-cav-card/60 border border-amber-400/35 rounded-xl p-5 sm:p-6 space-y-4 shadow-sm text-left">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cav-border pb-3">
               <div className="flex items-center gap-2">
@@ -1269,11 +1423,25 @@ export default function ProfileView({
                 </h3>
               </div>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-400/30 text-[10px] font-mono font-bold text-amber-300">
-                {CA_CURRICULUM_LEVELS[selectedCALevel]?.shortName} · {CA_CURRICULUM_LEVELS[selectedCALevel]?.paperStructureSummary}
+                {isCourseLevelSelected && selectedCourse && selectedStage ? (
+                  <>
+                    {CA_CURRICULUM_LEVELS[selectedCALevel]?.shortName}
+                    {!isFoundationLevel(selectedCALevel) && (
+                      <>
+                        {' · '}
+                        {coursePreference
+                          ? getShortGroupLabelForLevel(coursePreference, selectedCALevel)
+                          : 'Not Selected'}
+                      </>
+                    )}
+                  </>
+                ) : (
+                  'Not Selected'
+                )}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
               {/* Course */}
               <div className="space-y-1.5 text-left">
                 <label
@@ -1286,14 +1454,23 @@ export default function ProfileView({
                   id="profile-course-select"
                   value={selectedCourse}
                   onChange={(e) => {
-                    const nextCourse = e.target.value as CourseStream;
-                    setSelectedCourse(nextCourse);
-                    const currentStage = getBaseStageFromCALevel(selectedCALevel);
-                    const nextLevel = resolveCALevel(nextCourse, currentStage);
-                    handleLevelDropdownChange(nextLevel);
+                    const raw = e.target.value as CourseStream | '';
+                    if (!raw) {
+                      setSelectedCourse('');
+                      setSelectedStage('');
+                      setCoursePreference('');
+                      setSelectedAttemptDate('');
+                      return;
+                    }
+                    setSelectedCourse(raw);
+                    if (selectedStage) {
+                      const nextLevel = resolveCALevel(raw, selectedStage);
+                      handleLevelDropdownChange(nextLevel);
+                    }
                   }}
                   className="w-full h-10 bg-slate-950/90 border border-slate-700/80 hover:border-amber-400/50 focus:border-amber-400 px-3.5 text-xs font-mono font-bold rounded-xl text-white transition cursor-pointer focus:outline-none"
                 >
+                  <option value="">Not Selected</option>
                   <option value="CA">CA</option>
                   <option value="CMA">CMA</option>
                 </select>
@@ -1309,18 +1486,85 @@ export default function ProfileView({
                 </label>
                 <select
                   id="profile-ca-level-select"
-                  value={getBaseStageFromCALevel(selectedCALevel)}
+                  value={selectedStage}
                   disabled={!selectedCourse}
                   onChange={(e) => {
-                    const nextStage = e.target.value as BaseLevelStage;
+                    const nextStage = e.target.value as BaseLevelStage | '';
+                    if (!nextStage || !selectedCourse) {
+                      setSelectedStage('');
+                      setCoursePreference('');
+                      setSelectedAttemptDate('');
+                      return;
+                    }
+                    setSelectedStage(nextStage);
                     const nextLevel = resolveCALevel(selectedCourse, nextStage);
                     handleLevelDropdownChange(nextLevel);
                   }}
                   className="w-full h-10 bg-slate-950/90 border border-slate-700/80 hover:border-amber-400/50 focus:border-amber-400 px-3.5 text-xs font-mono font-bold rounded-xl text-white transition cursor-pointer focus:outline-none disabled:opacity-50"
                 >
+                  <option value="">Not Selected</option>
                   <option value="foundation">Foundation</option>
                   <option value="intermediate">Intermediate</option>
                   <option value="final">Final</option>
+                </select>
+              </div>
+
+              {/* Group Classification (Blocked for Foundation) */}
+              <div className="space-y-1.5 text-left">
+                <label
+                  htmlFor="profile-group-select"
+                  className="text-[10.5px] uppercase tracking-wider font-extrabold text-slate-400 font-mono flex items-center justify-between gap-1.5"
+                >
+                  <span>Group</span>
+                  {selectedCourse && selectedStage && isFoundationLevel(selectedCALevel) && (
+                    <span className="inline-flex items-center gap-1 text-[9px] text-rose-300/90 font-bold">
+                      <Lock className="h-2.5 w-2.5" /> Blocked
+                    </span>
+                  )}
+                </label>
+                <select
+                  id="profile-group-select"
+                  value={
+                    !selectedCourse || !selectedStage
+                      ? ''
+                      : isFoundationLevel(selectedCALevel)
+                        ? 'All 4 Papers'
+                        : coursePreference
+                          ? normalizeCoursePreferenceForLevel(coursePreference, selectedCALevel)
+                          : ''
+                  }
+                  disabled={!selectedCourse || !selectedStage || isFoundationLevel(selectedCALevel)}
+                  title={
+                    !selectedCourse || !selectedStage
+                      ? 'Select Course and Level first.'
+                      : isFoundationLevel(selectedCALevel)
+                        ? 'Group selection is blocked for Foundation (all 4 papers are unified).'
+                        : 'Select target group classification'
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCoursePreference(val ? normalizeCoursePreferenceForLevel(val, selectedCALevel) : '');
+                  }}
+                  className={`w-full h-10 px-3 text-xs font-mono font-bold rounded-xl border transition focus:outline-none ${
+                    !selectedCourse || !selectedStage || isFoundationLevel(selectedCALevel)
+                      ? 'bg-slate-900/60 border-slate-800 text-slate-500 cursor-not-allowed opacity-70'
+                      : 'bg-slate-950/90 border-slate-700/80 hover:border-amber-400/50 focus:border-amber-400 text-white cursor-pointer'
+                  }`}
+                >
+                  {(!selectedCourse || !selectedStage) ? (
+                    <option value="">Not Selected</option>
+                  ) : (
+                    <>
+                      {!isFoundationLevel(selectedCALevel) && (
+                        <option value="">Not Selected</option>
+                      )}
+                      {getGroupOptionsForLevel(selectedCALevel).map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </>
+                  )}
                 </select>
               </div>
 
@@ -1334,15 +1578,23 @@ export default function ProfileView({
                 </label>
                 <select
                   id="profile-attempt-select"
-                  value={selectedAttemptDate}
+                  value={selectedCourse && selectedStage ? selectedAttemptDate : ''}
+                  disabled={!selectedCourse || !selectedStage}
                   onChange={(e) => setSelectedAttemptDate(e.target.value)}
-                  className="w-full h-10 bg-slate-950/90 border border-slate-700/80 hover:border-amber-400/50 focus:border-amber-400 px-3.5 text-xs font-mono font-bold rounded-xl text-white transition cursor-pointer focus:outline-none"
+                  className="w-full h-10 bg-slate-950/90 border border-slate-700/80 hover:border-amber-400/50 focus:border-amber-400 px-3.5 text-xs font-mono font-bold rounded-xl text-white transition cursor-pointer focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {attemptOptions.map((att) => (
-                    <option key={att.date} value={att.date}>
-                      {att.shortLabel}
-                    </option>
-                  ))}
+                  {!selectedCourse || !selectedStage ? (
+                    <option value="">Not Selected</option>
+                  ) : (
+                    <>
+                      <option value="">No Scheduled Exam</option>
+                      {attemptOptions.map((att) => (
+                        <option key={att.date} value={att.date}>
+                          {att.shortLabel}
+                        </option>
+                      ))}
+                    </>
+                  )}
                 </select>
               </div>
 
@@ -1351,9 +1603,14 @@ export default function ProfileView({
                 <button
                   type="button"
                   id="save-ca-course-level-btn"
-                  disabled={isSavingCourseLevel}
+                  disabled={
+                    isSavingCourseLevel ||
+                    !selectedCourse ||
+                    !selectedStage ||
+                    (!isFoundationLevel(selectedCALevel) && !coursePreference)
+                  }
                   onClick={() => handleSelectCourseLevel(selectedCALevel, selectedAttemptDate)}
-                  className={`w-full h-10 flex items-center justify-center gap-2 px-4 text-xs font-mono font-black uppercase tracking-wider rounded-xl transition cursor-pointer border ${
+                  className={`w-full h-10 flex items-center justify-center gap-2 px-4 text-xs font-mono font-black uppercase tracking-wider rounded-xl transition cursor-pointer border disabled:opacity-45 disabled:cursor-not-allowed ${
                     justSavedCourseLevel
                       ? 'bg-emerald-500 border-emerald-300 text-slate-950 shadow-[0_0_12px_rgba(16,185,129,0.28)]'
                       : 'bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 disabled:opacity-50 text-slate-950 border-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
@@ -1524,6 +1781,7 @@ export default function ProfileView({
                       }}
                       className="w-full h-10 bg-cav-input border border-cav-border hover:border-slate-700 focus:border-cav-accent pl-10 pr-8 text-xs rounded-xl text-white font-semibold transition select-none appearance-none cursor-pointer"
                     >
+                      <option value="">No Scheduled Exam</option>
                       {editorAttemptOptions.map((att) => (
                         <option key={att.date} value={att.date}>
                           {att.shortLabel}
@@ -1535,27 +1793,35 @@ export default function ProfileView({
 
                 {/* Groups */}
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider font-extrabold text-slate-400 font-mono block">
-                    Groups
+                  <label className="text-[11px] uppercase tracking-wider font-extrabold text-slate-400 font-mono flex items-center justify-between gap-2">
+                    <span>Groups</span>
+                    {isFoundationLevel(selectedCALevel) && (
+                      <span className="inline-flex items-center gap-1 text-[9.5px] text-rose-300 font-bold">
+                        <Lock className="h-2.5 w-2.5" /> Blocked for Foundation
+                      </span>
+                    )}
                   </label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none z-10">
                       <BookOpen className="h-4 w-4 text-cav-accent/70" />
                     </span>
                     <select
-                      value={coursePreference}
-                      onChange={(e) => setCoursePreference(e.target.value)}
-                      className="w-full h-10 bg-cav-input border border-cav-border hover:border-slate-700 focus:border-cav-accent pl-10 pr-8 text-xs rounded-xl text-white font-semibold transition select-none appearance-none cursor-pointer"
+                      value={normalizeCoursePreferenceForLevel(coursePreference, selectedCALevel)}
+                      disabled={isFoundationLevel(selectedCALevel)}
+                      onChange={(e) =>
+                        setCoursePreference(normalizeCoursePreferenceForLevel(e.target.value, selectedCALevel))
+                      }
+                      className={`w-full h-10 border pl-10 pr-8 text-xs rounded-xl font-semibold transition select-none appearance-none ${
+                        isFoundationLevel(selectedCALevel)
+                          ? 'bg-cav-input/40 border-cav-border/40 text-slate-500 cursor-not-allowed opacity-70'
+                          : 'bg-cav-input border-cav-border hover:border-slate-700 focus:border-cav-accent text-white cursor-pointer'
+                      }`}
                     >
-                      {isFoundationLevel(selectedCALevel) ? (
-                        <option value="All 4 Papers">All 4 Papers</option>
-                      ) : (
-                        <>
-                          <option value="Both Groups">Both Groups</option>
-                          <option value="Group 1 Only">Group 1 Only</option>
-                          <option value="Group 2 Only">Group 2 Only</option>
-                        </>
-                      )}
+                      {getGroupOptionsForLevel(selectedCALevel).map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -1583,7 +1849,7 @@ export default function ProfileView({
                   <input
                     type="text"
                     disabled
-                    value={currentUser ? currentUser.email : 'guest@student.icai'}
+                    value={currentUser?.email || ''}
                     className="w-full h-10 bg-cav-input/50 text-slate-400 border border-cav-border/40 px-4 text-xs rounded-xl font-semibold cursor-not-allowed opacity-80"
                   />
                 </div>
@@ -1662,7 +1928,43 @@ export default function ProfileView({
             </h3>
 
             <div className="divide-y divide-slate-800/70">
-              <div className="flex items-center justify-between gap-4 pb-3.5">
+              {onToggleDarkMode && (
+                <div className="flex items-center justify-between gap-4 pb-3.5">
+                  <div className="flex items-center gap-2 text-left">
+                    {darkMode ? (
+                      <Moon className="h-4 w-4 text-amber-400 shrink-0" />
+                    ) : (
+                      <Sun className="h-4 w-4 text-amber-500 shrink-0" />
+                    )}
+                    <span className="text-xs font-bold text-slate-200">
+                      Appearance Theme
+                    </span>
+                    <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                      {darkMode ? 'Dark Mode' : 'Light Mode'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onToggleDarkMode}
+                    className="h-8 px-3 rounded-lg bg-cav-card2 hover:bg-cav-input border border-cav-border text-xs font-mono font-bold text-slate-200 flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                    aria-label="Toggle Light or Dark Mode"
+                  >
+                    {darkMode ? (
+                      <>
+                        <Sun className="h-3.5 w-3.5 text-amber-400" />
+                        <span>Switch to Light</span>
+                      </>
+                    ) : (
+                      <>
+                        <Moon className="h-3.5 w-3.5 text-amber-500" />
+                        <span>Switch to Dark</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              <div className={`flex items-center justify-between gap-4 ${onToggleDarkMode ? 'py-3.5' : 'pb-3.5'}`}>
                 <span className="text-xs font-bold text-slate-200 text-left">Hydration Chime</span>
                 <button
                   type="button"
@@ -1851,7 +2153,7 @@ export default function ProfileView({
                         <div className="space-y-1 min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-400 tabular-nums">
                             <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold">
-                              {item.subjectId}
+                              {item.subjectId.replace(/^CMA(Found|Inter|Final)/, '').replace(/Inter$/, '')}
                             </span>
                             <span className="text-slate-300 font-semibold">{item.attemptLabel}</span>
                             <span>·</span>

@@ -2,6 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { Share2, X, Copy, Check, Clock, Target, Flame, Award, ExternalLink } from 'lucide-react';
 import { FocusSession, PracticeAttempt } from '../types';
 import { ModalPortal } from './ModalPortal';
+import {
+  useCALevel,
+  getLevelConfig,
+  useCoursePreference,
+  getShortGroupLabelForLevel,
+  getActiveGroupSubjectIds,
+} from '../utils/levelStorage';
 
 interface ShareStudyProgressModalProps {
   isOpen: boolean;
@@ -22,9 +29,23 @@ export const ShareStudyProgressModal: React.FC<ShareStudyProgressModalProps> = (
   attemptLabel,
 }) => {
   const [copied, setCopied] = useState(false);
+  const caLevel = useCALevel();
+  const levelConfig = getLevelConfig(caLevel);
+  const coursePreference = useCoursePreference(caLevel);
+  const groupLabel = getShortGroupLabelForLevel(coursePreference, caLevel);
+  const activeGroupSubjectIds = useMemo(
+    () => getActiveGroupSubjectIds(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
+  const activeGroupSet = useMemo(() => new Set<string>(activeGroupSubjectIds), [activeGroupSubjectIds]);
+  const isCma = caLevel.startsWith('cma_');
 
   const stats = useMemo(() => {
-    const workSessions = focusSessions.filter((s) => !s.sessionType || s.sessionType === 'work');
+    const workSessions = focusSessions.filter(
+      (s) =>
+        (!s.sessionType || s.sessionType === 'work') &&
+        (!s.subjectId || s.subjectId === 'General' || activeGroupSet.has(s.subjectId))
+    );
     const totalMinutes = workSessions.reduce((acc, s) => acc + (Number(s.duration) || 0), 0);
     const totalHours = (totalMinutes / 60).toFixed(1);
 
@@ -40,8 +61,11 @@ export const ShareStudyProgressModal: React.FC<ShareStudyProgressModalProps> = (
       ? Math.min(100, Math.round((todayMinutes / dailyGoalMinutes) * 100))
       : 0;
 
-    const totalMcqs = practiceAttempts.length;
-    const correctMcqs = practiceAttempts.filter((a) => a.isCorrect).length;
+    const scopedAttempts = practiceAttempts.filter(
+      (a) => !a.subjectId || activeGroupSet.has(a.subjectId)
+    );
+    const totalMcqs = scopedAttempts.length;
+    const correctMcqs = scopedAttempts.filter((a) => a.isCorrect).length;
     const accuracyPct = totalMcqs > 0 ? Math.round((correctMcqs / totalMcqs) * 100) : 0;
 
     const subjectTotals: Record<string, number> = {};
@@ -56,6 +80,11 @@ export const ShareStudyProgressModal: React.FC<ShareStudyProgressModalProps> = (
       .slice(0, 3)
       .map(([sub, mins]) => `${sub} (${(mins / 60).toFixed(1)}h)`);
 
+    const defaultPapersSummary =
+      activeGroupSubjectIds.length > 0
+        ? `${groupLabel} (${activeGroupSubjectIds.join(', ')})`
+        : levelConfig.shortName;
+
     return {
       totalSessions: workSessions.length,
       totalMinutes,
@@ -65,22 +94,26 @@ export const ShareStudyProgressModal: React.FC<ShareStudyProgressModalProps> = (
       totalMcqs,
       correctMcqs,
       accuracyPct,
-      topSubjectsText: topSubjects.length > 0 ? topSubjects.join(', ') : 'All 6 CA Final Papers',
+      topSubjectsText: topSubjects.length > 0 ? topSubjects.join(', ') : defaultPapersSummary,
     };
-  }, [focusSessions, practiceAttempts, dailyGoalMinutes]);
+  }, [focusSessions, practiceAttempts, dailyGoalMinutes, activeGroupSet, activeGroupSubjectIds, groupLabel, levelConfig.shortName]);
 
   const shareUrl = typeof window !== 'undefined' ? window.location.origin : 'https://practace.app';
 
   const shareText = useMemo(() => {
+    const bodyTag = isCma ? 'ICMAI' : 'ICAI';
+    const hashLine = isCma
+      ? `#CMA #ICMAI #CostAccountancy #StudyWithMe #practACE`
+      : `#CA #ICAI #CharteredAccountancy #StudyWithMe #practACE`;
     return [
-      `📚 CA Final Study Progress (${attemptLabel}) — via practACE`,
+      `📚 ${levelConfig.shortName} (${groupLabel}) Study Progress (${attemptLabel}) — via practACE`,
       `⏱️ Today's Focus: ${stats.todayMinutes} / ${dailyGoalMinutes} mins (${stats.dailyProgressPct}% of Daily Target)`,
       `🔥 Cumulative Focus: ${stats.totalHours} hrs across ${stats.totalSessions} Deep Work Sessions`,
-      `🎯 Practice Arena: ${stats.totalMcqs} ICAI MCQs Solved (${stats.accuracyPct}% Accuracy)`,
+      `🎯 Practice Arena: ${stats.totalMcqs} ${bodyTag} MCQs Solved (${stats.accuracyPct}% Accuracy)`,
       `📖 Focus Papers: ${stats.topSubjectsText}`,
-      `#CAFinal #ICAI #CharteredAccountancy #StudyWithMe #practACE`,
+      hashLine,
     ].join('\n');
-  }, [attemptLabel, dailyGoalMinutes, stats]);
+  }, [attemptLabel, dailyGoalMinutes, stats, levelConfig.shortName, groupLabel, isCma]);
 
   if (!isOpen) return null;
 
@@ -132,7 +165,7 @@ export const ShareStudyProgressModal: React.FC<ShareStudyProgressModalProps> = (
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
         await navigator.share({
-          title: `CA Final Study Progress — ${attemptLabel}`,
+          title: `${levelConfig.shortName} (${groupLabel}) Study Progress — ${attemptLabel}`,
           text: shareText,
           url: shareUrl,
         });

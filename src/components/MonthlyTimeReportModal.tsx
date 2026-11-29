@@ -28,6 +28,8 @@ import {
   exportMonthlyLedgerPdf, 
   MonthlyLedgerSummary 
 } from '../utils/monthlyLedgerCalculator';
+import { CA_CURRICULUM_LEVELS, useCALevel } from '../data/curriculumLevels';
+import { getShortGroupLabelForLevel, useCoursePreference } from '../utils/levelStorage';
 import { ModalPortal } from './ModalPortal';
 
 interface MonthlyTimeReportModalProps {
@@ -73,10 +75,15 @@ export const MonthlyTimeReportModal: React.FC<MonthlyTimeReportModalProps> = ({
     setSelectedMonth(`${newY}-${newM}`);
   };
 
+  const caLevel = useCALevel();
+  const coursePreference = useCoursePreference(caLevel);
+  const levelConfig = CA_CURRICULUM_LEVELS[caLevel];
+  const activeGroupLabel = levelConfig?.hasGroups ? getShortGroupLabelForLevel(coursePreference, caLevel) : '';
+
   // Compute live month metrics
   const summary: MonthlyLedgerSummary = useMemo(() => {
-    return calculateMonthlyLedger(selectedMonth, sessionLogs, sleepSessions, focusSessions);
-  }, [selectedMonth, sessionLogs, sleepSessions, focusSessions]);
+    return calculateMonthlyLedger(selectedMonth, sessionLogs, sleepSessions, focusSessions, caLevel, coursePreference);
+  }, [selectedMonth, sessionLogs, sleepSessions, focusSessions, caLevel, coursePreference]);
 
   const displayedDays = useMemo(() => {
     if (!filterActiveOnly) return summary.days;
@@ -84,7 +91,7 @@ export const MonthlyTimeReportModal: React.FC<MonthlyTimeReportModalProps> = ({
   }, [summary.days, filterActiveOnly]);
 
   const handleExport = () => {
-    exportMonthlyLedgerPdf(summary);
+    exportMonthlyLedgerPdf(summary, caLevel, coursePreference);
   };
 
   // Generate selectable month options (past 12 months + future 3 months)
@@ -112,14 +119,12 @@ export const MonthlyTimeReportModal: React.FC<MonthlyTimeReportModalProps> = ({
               <BarChart3 className="h-5 w-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black font-display tracking-tight text-white flex items-center gap-2">
-                  Monthly 24-Hour Time Ledger Report
-                </h2>
-                <span className="px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-300 text-[10px] font-mono font-bold uppercase tracking-wider">
-                  Unit: Hours
-                </span>
-              </div>
+              <h2 className="text-base sm:text-lg font-black font-display tracking-tight text-white flex items-center gap-2">
+                Monthly 24-Hour Time Ledger Report
+              </h2>
+              <p className="text-[11px] font-mono text-slate-400 mt-0.5">
+                {levelConfig?.shortName}{activeGroupLabel ? ` · ${activeGroupLabel}` : ''} · Unit: Hours
+              </p>
             </div>
           </div>
 

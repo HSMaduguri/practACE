@@ -71,6 +71,9 @@ export default defineConfig(() => {
       ws: false as const,
       watch: null,
     },
+    optimizeDeps: {
+      holdUntilCrawlEnd: false,
+    },
     build: {
       reportCompressedSize: false,
       chunkSizeWarningLimit: 5000,

@@ -4,7 +4,10 @@
  */
 
 import { useState, useEffect } from 'react';
-import type { SubjectId } from '../types.ts';
+import { getSubjectShortLabel, SUBJECT_SHORT_LABELS, type SubjectId } from '../types.ts';
+import { CMA_INTER_TAX_CHAPTERS } from './cmaInterTaxData.ts';
+
+export { getSubjectShortLabel, SUBJECT_SHORT_LABELS };
 
 export type CALevel = 'final' | 'intermediate' | 'foundation' | 'cma_final' | 'cma_intermediate' | 'cma_foundation';
 export type CourseStream = 'CA' | 'CMA';
@@ -51,9 +54,9 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
     baseStage: 'final',
     name: 'CA Final (New Scheme)',
     shortName: 'CA Final',
-    badge: '3 + 3 Papers + SPOM',
-    paperStructureSummary: '3 + 3 Papers + SPOM (Group I: P1–P3 · Group II: P4–P6 · SPOM Sets A–D)',
-    description: 'Advanced strategic, reporting, audit, and tax mastery for Chartered Accountants (3+3 Papers + SPOM Sets A–D).',
+    badge: 'Group I & II',
+    paperStructureSummary: '',
+    description: 'Advanced strategic, reporting, audit, and tax mastery for Chartered Accountants.',
     hasGroups: true,
     spomModules: [
       {
@@ -291,9 +294,9 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
     baseStage: 'intermediate',
     name: 'CA Intermediate (New Scheme)',
     shortName: 'CA Inter',
-    badge: '3 + 3 Papers (Group I & II)',
-    paperStructureSummary: '3 + 3 Papers (Group I: P1–P3 · Group II: P4–P6)',
-    description: 'Official ICAI New Scheme curriculum across 3 + 3 papers: Group I (P1–P3) & Group II (P4–P6).',
+    badge: 'Group I & II',
+    paperStructureSummary: '',
+    description: 'Official ICAI New Scheme curriculum across Group I & Group II.',
     hasGroups: true,
     subjects: [
       {
@@ -474,9 +477,9 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
     baseStage: 'foundation',
     name: 'CA Foundation (New Scheme)',
     shortName: 'CA Foundation',
-    badge: '4 Papers (P1–P4)',
-    paperStructureSummary: '4 Papers (Papers 1–4)',
-    description: 'Entry-level CA mastery across 4 core papers: Accounting, Business Laws, Quantitative Aptitude, and Business Economics.',
+    badge: 'Foundation',
+    paperStructureSummary: '',
+    description: 'Entry-level CA mastery across Accounting, Business Laws, Quantitative Aptitude, and Business Economics.',
     hasGroups: false,
     subjects: [
       {
@@ -592,9 +595,9 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
     baseStage: 'foundation',
     name: 'CMA Foundation (ICMAI Syllabus 2022)',
     shortName: 'CMA Foundation',
-    badge: '4 Papers (P1–P4)',
-    paperStructureSummary: '4 Papers (Papers 1–4)',
-    description: 'Entry-level ICMAI curriculum across 4 core papers: Business Laws & Communication, Financial & Cost Accounting, Business Maths & Stats, and Business Economics & Management.',
+    badge: 'Foundation',
+    paperStructureSummary: '',
+    description: 'Entry-level ICMAI curriculum across Business Laws & Communication, Financial & Cost Accounting, Business Maths & Stats, and Business Economics & Management.',
     hasGroups: false,
     subjects: [
       {
@@ -680,9 +683,9 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
     baseStage: 'intermediate',
     name: 'CMA Intermediate (ICMAI Syllabus 2022)',
     shortName: 'CMA Inter',
-    badge: '4 + 4 Papers (Group I & II)',
-    paperStructureSummary: '4 + 4 Papers (Group I: P5–P8 · Group II: P9–P12)',
-    description: 'Official ICMAI Intermediate curriculum structured across 4 + 4 papers: Group I (Papers 5–8) & Group II (Papers 9–12).',
+    badge: 'Group I & II',
+    paperStructureSummary: '',
+    description: 'Official ICMAI Intermediate curriculum across Group I & Group II.',
     hasGroups: true,
     subjects: [
       {
@@ -693,10 +696,19 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
         name: 'Business Laws & Ethics',
         fullName: 'Business Laws and Ethics (Paper 5)',
         chapters: [
-          'Commercial Laws (Contract Act, Sale of Goods, Negotiable Instruments, Partnership & LLP)',
-          'Industrial Laws (Factories Act, Gratuity, EPF, ESI, Code on Wages)',
-          'Corporate Laws — Companies Act, 2013 (Incorporation, Capital, Directors & Meetings)',
-          'Business Ethics, Emotional Intelligence & Moral Principles for Professionals'
+          'Introduction to Law and Legal System in India',
+          'Indian Contract Act, 1872',
+          'Sale of Goods Act, 1930',
+          'Negotiable Instruments Act, 1881',
+          'Indian Partnership Act, 1932',
+          'Limited Liability Partnership Act, 2008',
+          'Factories Act, 1948',
+          'Payment of Gratuity Act, 1972',
+          'Employees Provident Fund and Miscellaneous Provisions Act, 1952',
+          'Employees State Insurance Act, 1948',
+          'The Code on Wages, 2019',
+          'Companies Act, 2013',
+          'Business Ethics and Emotional Intelligence'
         ],
         colorCode: '#9D4EDD',
         textClass: 'text-[#9D4EDD]',
@@ -711,10 +723,26 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
         name: 'Financial Accounting',
         fullName: 'Financial Accounting (Paper 6)',
         chapters: [
-          'Accounting Fundamentals, Bills, Consignment, Joint Venture & Insurance Claims',
-          'Preparation of Financial Statements (Commercial & Non-Profit Entities, Single Entry)',
-          'Partnership Accounting (Admission, Retirement, Death, Dissolution & Amalgamation)',
-          'Lease, Branch, Departmental Accounts & Accounting Standards (AS)'
+          'Accounting Fundamentals',
+          'Bills of Exchange',
+          'Consignment',
+          'Joint Venture',
+          'Preparation of Financial Statements of Commercial Organisations',
+          'Preparation of Financial Statements of Not-for-Profit Organisations',
+          'Preparation of Financial Statements from Incomplete Records',
+          'Partnership Accounting',
+          'Lease Accounting',
+          'Branch Accounting',
+          'Departmental Accounts',
+          'Insurance Claim for Loss of Stock and Loss of Profit',
+          'Hire Purchase and Installment Sale Transactions',
+          'Introduction to Accounting Standards',
+          'AS 1 Disclosure of Accounting Policies',
+          'AS 10 Property, Plant and Equipment',
+          'AS 11 The Effects of Changes in Foreign Exchange Rates',
+          'AS 12 Accounting for Government Grants',
+          'AS 16 Borrowing Costs',
+          'AS 22 Accounting for Taxes on Income'
         ],
         colorCode: '#00D2FF',
         textClass: 'text-[#00D2FF]',
@@ -728,13 +756,7 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
         group: 'Group I',
         name: 'Direct & Indirect Tax',
         fullName: 'Direct and Indirect Taxation (Paper 7)',
-        chapters: [
-          'Basics of Income Tax Act, Residential Status & Exempt Incomes',
-          'Heads of Income (Salaries, House Property, PGBP, Capital Gains, Other Sources)',
-          'Clubbing, Set-Off, Chapter VI-A Deductions, TDS/TCS & Return Filing',
-          'GST Law: Supply, Levy, Exemptions, Time & Value of Supply, Input Tax Credit & Returns',
-          'Customs Law: Basic Concepts, Types of Duties & Valuation under Customs Act'
-        ],
+        chapters: CMA_INTER_TAX_CHAPTERS,
         colorCode: '#FF9F1C',
         textClass: 'text-[#FF9F1C]',
         bgClass: 'bg-[#FF9F1C]/10',
@@ -748,10 +770,17 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
         name: 'Cost Accounting',
         fullName: 'Cost Accounting (Paper 8)',
         chapters: [
-          'Introduction to Cost Accounting, Cost Ascertainment & Elements of Cost (Material, Employee, Direct Expenses)',
-          'Overheads Absorption, Allocation, Apportionment & Cost Accounting Standards (CAS 1 to CAS 24)',
-          'Cost Book Keeping, Reconciliation, Job, Batch, Contract, Process & Operating Costing',
-          'Marginal Costing, Standard Costing &Variance Analysis, Budget and Budgetary Control'
+          'Introduction to Cost Accounting',
+          'Material Costs',
+          'Employee Costs',
+          'Direct Expenses',
+          'Overheads',
+          'Cost Accounting Standards',
+          'Cost Book Keeping',
+          'Methods of Costing',
+          'Marginal Costing',
+          'Standard Costing and Variance Analysis',
+          'Budget and Budgetary Control'
         ],
         colorCode: '#FF3366',
         textClass: 'text-[#FF3366]',
@@ -766,10 +795,16 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
         name: 'Operations & Strat. Mgmt',
         fullName: 'Operations Management and Strategic Management (Paper 9)',
         chapters: [
-          'Operations Management Introduction, Capacity Planning & Forecasting',
-          'Designing Operational Systems, Production Planning & Control, Lean & JIT',
-          'Productivity Management, Quality Management (TQM), Project Management (PERT/CPM) & Economics of Maintenance',
-          'Strategic Management: Environmental Analysis, Strategic Formulation, Implementation & Digital Strategy'
+          'Operations Management - Introduction',
+          'Operations Planning',
+          'Designing of Operational System and Control',
+          'Production Planning and Control',
+          'Productivity Management and Quality Management',
+          'Project Management',
+          'Introduction to Strategic Management',
+          'Strategic Analysis and Strategic Planning',
+          'Formulation and Implementation of Strategy',
+          'Digital Strategy'
         ],
         colorCode: '#38BDF8',
         textClass: 'text-[#38BDF8]',
@@ -784,11 +819,16 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
         name: 'Corporate Acc. & Audit',
         fullName: 'Corporate Accounting and Auditing (Paper 10)',
         chapters: [
-          'Accounting for Shares and Debentures (Issue, Forfeiture, Buyback, Redemption & Underwriting)',
-          'Preparation of Schedule III Financial Statements, Cash Flow Statement & Banking/Insurance/Electricity Accounts',
-          'Accounting Standards (Ind AS / AS Overview) & Corporate Restructuring Fundamentals',
-          'Auditing Concepts, Audit Risk, Internal Control, Vouching & Verification',
-          'Company Audit (Appointment, Rights, Duties, CARO, Cost Audit & Secretarial Audit)'
+          'Accounting for Shares and Debentures',
+          'Preparation of Statement of Profit and Loss and Balance Sheet',
+          'Cash Flow Statement',
+          'Accounting for Banking Company',
+          'Accounting for Electricity Company',
+          'Accounting for Insurance Company',
+          'Accounting Standards',
+          'Basic Concepts of Auditing',
+          'Provisions Relating to Audit under Companies Act, 2013',
+          'Auditing of Different Types of Undertakings'
         ],
         colorCode: '#10B981',
         textClass: 'text-[#10B981]',
@@ -803,10 +843,17 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
         name: 'FM & Data Analytics',
         fullName: 'Financial Management and Business Data Analytics (Paper 11)',
         chapters: [
-          'Fundamentals of Financial Management, Institutions & Ratio/Fund/Cash Flow Analysis',
-          'Cost of Capital, Capital Structure Theories, Leverages & Dividend Decisions',
-          'Capital Budgeting Decisions & Working Capital Management',
-          'Introduction to Business Data Analytics, Data Science, Data Mining, Visualization & Cloud Analytics'
+          'Fundamentals of Financial Management',
+          'Institutions and Instruments in Financial Markets',
+          'Tools for Financial Analysis',
+          'Sources of Finance and Cost of Capital',
+          'Capital Budgeting',
+          'Working Capital Management',
+          'Financing Decisions of a Firm',
+          'Introduction to Data Science for Business Decision Making',
+          'Data Processing, Organisation, Cleaning and Validation',
+          'Data Presentation: Visualisation and Graphical Presentation',
+          'Data Analysis and Modelling'
         ],
         colorCode: '#FFD166',
         textClass: 'text-[#FFD166]',
@@ -821,10 +868,16 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
         name: 'Management Accounting',
         fullName: 'Management Accounting (Paper 12)',
         chapters: [
-          'Introduction to Management Accounting & Activity Based Costing (ABC)',
-          'Decision Making Tools: Marginal Costing, CVP Analysis & Tactical Decisions',
-          'Transfer Pricing, Standard Costing & Variance Investigation in Management Control',
-          'Forecasting, Budgeting, Responsibility Accounting, Balanced Scorecard & Divisional Performance'
+          'Introduction to Management Accounting',
+          'Activity Based Costing',
+          'Marginal Costing',
+          'Applications of Marginal Costing in Short Term Decision Making',
+          'Transfer Pricing',
+          'Standard Costing and Variance Analysis',
+          'Forecasting, Budgeting and Budgetary Control',
+          'Divisional Performance Measurement',
+          'Responsibility Accounting',
+          'Decision Theory'
         ],
         colorCode: '#F472B6',
         textClass: 'text-[#F472B6]',
@@ -839,9 +892,9 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
     baseStage: 'final',
     name: 'CMA Final (ICMAI Syllabus 2022)',
     shortName: 'CMA Final',
-    badge: '4 + 4 Papers (Group III & IV)',
-    paperStructureSummary: '4 + 4 Papers (Group III: P13–P16 · Group IV: P17–P20)',
-    description: 'Advanced ICMAI Final curriculum structured across 4 + 4 papers: Group III / Group I (Papers 13–16) & Group IV / Group II (Papers 17–20).',
+    badge: 'Group III & IV',
+    paperStructureSummary: '',
+    description: 'Advanced ICMAI Final curriculum across Group III & Group IV.',
     hasGroups: true,
     subjects: [
       {
@@ -1045,6 +1098,46 @@ export function resolveCALevel(course: CourseStream, stage: BaseLevelStage): CAL
   return stage;
 }
 
+export const COURSE_LEVEL_CONFIRMED_KEY = 'practca_course_level_confirmed';
+
+export function hasExplicitCourseLevelSelection(): boolean {
+  try {
+    return (
+      localStorage.getItem(COURSE_LEVEL_CONFIRMED_KEY) === 'true' &&
+      isValidCALevelValue(localStorage.getItem(LEVEL_STORAGE_KEY))
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function setCourseLevelConfirmed(confirmed: boolean): void {
+  try {
+    if (confirmed) {
+      localStorage.setItem(COURSE_LEVEL_CONFIRMED_KEY, 'true');
+    } else {
+      localStorage.removeItem(COURSE_LEVEL_CONFIRMED_KEY);
+    }
+    window.dispatchEvent(
+      new CustomEvent('practca_course_level_confirmed_changed', { detail: { confirmed } })
+    );
+  } catch {}
+}
+
+export function clearCourseLevelSelection(): void {
+  try {
+    localStorage.removeItem(COURSE_LEVEL_CONFIRMED_KEY);
+    localStorage.removeItem(LEVEL_STORAGE_KEY);
+    window.dispatchEvent(
+      new CustomEvent('practca_course_level_confirmed_changed', { detail: { confirmed: false } })
+    );
+    window.dispatchEvent(
+      new CustomEvent('practca_level_changed', { detail: { level: 'final', cleared: true } })
+    );
+    window.dispatchEvent(new Event('storage'));
+  } catch {}
+}
+
 export function getSelectedCALevel(): CALevel {
   try {
     const saved = localStorage.getItem(LEVEL_STORAGE_KEY);
@@ -1060,6 +1153,10 @@ export const getActiveCALevel = getSelectedCALevel;
 export function setSelectedCALevel(level: CALevel): void {
   try {
     localStorage.setItem(LEVEL_STORAGE_KEY, level);
+    localStorage.setItem(COURSE_LEVEL_CONFIRMED_KEY, 'true');
+    window.dispatchEvent(
+      new CustomEvent('practca_course_level_confirmed_changed', { detail: { confirmed: true } })
+    );
     window.dispatchEvent(new CustomEvent('practca_level_changed', { detail: { level } }));
     window.dispatchEvent(new Event('storage'));
   } catch (e) {}
@@ -1077,28 +1174,81 @@ export function getLevelForSubject(subjectId: string | undefined | null): CALeve
 
 export const getSubjectLevel = getLevelForSubject;
 
-export function getLevelConfig(level: CALevel = getSelectedCALevel()) {
+function readCoursePreferenceForGroupFilter(level: CALevel): string | null {
+  try {
+    const key =
+      level === 'final' ? 'practca_course_preference' : `practca_course_preference__${level}`;
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function isSubjectGroupAllowedByPref(
+  subjectGroup: 'Group I' | 'Group II' | 'Unified',
+  pref: string | null | undefined,
+  level: CALevel
+): boolean {
+  if (subjectGroup === 'Unified' || level === 'foundation' || level === 'cma_foundation') {
+    return true;
+  }
+  if (level === 'cma_final') {
+    if (pref === 'Group 3 Only' || pref === 'Group 1 Only') return subjectGroup === 'Group I';
+    if (pref === 'Group 4 Only' || pref === 'Group 2 Only') return subjectGroup === 'Group II';
+    return true;
+  }
+  if (pref === 'Group 1 Only' || pref === 'Group 3 Only') return subjectGroup === 'Group I';
+  if (pref === 'Group 2 Only' || pref === 'Group 4 Only') return subjectGroup === 'Group II';
+  return true;
+}
+
+export function getLevelConfig(
+  level: CALevel = getSelectedCALevel(),
+  includeAllGroups: boolean = false
+) {
   const base = CA_CURRICULUM_LEVELS[level] || CA_CURRICULUM_LEVELS.final;
+  const pref = includeAllGroups ? 'Both Groups' : readCoursePreferenceForGroupFilter(level);
+  const filteredSubjects = includeAllGroups
+    ? base.subjects
+    : base.subjects.filter((s) => isSubjectGroupAllowedByPref(s.group, pref, level));
   return {
     ...base,
-    subjects: base.subjects.map((s) => ({
+    subjects: filteredSubjects.map((s) => ({
       ...s,
       id: s.code,
+      shortLabel: getSubjectShortLabel(s.code),
       paperCode: s.paperNumber,
     })),
   };
 }
 
-export function getLevelSubjects(level: CALevel = getSelectedCALevel()) {
-  return getLevelConfig(level).subjects;
+export function getLevelSubjects(
+  level: CALevel = getSelectedCALevel(),
+  includeAllGroups: boolean = false
+) {
+  return getLevelConfig(level, includeAllGroups).subjects;
 }
 
-export function getLevelSubjectIds(level: CALevel = getSelectedCALevel()): SubjectId[] {
+export function getLevelSubjectIds(
+  level: CALevel = getSelectedCALevel(),
+  includeAllGroups: boolean = false
+): SubjectId[] {
   const base = CA_CURRICULUM_LEVELS[level] || CA_CURRICULUM_LEVELS.final;
-  return base.subjects.map((s) => s.code);
+  if (includeAllGroups) {
+    return base.subjects.map((s) => s.code);
+  }
+  const pref = readCoursePreferenceForGroupFilter(level);
+  return base.subjects
+    .filter((s) => isSubjectGroupAllowedByPref(s.group, pref, level))
+    .map((s) => s.code);
 }
 
-export function getDefaultSubjectForLevel(level: CALevel = getSelectedCALevel()): SubjectId {
+export function getDefaultSubjectForLevel(
+  level: CALevel = getSelectedCALevel(),
+  includeAllGroups: boolean = false
+): SubjectId {
+  const activeIds = getLevelSubjectIds(level, includeAllGroups);
+  if (activeIds.length > 0) return activeIds[0];
   if (level === 'foundation') return 'Accounts';
   if (level === 'intermediate') return 'AdvAcc';
   if (level === 'cma_foundation') return 'CMAFoundLaw';
@@ -1127,6 +1277,28 @@ export function useCALevel(): CALevel {
   }, []);
 
   return level;
+}
+
+export function useHasCourseLevelSelected(): boolean {
+  const [selected, setSelected] = useState<boolean>(() => hasExplicitCourseLevelSelection());
+
+  useEffect(() => {
+    const sync = () => {
+      setSelected(hasExplicitCourseLevelSelection());
+    };
+    window.addEventListener('practca_course_level_confirmed_changed', sync);
+    window.addEventListener('practca_level_changed', sync);
+    window.addEventListener('practca_ca_level_changed', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('practca_course_level_confirmed_changed', sync);
+      window.removeEventListener('practca_level_changed', sync);
+      window.removeEventListener('practca_ca_level_changed', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  return selected;
 }
 
 

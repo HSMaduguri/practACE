@@ -18,7 +18,6 @@ import {
   getLevelSubjectIds,
   getLevelScopedKey,
   getLevelFirestoreDocId,
-  getDefaultExamDateForLevel,
   isClockSlotsStorageKeyForLevel
 } from '../utils/levelStorage';
 
@@ -193,7 +192,7 @@ export async function forceRefetchTargetSystemFromFirestore(options?: {
                   caLevel: level,
                   checkpoints: reconciled,
                   prepStartDate: dates.prepStartDate || new Date().toISOString().split('T')[0],
-                  examDate: dates.examDate || localStorage.getItem(examDateKey) || getDefaultExamDateForLevel(level),
+                  examDate: dates.examDate || localStorage.getItem(examDateKey) || '',
                   updatedAt: new Date().toISOString()
                 }, { merge: true });
               }

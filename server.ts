@@ -10,9 +10,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import {
   PAST_PAPERS_PDF_MANIFEST,
   INITIAL_PAST_PAPER_QUESTION_BANK,
-  inferChapterForQuestion,
   type ExtractedPastPaperQuestion,
-  type SubjectShortCode,
 } from "./src/data/pastPapersQuestionBank.ts";
 
 // Load environment variables
@@ -33,6 +31,12 @@ app.use((req, res, next) => {
   next();
 });
 
+// Google Search Console HTML file verification endpoint
+app.get("/googleb75fd146bb3f0fbc.html", (_req, res) => {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.status(200).send("google-site-verification: googleb75fd146bb3f0fbc.html");
+});
+
 // Lazily initialize Gemini SDK with telemetry User-Agent header
 function getGenAI() {
   return new GoogleGenAI({
@@ -46,7 +50,7 @@ function getGenAI() {
 }
 
 // Helper model constant
-const MODEL_NAME = "gemini-3.8-flash";
+const MODEL_NAME = "gemini-4-hydrogen";
 
 /**
  * Endpoint to generate a theory or case scenario-based question
@@ -891,11 +895,10 @@ app.get("/api/icai-pdf-proxy", async (req, res) => {
 });
 
 /**
- * Backend Past Papers Repository & Background Suggested Answer PDF Extractor
+ * Backend Past Papers Repository (pre-extracted curated bank + optional local cache)
  */
 const EXTRACTED_BANK_CACHE_PATH = path.join(process.cwd(), ".past_papers_extracted_bank.json");
 let dynamicExtractedQuestions: ExtractedPastPaperQuestion[] = [];
-let extractionCompletedMap: Record<string, boolean> = {};
 
 function loadExtractedBankCache() {
   try {
@@ -904,161 +907,13 @@ function loadExtractedBankCache() {
       if (Array.isArray(raw.questions)) {
         dynamicExtractedQuestions = raw.questions;
       }
-      if (raw.completedMap && typeof raw.completedMap === "object") {
-        extractionCompletedMap = raw.completedMap;
-      }
     }
   } catch (e) {
     console.warn("Could not load .past_papers_extracted_bank.json:", e);
   }
 }
 
-function saveExtractedBankCache() {
-  try {
-    fs.writeFileSync(
-      EXTRACTED_BANK_CACHE_PATH,
-      JSON.stringify(
-        {
-          questions: dynamicExtractedQuestions,
-          completedMap: extractionCompletedMap,
-          updatedAt: new Date().toISOString(),
-        },
-        null,
-        2
-      ),
-      "utf-8"
-    );
-  } catch (e) {
-    console.warn("Could not save .past_papers_extracted_bank.json:", e);
-  }
-}
-
 loadExtractedBankCache();
-
-function parseQuestionsFromSuggestedAnswerText(
-  rawText: string,
-  subjectCode: SubjectShortCode,
-  attempt: any,
-  attemptLabel: string
-): ExtractedPastPaperQuestion[] {
-  const results: ExtractedPastPaperQuestion[] = [];
-  if (!rawText || rawText.trim().length < 200) return results;
-
-  // Normalize line breaks and split by "Question 1", "Question 2", etc.
-  const cleaned = rawText.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n");
-  const questionRegex = /(?:^|\n)\s*(Question\s+[1-6]\s*(?:\([a-z]\))?)/gi;
-  const matches = Array.from(cleaned.matchAll(questionRegex));
-
-  for (let i = 0; i < matches.length; i++) {
-    const startIdx = matches[i].index || 0;
-    const endIdx = i + 1 < matches.length ? matches[i + 1].index || cleaned.length : cleaned.length;
-    const block = cleaned.slice(startIdx, endIdx).trim();
-    if (block.length < 120) continue;
-
-    // Split Question and Answer inside block
-    const ansSplit = block.split(/(?:^|\n)\s*(?:Answer|Solution)\s*(?:to\s+Question[^:\n]*)?[:\n]/i);
-    if (ansSplit.length < 2) continue;
-
-    const qPart = ansSplit[0].trim();
-    const aPart = ansSplit.slice(1).join("\n").trim();
-    if (qPart.length < 40 || aPart.length < 60) continue;
-
-    const qHeadingMatch = qPart.match(/Question\s+([1-6](?:\s*\([a-z]\))?)/i);
-    const qLabel = qHeadingMatch ? `Question ${qHeadingMatch[1].replace(/\s+/g, "")}` : `Question ${i + 1}`;
-    const marksMatch = qPart.match(/\((\d{1,2})\s*Marks?\)/i);
-    const marks = marksMatch ? Number(marksMatch[1]) : 8;
-
-    const chapterName = inferChapterForQuestion(subjectCode, `${qPart}\n${aPart}`);
-    const qLines = qPart
-      .split("\n")
-      .map((l) => l.trim())
-      .filter((l) => l.length > 3 && !/^Question\s+\d/i.test(l))
-      .slice(0, 12);
-
-    const aLines = aPart
-      .split("\n")
-      .map((l) => l.trim())
-      .filter((l) => l.length > 3)
-      .slice(0, 16);
-
-    if (qLines.length === 0 || aLines.length === 0) continue;
-
-    const id = `pdf-${subjectCode.toLowerCase()}-${attempt.toLowerCase()}-q${i + 1}`;
-    results.push({
-      id,
-      subjectCode,
-      attempt,
-      attemptLabel,
-      questionNumber: qLabel,
-      marks,
-      chapterName,
-      topicTag: `${chapterName} (${attemptLabel} ICAI Suggested Answer)`,
-      questionText: [qLines.join(" ")],
-      suggestedAnswer: {
-        provisionOrStandard: [aLines.slice(0, Math.ceil(aLines.length / 2)).join(" ")],
-        analysisAndWorkings: [aLines.slice(Math.ceil(aLines.length / 2)).join(" ")],
-        conclusion: aLines[aLines.length - 1] || "Refer to the computation and statutory provisions above.",
-      },
-    });
-  }
-
-  return results;
-}
-
-async function runBackgroundPdfExtraction() {
-  const { PDFParse } = await import("pdf-parse");
-  for (const item of PAST_PAPERS_PDF_MANIFEST) {
-    const key = `${item.subject}-${item.attempt}`;
-    if (extractionCompletedMap[key]) continue;
-
-    try {
-      const res = await fetch(item.saUrl, {
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-          Accept: "application/pdf,*/*",
-        },
-      });
-      if (!res.ok) {
-        extractionCompletedMap[key] = true;
-        continue;
-      }
-      const arrayBuf = await res.arrayBuffer();
-      const parser = new PDFParse({ data: new Uint8Array(arrayBuf) });
-      const parsed = await parser.getText();
-      await parser.destroy();
-
-      if (parsed?.text) {
-        const extracted = parseQuestionsFromSuggestedAnswerText(
-          parsed.text,
-          item.subject,
-          item.attempt,
-          item.attemptLabel
-        );
-        if (extracted.length > 0) {
-          const existingIds = new Set(dynamicExtractedQuestions.map((q) => q.id));
-          for (const eq of extracted) {
-            if (!existingIds.has(eq.id)) {
-              dynamicExtractedQuestions.push(eq);
-            }
-          }
-        }
-      }
-      extractionCompletedMap[key] = true;
-      saveExtractedBankCache();
-    } catch {
-      extractionCompletedMap[key] = true;
-    }
-  }
-}
-
-// Only trigger background PDF extraction when explicitly enabled (pre-extracted bank is already cached)
-if (process.env.ENABLE_PDF_EXTRACTION === "true") {
-  setTimeout(() => {
-    runBackgroundPdfExtraction().catch((e) =>
-      console.warn("Background PDF extraction warning:", e)
-    );
-  }, 3000);
-}
 
 /**
  * GET /api/past-papers/bank
@@ -1163,9 +1018,93 @@ function createWsTextFrame(payload: string): Buffer {
   return Buffer.concat([header, data]);
 }
 
+// Health check endpoint for instant readiness verification
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
+const PUBLISHED_FALLBACK_ORIGIN = "https://ais-pre-fwhffowdtb5gogqqr6bfmm-644692813709.asia-east1.run.app";
+
+const SITEMAP_ROUTES: Array<{ path: string; changefreq: string; priority: string }> = [
+  { path: "/", changefreq: "daily", priority: "1.0" },
+  { path: "/dashboard", changefreq: "daily", priority: "0.9" },
+  { path: "/practice-arena", changefreq: "daily", priority: "0.95" },
+  { path: "/knowledge-hub", changefreq: "daily", priority: "0.95" },
+  { path: "/revision-studio", changefreq: "weekly", priority: "0.9" },
+  { path: "/question-bank", changefreq: "weekly", priority: "0.9" },
+  { path: "/study-planner", changefreq: "weekly", priority: "0.85" },
+  { path: "/focus-timer", changefreq: "weekly", priority: "0.8" },
+  { path: "/revision-report", changefreq: "weekly", priority: "0.85" },
+  { path: "/peer-lounge", changefreq: "daily", priority: "0.8" },
+  { path: "/mind-space", changefreq: "weekly", priority: "0.75" },
+  { path: "/profile", changefreq: "monthly", priority: "0.7" },
+  { path: "/practice-arena/CMAInterOMSM", changefreq: "weekly", priority: "0.9" },
+  { path: "/practice-arena/CMAInterCAA", changefreq: "weekly", priority: "0.9" },
+  { path: "/practice-arena/CMAInterFMDA", changefreq: "weekly", priority: "0.9" },
+  { path: "/practice-arena/CMAInterMA", changefreq: "weekly", priority: "0.9" },
+  { path: "/practice-arena/CMAInterLaw", changefreq: "weekly", priority: "0.85" },
+  { path: "/practice-arena/CMAInterFA", changefreq: "weekly", priority: "0.85" },
+  { path: "/practice-arena/CMAInterTax", changefreq: "weekly", priority: "0.85" },
+  { path: "/practice-arena/CMAInterCost", changefreq: "weekly", priority: "0.85" },
+  { path: "/practice-arena/FR", changefreq: "weekly", priority: "0.85" },
+  { path: "/practice-arena/AFM", changefreq: "weekly", priority: "0.85" },
+  { path: "/practice-arena/Audit", changefreq: "weekly", priority: "0.85" },
+  { path: "/practice-arena/DT", changefreq: "weekly", priority: "0.85" },
+  { path: "/practice-arena/IDT", changefreq: "weekly", priority: "0.85" },
+  { path: "/practice-arena/IBS", changefreq: "weekly", priority: "0.85" },
+  { path: "/knowledge-hub/CMAInterOMSM", changefreq: "weekly", priority: "0.85" },
+  { path: "/knowledge-hub/CMAInterCAA", changefreq: "weekly", priority: "0.85" },
+  { path: "/knowledge-hub/CMAInterFMDA", changefreq: "weekly", priority: "0.85" },
+  { path: "/knowledge-hub/CMAInterMA", changefreq: "weekly", priority: "0.85" },
+];
+
+function resolveRequestOrigin(req: express.Request): string {
+  const envUrl = (process.env.APP_URL || "").trim().replace(/\/+$/, "");
+  if (envUrl && envUrl.startsWith("http")) return envUrl;
+  const host = req.get("x-forwarded-host") || req.get("host");
+  const protoHeader = req.get("x-forwarded-proto");
+  const proto = protoHeader ? protoHeader.split(",")[0].trim() : req.protocol || "https";
+  if (host && !host.includes("localhost") && !host.includes("127.0.0.1")) {
+    return `${proto}://${host}`;
+  }
+  return PUBLISHED_FALLBACK_ORIGIN;
+}
+
+app.get("/sitemap.xml", (req, res) => {
+  const origin = resolveRequestOrigin(req);
+  const today = new Date().toISOString().split("T")[0];
+  const urlsXml = SITEMAP_ROUTES.map(
+    (r) => `  <url>
+    <loc>${origin}${r.path}</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>${r.changefreq}</changefreq>
+    <priority>${r.priority}</priority>
+  </url>`
+  ).join("\n");
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urlsXml}
+</urlset>`;
+
+  res.status(200).setHeader("Content-Type", "application/xml; charset=utf-8").send(xml);
+});
+
+app.get("/robots.txt", (req, res) => {
+  const origin = resolveRequestOrigin(req);
+  const txt = `User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: ${origin}/sitemap.xml
+`;
+  res.status(200).setHeader("Content-Type", "text/plain; charset=utf-8").send(txt);
+});
+
 // Start routing with Vite middleware or static serving
 async function start() {
   const distPath = path.join(process.cwd(), "dist");
+  const indexHtmlPath = path.join(process.cwd(), "index.html");
   const isRunningDevScript =
     process.env.npm_lifecycle_event === "dev" ||
     process.env.NODE_ENV === "development" ||
@@ -1176,18 +1115,45 @@ async function start() {
     (!isRunningDevScript && fs.existsSync(path.join(distPath, "index.html")));
 
   if (!isProduction) {
-    // Development Mode — explicitly disable HMR & internal Vite WS server to prevent socket drops
-    const { createServer: createViteServer } = await import("vite");
-    const vite = await createViteServer({
-      server: {
-        middlewareMode: true,
-        hmr: false,
-        ws: false,
-        watch: null,
-      },
-      appType: "spa",
+    // Development Mode — bind port immediately and warm up Vite middleware asynchronously
+    let viteMiddleware: any = null;
+    const viteReadyPromise = (async () => {
+      const { createServer: createViteServer } = await import("vite");
+      const vite = await createViteServer({
+        server: {
+          middlewareMode: true,
+          hmr: false,
+          ws: false,
+          watch: null,
+        },
+        appType: "spa",
+      });
+      viteMiddleware = vite.middlewares;
+    })().catch((err) => {
+      console.error("[practACE Server] Vite initialization error:", err);
     });
-    app.use(vite.middlewares);
+
+    app.use(async (req, res, next) => {
+      // Respond immediately to root/health probes if Vite is still warming up so startup checks never time out
+      if (
+        !viteMiddleware &&
+        (req.method === "GET" || req.method === "HEAD") &&
+        (req.path === "/" || req.path === "/index.html")
+      ) {
+        try {
+          const rawHtml = fs.readFileSync(indexHtmlPath, "utf8");
+          res.status(200).setHeader("Content-Type", "text/html; charset=utf-8").send(rawHtml);
+          return;
+        } catch {}
+      }
+      if (!viteMiddleware) {
+        await viteReadyPromise;
+      }
+      if (viteMiddleware) {
+        return viteMiddleware(req, res, next);
+      }
+      next();
+    });
   } else {
     // Production Mode
     app.use(express.static(distPath));

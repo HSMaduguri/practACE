@@ -6,6 +6,14 @@ import {
 } from 'lucide-react';
 import { normalizeKey, syncTargetDurationAcrossSystem } from '../utils/taskCompletionSync';
 import { playNotificationChime } from '../utils/audioAlarm';
+import { SUBJECT_COLORS as GLOBAL_SUBJECT_COLORS, SUBJECT_NAMES } from '../types';
+import { useCALevel } from '../data/curriculumLevels';
+import {
+  getClockSlotsStorageKey,
+  getLevelScopedKey,
+  getDefaultSubjectForLevelAndGroup,
+  useCoursePreference
+} from '../utils/levelStorage';
 
 const PIP_POSITION_STORAGE_KEY = 'practca_study_pip_position';
 const PIP_CARD_WIDTH = 350;
@@ -134,6 +142,33 @@ export default function StudyPictureInPicture({
   onReturnToPomodoro,
   isCurrentViewPomodoro = true,
 }: StudyPictureInPictureProps) {
+  const caLevel = useCALevel();
+  const coursePreference = useCoursePreference(caLevel);
+  const defaultLevelSub = useMemo(
+    () => getDefaultSubjectForLevelAndGroup(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
+
+  const readClockSlotsForDate = useCallback(
+    (dateStr: string): string | null => {
+      if (typeof window === 'undefined') return null;
+      const canonical = localStorage.getItem(getClockSlotsStorageKey(dateStr, caLevel));
+      if (canonical) return canonical;
+      if (caLevel === 'final') {
+        return localStorage.getItem(`practca_24h_target_clock_${dateStr}`);
+      }
+      return null;
+    },
+    [caLevel]
+  );
+
+  const subPrefixRegex = useMemo(() => {
+    const escapedCodes = Object.keys(SUBJECT_NAMES).map((code) =>
+      code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    );
+    return new RegExp(`^(${escapedCodes.join('|')})\\s*[-:]\\s*`, 'i');
+  }, []);
+
   // Native Document PiP Window instance
   const [pipWindow, setPipWindow] = useState<Window | null>(null);
   const [isNativePiPActive, setIsNativePiPActive] = useState<boolean>(false);
@@ -184,7 +219,7 @@ export default function StudyPictureInPicture({
         const parsed = JSON.parse(rawTask);
         if (parsed && (parsed.title || parsed.cleanTitle)) return parsed;
       }
-      const rawFlow = localStorage.getItem('practca_target_flow');
+      const rawFlow = localStorage.getItem(getLevelScopedKey('practca_target_flow', caLevel));
       if (rawFlow) {
         const flow = JSON.parse(rawFlow);
         if (Array.isArray(flow)) {
@@ -204,7 +239,7 @@ export default function StudyPictureInPicture({
       }
     } catch (e) {}
     return null;
-  }, [activeFocusTask, syncTick, studySeconds]);
+  }, [activeFocusTask, syncTick, studySeconds, caLevel]);
 
   // Draggable Position State persisted in localStorage
   const [pipPosition, setPipPosition] = useState<PipPosition | null>(() => loadSavedPipPosition());
@@ -313,7 +348,7 @@ export default function StudyPictureInPicture({
         localStorage.getItem('practca_selected_clock_date') ||
         resolvedFocusTask.dueDate ||
         getTodayDateString();
-      const rawClock = localStorage.getItem(`practca_24h_target_clock_${dateStr}`);
+      const rawClock = readClockSlotsForDate(dateStr);
       if (!rawClock) return null;
       const parsedClock = JSON.parse(rawClock);
       if (!Array.isArray(parsedClock) || parsedClock.length === 0) return null;
@@ -342,7 +377,7 @@ export default function StudyPictureInPicture({
       }
     } catch (e) {}
     return null;
-  }, [matchingClockSlot, resolvedFocusTask, syncTick]);
+  }, [matchingClockSlot, resolvedFocusTask, syncTick, readClockSlotsForDate]);
 
   // Resolve target elapsed info from props or compute exact Grind Clock accumulated time (priorLoggedSecs + live studySeconds)
   const resolvedElapsedInfo = useMemo(() => {
@@ -351,7 +386,7 @@ export default function StudyPictureInPicture({
 
     const clean = ((resolvedFocusTask as any).cleanTitle || resolvedFocusTask.title || '').trim().toLowerCase();
     const rawTitle = (resolvedFocusTask.title || '').trim().toLowerCase();
-    const bareTitle = clean.replace(/^(afm|fr|audit|dt|idt|ibs)\s*[-:]\s*/i, '').trim();
+    const bareTitle = clean.replace(subPrefixRegex, '').trim();
     const chap = (resolvedFocusTask.chapterName || '').trim().toLowerCase();
     const id = (resolvedFocusTask as any).id;
     const stableId = `active_focus_task_${(resolvedFocusTask.title || '').toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
@@ -417,7 +452,7 @@ export default function StudyPictureInPicture({
     // Consolidate planned minutes from 24-hour target clock slots for clockDate
     let clockTargetMinutes: number | undefined = undefined;
     try {
-      const rawClock = localStorage.getItem(`practca_24h_target_clock_${clockDate}`);
+      const rawClock = readClockSlotsForDate(clockDate);
       if (rawClock) {
         const parsedClock = JSON.parse(rawClock);
         if (Array.isArray(parsedClock) && parsedClock.length > 0) {
@@ -490,16 +525,30 @@ export default function StudyPictureInPicture({
       diffMinutes,
       percent,
     };
-  }, [activeFocusTaskElapsedInfo, resolvedFocusTask, resolvedClockSlot, activeMode, studySeconds, syncTick]);
+  }, [activeFocusTaskElapsedInfo, resolvedFocusTask, resolvedClockSlot, activeMode, studySeconds, syncTick, readClockSlotsForDate, subPrefixRegex]);
 
   // Subject color resolution
-  const subCode = (
+  const rawSubCode = (
     resolvedFocusTask?.subjectCode ||
     resolvedClockSlot?.subjectCode ||
     (typeof window !== 'undefined' ? localStorage.getItem('practca_pomo_subject') : null) ||
-    'AFM'
-  ).toUpperCase();
-  const subColors = SUBJECT_COLORS[subCode] || SUBJECT_COLORS.AFM;
+    defaultLevelSub
+  );
+  const matchedGlobalKey = Object.keys(GLOBAL_SUBJECT_COLORS).find(
+    (k) => k.toLowerCase() === String(rawSubCode || '').toLowerCase()
+  );
+  const subCode = (matchedGlobalKey || rawSubCode || defaultLevelSub).toUpperCase();
+  const matchedGlobalColors = matchedGlobalKey
+    ? GLOBAL_SUBJECT_COLORS[matchedGlobalKey as keyof typeof GLOBAL_SUBJECT_COLORS]
+    : undefined;
+  const subColors = matchedGlobalColors
+    ? {
+        text: matchedGlobalColors.text,
+        bg: matchedGlobalColors.bg,
+        border: matchedGlobalColors.border,
+        colorCode: matchedGlobalColors.colorCode
+      }
+    : (SUBJECT_COLORS[subCode] || SUBJECT_COLORS[defaultLevelSub.toUpperCase()] || SUBJECT_COLORS.AFM);
 
   // Resolved slot times & target durations
   const slotWindowStr = useMemo(() => {

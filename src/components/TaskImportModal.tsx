@@ -10,9 +10,18 @@ import {
   Plus,
   Trash2
 } from 'lucide-react';
-import { SubjectId } from '../types';
+import {
+  SubjectId,
+  FOUNDATION_SUBJECT_IDS,
+  INTERMEDIATE_SUBJECT_IDS,
+  FINAL_SUBJECT_IDS,
+  CMA_FOUNDATION_SUBJECT_IDS,
+  CMA_INTERMEDIATE_SUBJECT_IDS,
+  CMA_FINAL_SUBJECT_IDS
+} from '../types';
 import { ModalPortal } from './ModalPortal';
 import { useCALevel, getActiveCALevel, getLevelConfig, getLevelSubjectIds } from '../data/curriculumLevels';
+import { useCoursePreference } from '../utils/levelStorage';
 import { SUBJECT_CHAPTERS, getCanonicalChapterKey } from './RevisionPlanner';
 
 export interface TemplateTaskItemInput {
@@ -68,9 +77,12 @@ export interface TaskImportModalProps {
 }
 
 const ALL_VALID_SUBJECTS: SubjectId[] = [
-  'Accounts', 'Law', 'MathStats', 'Econ',
-  'AdvAcc', 'CorpLaw', 'Tax', 'Cost', 'AuditInter', 'FMSM',
-  'FR', 'AFM', 'Audit', 'DT', 'IDT', 'IBS'
+  ...FOUNDATION_SUBJECT_IDS,
+  ...INTERMEDIATE_SUBJECT_IDS,
+  ...FINAL_SUBJECT_IDS,
+  ...CMA_FOUNDATION_SUBJECT_IDS,
+  ...CMA_INTERMEDIATE_SUBJECT_IDS,
+  ...CMA_FINAL_SUBJECT_IDS
 ];
 
 export const STAGE_SELECT_OPTIONS: ('General' | 'Revision' | 'Final Revision')[] = [
@@ -704,7 +716,8 @@ export default function TaskImportModal({
   onImportTasks
 }: TaskImportModalProps) {
   const caLevel = useCALevel();
-  const VALID_SUBJECTS = getLevelSubjectIds(caLevel);
+  const coursePreference = useCoursePreference(caLevel);
+  const VALID_SUBJECTS = useMemo(() => getLevelSubjectIds(caLevel), [caLevel, coursePreference]);
   const defaultLevelSub = VALID_SUBJECTS[0] || 'FR';
 
   const [rows, setRows] = useState<StrictScheduleRow[]>(() =>
@@ -715,6 +728,16 @@ export default function TaskImportModal({
       stage: 'Revision'
     }))
   );
+
+  useEffect(() => {
+    setRows((prev) =>
+      prev.map((r) =>
+        VALID_SUBJECTS.includes(r.subjectCode)
+          ? r
+          : { ...r, subjectCode: defaultLevelSub, chapterName: '' }
+      )
+    );
+  }, [VALID_SUBJECTS, defaultLevelSub]);
   const [rowsToAddCount, setRowsToAddCount] = useState<number>(1);
 
   const [skipDuplicates, setSkipDuplicates] = useState<boolean>(true);

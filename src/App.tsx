@@ -7,9 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import Header from './components/Header';
 import BrandMark from './components/BrandMark';
-import BrandFooter from './components/BrandFooter';
-const logoImg = '/assets/aistudio/practCA_Logo_photo_e935f99f.png';
-const brandMarkImg = '/assets/aistudio/practCA_Logo_3008a4f9.png';
+import BrandFooter, { AppViewKey, VIEW_TO_PATH, PATH_TO_VIEW, VIEW_TITLES } from './components/BrandFooter';
 import Dashboard from './components/Dashboard';
 import SubjectView from './components/SubjectView';
 import TasksPlanner from './components/TasksPlanner';
@@ -69,6 +67,7 @@ import ShareStudyProgressModal from './components/ShareStudyProgressModal';
 import { SubjectId, PracticeAttempt, BookmarkedSection, BookmarkedQuestion, FocusSession, RevisionCycleKey, ScheduledPracticeSessionRecord } from './types';
 import ProfileView from './components/ProfileView';
 import HomeView from './components/HomeView';
+import CourseLevelOnboardingModal from './components/CourseLevelOnboardingModal';
 import ScheduledPracticeQuestionModal from './components/ScheduledPracticeQuestionModal';
 import TimedPracticeNotificationModal from './components/TimedPracticeNotificationModal';
 import {
@@ -96,12 +95,13 @@ import {
   clearExamAttemptSchedule
 } from './utils/taskCompletionSync';
 import { resolveActiveExamSchedule, syncLmrAutoTriggerForActiveWindow } from './components/LmrSprintBoard';
-import { CALevel, CA_CURRICULUM_LEVELS, getSelectedCALevel, setSelectedCALevel, getLevelSubjectIds, getDefaultSubjectForLevel, isValidCALevelValue, isFoundationLevel } from './data/curriculumLevels';
-import { getLevelScopedKey, getFirestoreSubcollectionName, getUserDocExamDateField, getUserDocDailyGoalField, getAttemptsForLevel, getDefaultAttemptDateForLevel } from './utils/levelStorage';
+import { CALevel, CourseStream, CA_CURRICULUM_LEVELS, LEVEL_STORAGE_KEY, getSelectedCALevel, setSelectedCALevel, getLevelSubjectIds, getDefaultSubjectForLevel, isValidCALevelValue, isFoundationLevel, hasExplicitCourseLevelSelection, setCourseLevelConfirmed, clearCourseLevelSelection, useHasCourseLevelSelected } from './data/curriculumLevels';
+import { ALL_CA_LEVELS, getLevelScopedKey, getFirestoreSubcollectionName, getLevelFirestoreDocId, getUserDocExamDateField, getUserDocDailyGoalField, getAttemptsForLevel, getSelectedCoursePreference, setSelectedCoursePreference, getShortGroupLabelForLevel, normalizeCoursePreferenceForLevel, switchWorkspaceCALevel } from './utils/levelStorage';
+import { hydrateAllUserDataFromFirestore, migrateAllLevelsLocalDataToFirestore, registerAutoCloudSyncListeners, syncAllUserDataToFirestore } from './utils/userDataCloudSync';
 import { playPowerNapAlarm, stopPowerNapAlarm, testPowerNapAlarmSound } from './utils/audioAlarm';
-import { User, onAuthStateChanged, signOut, GoogleAuthProvider, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
+import { User, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
 import { collection, doc, setDoc, deleteDoc, onSnapshot, getDocs, getDoc, query, where } from 'firebase/firestore';
-import { auth, googleProvider, signInWithPopup, db, handleFirestoreError, OperationType, setGoogleAccessToken, getSimpleUsername } from './lib/firebase';
+import { auth, googleProvider, signInWithPopup, db, handleFirestoreError, OperationType, getSimpleUsername, getOrCreateGuestUsername, clearGuestIdentityCache, ensureDefaultUsernameRegistered } from './lib/firebase';
 
 const calculateTimeLeft = (targetDateStr: string) => {
   if (!targetDateStr) return null;
@@ -187,14 +187,35 @@ const playHydrationSound = (enabled: boolean = true) => {
   }
 };
 
+function parseUrlRoute(pathname: string): { view: AppViewKey; subjectId: SubjectId | null } {
+  const cleanPath = (pathname || '/').replace(/\/+$/, '') || '/';
+  if (PATH_TO_VIEW[cleanPath]) {
+    return { view: PATH_TO_VIEW[cleanPath], subjectId: null };
+  }
+  const segments = cleanPath.split('/').filter(Boolean);
+  if (segments.length >= 2) {
+    const baseSlug = `/${segments[0]}`;
+    const mappedView = PATH_TO_VIEW[baseSlug];
+    if (mappedView) {
+      return { view: mappedView, subjectId: segments[1] as SubjectId };
+    }
+  }
+  return { view: 'home', subjectId: null };
+}
+
 export default function App() {
-  const [currentView, setView] = useState<'home' | 'dashboard' | 'subjects' | 'tasks' | 'revision' | 'pastpapers' | 'practice' | 'wellbeing' | 'profile' | 'peers' | 'pomodora' | 'references'>(() => {
+  const initialRoute = React.useMemo(() => {
+    if (typeof window === 'undefined') return { view: 'home' as AppViewKey, subjectId: null };
+    return parseUrlRoute(window.location.pathname);
+  }, []);
+
+  const [currentView, setView] = useState<AppViewKey>(() => {
     try {
       if (localStorage.getItem('practca_active_mock_test')) {
         return 'pomodora';
       }
     } catch (e) {}
-    return 'home';
+    return initialRoute.view;
   });
   const [activeFocusTask, setActiveFocusTask] = useState<{
     id?: string;
@@ -245,12 +266,14 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleEscClose);
   }, [isNavOverlayOpen]);
 
-  const [selectedSubjectId, setSelectedSubjectId] = useState<SubjectId | null>(null);
-  const [selectedPastPaperSubjectId, setSelectedPastPaperSubjectId] = useState<SubjectId | null>(null);
-  const [selectedPracticeSubjectId, setSelectedPracticeSubjectId] = useState<SubjectId | null>(null);
-  const [selectedRevisionReferenceSubjectId, setSelectedRevisionReferenceSubjectId] = useState<SubjectId | null>(null);
+  const [selectedSubjectId, setSelectedSubjectId] = useState<SubjectId | null>(initialRoute.subjectId);
+  const [selectedPastPaperSubjectId, setSelectedPastPaperSubjectId] = useState<SubjectId | null>(initialRoute.subjectId);
+  const [selectedPracticeSubjectId, setSelectedPracticeSubjectId] = useState<SubjectId | null>(initialRoute.subjectId);
+  const [selectedRevisionReferenceSubjectId, setSelectedRevisionReferenceSubjectId] = useState<SubjectId | null>(initialRoute.subjectId);
   const [lastLibraryPillar, setLastLibraryPillar] = useState<StudyVaultTabId>('subjects');
   const [hubQuickReviewActive, setHubQuickReviewActive] = useState<boolean>(false);
+  const isHandlingPopStateRef = React.useRef<boolean>(false);
+  const hasSeededHistoryGuardRef = React.useRef<boolean>(false);
 
   const syncLibrarySubject = (rawSubId: string | SubjectId | null) => {
     if (!rawSubId) {
@@ -291,7 +314,101 @@ export default function App() {
     }
   }, [currentView]);
 
-  const [darkMode, setDarkMode] = useState<boolean>(true);
+  // Seed initial history baseline so mobile/desktop Back button steps back to Home instead of closing the published app
+  useEffect(() => {
+    if (typeof window === 'undefined' || hasSeededHistoryGuardRef.current) return;
+    hasSeededHistoryGuardRef.current = true;
+    try {
+      const currentPath = window.location.pathname || '/';
+      if (currentPath !== '/') {
+        window.history.replaceState({ view: 'home', subjectId: null, isRootGuard: true }, '', '/');
+        if (initialRoute.subjectId) {
+          const baseViewPath = VIEW_TO_PATH[initialRoute.view] || '/';
+          window.history.pushState({ view: initialRoute.view, subjectId: null }, '', baseViewPath);
+        }
+        window.history.pushState(
+          { view: initialRoute.view, subjectId: initialRoute.subjectId },
+          '',
+          currentPath
+        );
+      } else {
+        window.history.replaceState({ view: 'home', subjectId: null, isRootGuard: true }, '', '/');
+      }
+    } catch (e) {}
+  }, [initialRoute]);
+
+  // Push clean URLs on view or subject change and update document.title
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const isLibraryView =
+      currentView === 'practice' ||
+      currentView === 'subjects' ||
+      currentView === 'references' ||
+      currentView === 'pastpapers';
+    const activeSub = isLibraryView
+      ? currentView === 'practice'
+        ? selectedPracticeSubjectId || selectedSubjectId
+        : currentView === 'subjects'
+          ? selectedSubjectId
+          : currentView === 'references'
+            ? selectedRevisionReferenceSubjectId || selectedSubjectId
+            : selectedPastPaperSubjectId || selectedSubjectId
+      : null;
+
+    const basePath = VIEW_TO_PATH[currentView] || '/';
+    const targetPath = isLibraryView && activeSub ? `${basePath}/${activeSub}` : basePath;
+
+    const baseTitle = VIEW_TITLES[currentView] || 'practACE';
+    document.title = activeSub ? `${activeSub} · ${baseTitle}` : baseTitle;
+
+    if (isHandlingPopStateRef.current) {
+      isHandlingPopStateRef.current = false;
+      return;
+    }
+
+    try {
+      if (window.location.pathname !== targetPath) {
+        // If jumping directly from a non-library view into a specific subject, push the parent view first so Back goes Subject -> Arena -> Home
+        if (isLibraryView && activeSub && !window.location.pathname.startsWith(basePath)) {
+          window.history.pushState({ view: currentView, subjectId: null }, '', basePath);
+        }
+        window.history.pushState({ view: currentView, subjectId: activeSub || null }, '', targetPath);
+      }
+    } catch (e) {}
+  }, [
+    currentView,
+    selectedSubjectId,
+    selectedPracticeSubjectId,
+    selectedRevisionReferenceSubjectId,
+    selectedPastPaperSubjectId
+  ]);
+
+  // Handle browser/mobile Back & Forward buttons (popstate)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = (event: PopStateEvent) => {
+      isHandlingPopStateRef.current = true;
+      const state = event.state as { view?: AppViewKey; subjectId?: SubjectId | null } | null;
+      if (state && state.view) {
+        setView(state.view);
+        syncLibrarySubject(state.subjectId || null);
+      } else {
+        const parsed = parseUrlRoute(window.location.pathname);
+        setView(parsed.view);
+        syncLibrarySubject(parsed.subjectId);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('practca_theme') !== 'light';
+    } catch {
+      return true;
+    }
+  });
   const [practiceAttempts, setPracticeAttempts] = useState<PracticeAttempt[]>(() => {
     const stored = localStorage.getItem(getLevelScopedKey('practca_practice_attempts')) || localStorage.getItem(getLevelScopedKey('cavault_practice_attempts'));
     return stored ? JSON.parse(stored) : [];
@@ -443,7 +560,8 @@ export default function App() {
     if (localStorage.getItem(getLevelScopedKey('practca_exam_attempt_cleared')) === 'true') {
       return '';
     }
-    return localStorage.getItem(getLevelScopedKey('practca_exam_date')) || getDefaultAttemptDateForLevel();
+    const stored = localStorage.getItem(getLevelScopedKey('practca_exam_date'));
+    return stored && /^\d{4}-\d{2}-\d{2}$/.test(stored) ? stored : '';
   });
   const [timeLeft, setTimeLeft] = useState(() => calculateTimeLeft(examDate));
   const [showExamModal, setShowExamModal] = useState<boolean>(false);
@@ -461,6 +579,8 @@ export default function App() {
         const storedExam = localStorage.getItem(getLevelScopedKey('practca_exam_date'));
         if (storedExam && /^\d{4}-\d{2}-\d{2}$/.test(storedExam)) {
           setExamDate(prev => (prev !== storedExam ? storedExam : prev));
+        } else {
+          setExamDate(prev => (prev !== '' ? '' : prev));
         }
       }
       setMilestoneSyncTick(t => t + 1);
@@ -483,7 +603,11 @@ export default function App() {
   }, []);
 
   // CA Curriculum Tier & Level Sync
+  const hasCourseLevelSelected = useHasCourseLevelSelected();
   const [caLevel, setCaLevel] = useState<CALevel>(() => getSelectedCALevel());
+  const [coursePreference, setCoursePreference] = useState<string>(() =>
+    getSelectedCoursePreference(getSelectedCALevel())
+  );
   const [showLevelMenu, setShowLevelMenu] = useState<boolean>(false);
 
   // 1-Click Auto-Sync Notification State
@@ -499,12 +623,14 @@ export default function App() {
     const handleLevelChange = (e: any) => {
       const nextLvl: CALevel = e.detail?.level || getSelectedCALevel();
       setCaLevel(nextLvl);
+      setCoursePreference(getSelectedCoursePreference(nextLvl));
       syncLibrarySubject(null);
       try {
         const isCleared = localStorage.getItem(getLevelScopedKey('practca_exam_attempt_cleared', nextLvl)) === 'true';
+        const storedRaw = localStorage.getItem(getLevelScopedKey('practca_exam_date', nextLvl));
         const storedExam = isCleared
           ? ''
-          : (localStorage.getItem(getLevelScopedKey('practca_exam_date', nextLvl)) || getDefaultAttemptDateForLevel(nextLvl));
+          : (storedRaw && /^\d{4}-\d{2}-\d{2}$/.test(storedRaw) ? storedRaw : '');
         setExamDate(storedExam);
         const storedGoal = localStorage.getItem(getLevelScopedKey('practca_daily_goal', nextLvl));
         setDailyGoalMinutes(storedGoal ? parseInt(storedGoal, 10) : 120);
@@ -521,8 +647,21 @@ export default function App() {
       } catch (err) {}
       setMilestoneSyncTick(t => t + 1);
     };
+    const handleCoursePrefUpdate = (e: any) => {
+      const activeLvl: CALevel = e.detail?.level || getSelectedCALevel();
+      const nextPref = e.detail?.coursePreference
+        ? normalizeCoursePreferenceForLevel(e.detail.coursePreference, activeLvl)
+        : getSelectedCoursePreference(activeLvl);
+      setCoursePreference(nextPref);
+    };
     window.addEventListener('practca_level_changed', handleLevelChange);
-    return () => window.removeEventListener('practca_level_changed', handleLevelChange);
+    window.addEventListener('practca_ca_level_changed', handleLevelChange);
+    window.addEventListener('practca_course_preference_updated', handleCoursePrefUpdate);
+    return () => {
+      window.removeEventListener('practca_level_changed', handleLevelChange);
+      window.removeEventListener('practca_ca_level_changed', handleLevelChange);
+      window.removeEventListener('practca_course_preference_updated', handleCoursePrefUpdate);
+    };
   }, []);
 
   useEffect(() => {
@@ -1685,15 +1824,21 @@ export default function App() {
     };
   }, []);
 
-  // Custom Authentication Modal States
+  // Custom Authentication Modal & Course/Level Onboarding States
+  const GUEST_COURSE_LEVEL_CONFIRMED_KEY = 'practca_course_level_confirmed';
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
-  const [authModalMode, setAuthModalMode] = useState<'signin' | 'signup' | 'verify' | 'forgot' | 'reset'>('signup');
+  const [authModalMode, setAuthModalMode] = useState<'signin' | 'signup' | 'verify' | 'forgot' | 'reset'>('signin');
+  const [showCourseLevelOnboarding, setShowCourseLevelOnboarding] = useState<boolean>(false);
+  const [onboardingFirstTimeUser, setOnboardingFirstTimeUser] = useState<boolean>(false);
+  const [isSavingOnboarding, setIsSavingOnboarding] = useState<boolean>(false);
+  const awaitingAuthOnboardingRef = React.useRef<boolean>(false);
   const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string>('');
   const [pendingVerifyName, setPendingVerifyName] = useState<string>('');
   const [pendingVerifyUid, setPendingVerifyUid] = useState<string>('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSuccessMessage, setAuthSuccessMessage] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState<boolean>(false);
+  const [isSigningOut, setIsSigningOut] = useState<boolean>(false);
 
   // Form Inputs for Auth Portal
   const [authNameInput, setAuthNameInput] = useState<string>('');
@@ -1780,13 +1925,15 @@ export default function App() {
 
   // Monitor user Authentication session
   useEffect(() => {
-    // 1. Initial state check from localStorage (synchronous fallback)
+    // 1. Initial state check from localStorage (synchronous fallback, excluding stale guest placeholders)
     const stored = localStorage.getItem('practca_custom_user');
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
-        if (parsed && parsed.uid) {
+        if (parsed && parsed.uid && !parsed.isGuest && parsed.uid !== 'guest_user') {
           setCurrentUser(parsed);
+        } else {
+          localStorage.removeItem('practca_custom_user');
         }
       } catch (e) {
         console.error("Failed to parse custom user:", e);
@@ -1802,7 +1949,9 @@ export default function App() {
           displayName: user.displayName || user.email?.split('@')[0] || 'Student',
           emailVerified: true,
           emote: '👨‍🎓',
+          caLevel: getSelectedCALevel() as CALevel,
           coursePreference: 'Both Groups',
+          courseLevelSelected: false as boolean,
           motto: 'Focused on CA Final success!',
           examDate: '',
           dailyGoalMinutes: 0,
@@ -1829,38 +1978,95 @@ export default function App() {
         }
 
         // Also fetch from Firestore user document to synchronize full profile config
+        let userNeedsOnboarding = false;
         try {
           const userDocRef = doc(db, 'users', user.uid);
           const docSnap = await getDoc(userDocRef);
           if (docSnap.exists()) {
             const d = docSnap.data();
+            const hasSavedCourseLevel = Boolean(
+              isValidCALevelValue(d.caLevel) && d.courseLevelSelected !== false
+            );
+            if (hasSavedCourseLevel) {
+              awaitingAuthOnboardingRef.current = false;
+              setSelectedCALevel(d.caLevel as CALevel);
+              setCourseLevelConfirmed(true);
+            } else {
+              userNeedsOnboarding = true;
+            }
             mergedUser = {
               ...mergedUser,
               displayName: d.displayName || mergedUser.displayName,
               emote: d.emote || mergedUser.emote,
-              coursePreference: d.coursePreference || mergedUser.coursePreference,
+              caLevel: isValidCALevelValue(d.caLevel) ? d.caLevel : mergedUser.caLevel,
+              courseLevelSelected: hasSavedCourseLevel,
+              coursePreference: normalizeCoursePreferenceForLevel(
+                d.coursePreference || mergedUser.coursePreference,
+                isValidCALevelValue(d.caLevel) ? d.caLevel : getSelectedCALevel()
+              ),
               motto: d.motto || mergedUser.motto,
               examDate: d.examDate || mergedUser.examDate,
               dailyGoalMinutes: d.dailyGoalMinutes !== undefined ? d.dailyGoalMinutes : mergedUser.dailyGoalMinutes,
               studyStatus: d.studyStatus || mergedUser.studyStatus,
               hydrationSoundEnabled: d.hydrationSoundEnabled !== undefined ? d.hydrationSoundEnabled : mergedUser.hydrationSoundEnabled
             };
+            if (isValidCALevelValue(d.caLevel) && d.caLevel !== getSelectedCALevel()) {
+              setSelectedCALevel(d.caLevel);
+            }
             if (d.hydrationSoundEnabled !== undefined) {
               setHydrationSoundEnabled(d.hydrationSoundEnabled);
               localStorage.setItem('practca_hydration_sound_enabled', String(d.hydrationSoundEnabled));
             }
+          } else {
+            userNeedsOnboarding = true;
+            mergedUser = {
+              ...mergedUser,
+              courseLevelSelected: false,
+            };
           }
         } catch (fsErr) {
           console.warn("Firestore profile fetch offline/deferred on auth change:", fsErr);
         }
 
+        const syncedLevel = getSelectedCALevel();
+        const syncedPref = normalizeCoursePreferenceForLevel(mergedUser.coursePreference, syncedLevel);
+        mergedUser.coursePreference = syncedPref;
+        setCoursePreference(syncedPref);
+        try {
+          localStorage.setItem(getLevelScopedKey('practca_course_preference', syncedLevel), syncedPref);
+        } catch {}
+
         localStorage.setItem('practca_custom_user', JSON.stringify(mergedUser));
         setCurrentUser(mergedUser);
+
+        if (userNeedsOnboarding) {
+          clearCourseLevelSelection();
+          let skippedThisSession = false;
+          try {
+            skippedThisSession = sessionStorage.getItem(`practca_onboarding_skipped_${user.uid}`) === 'true';
+          } catch {}
+          if (!skippedThisSession) {
+            awaitingAuthOnboardingRef.current = true;
+            setOnboardingFirstTimeUser(true);
+            setShowCourseLevelOnboarding(true);
+          }
+        }
       } else {
-        // Keep custom user if loaded, otherwise set null
+        // Keep real custom user if loaded, otherwise clear guest placeholders & set null
         const isCustomNow = localStorage.getItem('practca_custom_user');
         if (!isCustomNow) {
           setCurrentUser(null);
+        } else {
+          try {
+            const parsedCustom = JSON.parse(isCustomNow);
+            if (!parsedCustom || parsedCustom.isGuest || parsedCustom.uid === 'guest_user') {
+              localStorage.removeItem('practca_custom_user');
+              setCurrentUser(null);
+            }
+          } catch {
+            localStorage.removeItem('practca_custom_user');
+            setCurrentUser(null);
+          }
         }
       }
       setAuthLoading(false);
@@ -1952,11 +2158,26 @@ export default function App() {
           if (typeof data.darkMode === 'boolean') {
             setDarkMode(data.darkMode);
           }
-          // Synchronize CA/CMA level if updated in cloud
+          // Synchronize CA/CMA level & target group classification if updated in cloud
+          const resolvedCloudLevel: CALevel =
+            data.caLevel && isValidCALevelValue(data.caLevel) ? data.caLevel : getSelectedCALevel();
           if (data.caLevel && isValidCALevelValue(data.caLevel)) {
             if (data.caLevel !== getSelectedCALevel()) {
               setSelectedCALevel(data.caLevel);
             }
+          }
+          if (data.coursePreference) {
+            const normalizedCloudPref = normalizeCoursePreferenceForLevel(
+              data.coursePreference,
+              resolvedCloudLevel
+            );
+            setCoursePreference(normalizedCloudPref);
+            try {
+              const prefKey = getLevelScopedKey('practca_course_preference', resolvedCloudLevel);
+              if (localStorage.getItem(prefKey) !== normalizedCloudPref) {
+                setSelectedCoursePreference(normalizedCloudPref, resolvedCloudLevel);
+              }
+            } catch {}
           }
           // Synchronize target exam date and focus goal for active CA level
           const examField = getUserDocExamDateField(caLevel);
@@ -2068,7 +2289,11 @@ export default function App() {
               displayName: data.displayName || prevUser.displayName || '',
               phone: data.phone || prevUser.phone || '',
               motto: data.motto || prevUser.motto || '',
-              coursePreference: data.coursePreference || prevUser.coursePreference || 'Both Groups',
+              caLevel: resolvedCloudLevel,
+              coursePreference: normalizeCoursePreferenceForLevel(
+                data.coursePreference || prevUser.coursePreference || 'Both Groups',
+                resolvedCloudLevel
+              ),
               emote: data.emote || prevUser.emote || '👨‍🎓',
               studyStatus: data.studyStatus || prevUser.studyStatus || 'Offline',
               studentHandle: resolvedHandle.replace(/^@+/, '').toLowerCase(),
@@ -2114,12 +2339,12 @@ export default function App() {
     };
   }, [currentUser?.uid, auth.currentUser, caLevel]);
 
-  // Migrate offline/local Guest progress automatically upon Login
+  // Migrate offline/local Guest progress automatically upon Login & hydrate full workspace from Firestore
   useEffect(() => {
     if (!currentUser || currentUser.isGuest || currentUser.uid === 'guest_user' || !auth.currentUser) return;
 
+    let isCancelled = false;
     const syncLocalToFirestore = async () => {
-      // Migrate theme configuration first without overwriting custom studentHandle
       const userDocRef = doc(db, 'users', currentUser.uid);
       try {
         const payload: Record<string, any> = {
@@ -2129,6 +2354,12 @@ export default function App() {
           email: currentUser.email || '',
           updatedAt: new Date().toISOString()
         };
+        if (currentUser.courseLevelSelected !== false && !awaitingAuthOnboardingRef.current) {
+          payload.caLevel = caLevel;
+        }
+        if (currentUser.displayName) {
+          payload.displayName = String(currentUser.displayName).substring(0, 200);
+        }
         if (currentUser.studentHandle) {
           payload.studentHandle = String(currentUser.studentHandle).replace(/^@+/, '').toLowerCase();
         }
@@ -2140,233 +2371,257 @@ export default function App() {
         console.error("Migration error for user theme: ", err);
       }
 
-      const localAttemptsStr = localStorage.getItem('practca_practice_attempts') || localStorage.getItem('cavault_practice_attempts');
-      if (localAttemptsStr) {
-        try {
-          const localAttempts: PracticeAttempt[] = JSON.parse(localAttemptsStr);
-          if (localAttempts.length > 0) {
-            const validSubjects = ['AFM', 'FR', 'Audit', 'DT', 'IDT', 'IBS'];
-            for (const att of localAttempts) {
-              const cleanId = `att_${att.questionId}_${new Date(att.timestamp).getTime()}`.replace(/[^a-zA-Z0-9_]/g, '_');
-              const subId = validSubjects.includes(att.subjectId) ? att.subjectId : ('AFM' as any);
-              await setDoc(doc(db, 'users', currentUser.uid, 'practiceAttempts', cleanId), {
-                questionId: att.questionId || 'unknown',
-                subjectId: subId,
-                chapterName: att.chapterName ? att.chapterName.substring(0, 190) : 'General',
-                isCorrect: Boolean(att.isCorrect),
-                timestamp: att.timestamp || new Date().toISOString()
-              });
-            }
-            localStorage.removeItem('practca_practice_attempts');
-            localStorage.removeItem('cavault_practice_attempts');
-          }
-        } catch (err) {
-          console.error("Migration error for practice attempts: ", err);
-          handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/practiceAttempts`);
-        }
-      }
+      for (const lvl of ALL_CA_LEVELS) {
+        if (isCancelled) return;
+        const validSubjects = getLevelSubjectIds(lvl, true);
+        const fallbackSub = getDefaultSubjectForLevel(lvl, true);
 
-      const localBooksStr = localStorage.getItem('practca_bookmarked_sections') || localStorage.getItem('cavault_bookmarked_sections');
-      if (localBooksStr) {
-        try {
-          const localBooks: BookmarkedSection[] = JSON.parse(localBooksStr);
-          if (localBooks.length > 0) {
-            const validSubjects = ['AFM', 'FR', 'Audit', 'DT', 'IDT', 'IBS'];
-            for (const book of localBooks) {
-              const cleanId = `book_${book.subjectId}_${book.number}`.replace(/[^a-zA-Z0-9_]/g, '_');
-              const subId = validSubjects.includes(book.subjectId) ? book.subjectId : ('AFM' as any);
-              await setDoc(doc(db, 'users', currentUser.uid, 'bookmarkedSections', cleanId), {
-                subjectId: subId,
-                number: book.number || '0',
-                heading: book.heading ? book.heading.substring(0, 240) : 'General',
-                purpose: book.purpose ? book.purpose.substring(0, 1900) : 'Notes'
-              });
-            }
-            localStorage.removeItem('practca_bookmarked_sections');
-            localStorage.removeItem('cavault_bookmarked_sections');
-          }
-        } catch (err) {
-          console.error("Migration error for bookmarked sections: ", err);
-          handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/bookmarkedSections`);
-        }
-      }
-
-      // Migrate Revision Planner local offline data
-      const subjectIds: SubjectId[] = ['AFM', 'FR', 'Audit', 'DT', 'IDT', 'IBS'];
-      for (const subId of subjectIds) {
-        const localKeyNew = `practca_revision_planner_${subId}`;
-        const localKeyOld = `cavault_revision_planner_${subId}`;
-        const stored = localStorage.getItem(localKeyNew) || localStorage.getItem(localKeyOld);
-        if (stored) {
+        // 1. Practice Attempts
+        const localAttemptsStr =
+          localStorage.getItem(getLevelScopedKey('practca_practice_attempts', lvl)) ||
+          (lvl === 'final' ? localStorage.getItem('cavault_practice_attempts') : null);
+        if (localAttemptsStr) {
           try {
-            const parsed = JSON.parse(stored);
-            if (parsed.revisionsCount || parsed.chapters) {
-              const docRef = doc(db, 'users', currentUser.uid, 'revisionPlanner', subId);
-              await setDoc(docRef, {
-                subjectId: subId,
-                revisionsCount: parsed.revisionsCount || 2,
-                chapters: parsed.chapters || {},
-                updatedAt: new Date().toISOString()
-              });
-              localStorage.removeItem(localKeyNew);
-              localStorage.removeItem(localKeyOld);
+            const localAttempts: PracticeAttempt[] = JSON.parse(localAttemptsStr);
+            if (Array.isArray(localAttempts) && localAttempts.length > 0) {
+              const attemptsSubcol = getFirestoreSubcollectionName('practiceAttempts', lvl);
+              for (const att of localAttempts) {
+                const tsMs = att.timestamp ? new Date(att.timestamp).getTime() || Date.now() : Date.now();
+                const cleanId = `att_${att.questionId}_${tsMs}`.replace(/[^a-zA-Z0-9_]/g, '_').substring(0, 128);
+                const subId = validSubjects.includes(att.subjectId) ? att.subjectId : fallbackSub;
+                await setDoc(doc(db, 'users', currentUser.uid, attemptsSubcol, cleanId), {
+                  questionId: String(att.questionId || 'unknown').substring(0, 128),
+                  subjectId: subId,
+                  chapterName: att.chapterName ? att.chapterName.substring(0, 190) : 'General',
+                  isCorrect: Boolean(att.isCorrect),
+                  timestamp: att.timestamp || new Date().toISOString()
+                }, { merge: true });
+              }
+              if (lvl === 'final') localStorage.removeItem('cavault_practice_attempts');
             }
           } catch (err) {
-            console.error(`Migration error for revision planner ${subId}: `, err);
-            handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/revisionPlanner/${subId}`);
+            handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/practiceAttempts`);
+          }
+        }
+
+        // 2. Bookmarked Sections
+        const localBooksStr =
+          localStorage.getItem(getLevelScopedKey('practca_bookmarked_sections', lvl)) ||
+          (lvl === 'final' ? localStorage.getItem('cavault_bookmarked_sections') : null);
+        if (localBooksStr) {
+          try {
+            const localBooks: BookmarkedSection[] = JSON.parse(localBooksStr);
+            if (Array.isArray(localBooks) && localBooks.length > 0) {
+              const booksSubcol = getFirestoreSubcollectionName('bookmarkedSections', lvl);
+              for (const book of localBooks) {
+                const cleanId = `book_${book.subjectId}_${book.number}`.replace(/[^a-zA-Z0-9_]/g, '_').substring(0, 128);
+                const subId = validSubjects.includes(book.subjectId) ? book.subjectId : fallbackSub;
+                await setDoc(doc(db, 'users', currentUser.uid, booksSubcol, cleanId), {
+                  subjectId: subId,
+                  number: String(book.number || '0').substring(0, 120),
+                  heading: book.heading ? book.heading.substring(0, 240) : 'General',
+                  purpose: book.purpose ? book.purpose.substring(0, 1900) : 'Notes'
+                }, { merge: true });
+              }
+              if (lvl === 'final') localStorage.removeItem('cavault_bookmarked_sections');
+            }
+          } catch (err) {
+            handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/bookmarkedSections`);
+          }
+        }
+
+        // 3. Bookmarked Questions
+        const localQBooksStr = localStorage.getItem(getLevelScopedKey('practca_bookmarked_questions', lvl));
+        if (localQBooksStr) {
+          try {
+            const localQBooks: BookmarkedQuestion[] = JSON.parse(localQBooksStr);
+            if (Array.isArray(localQBooks) && localQBooks.length > 0) {
+              const qBooksSubcol = getFirestoreSubcollectionName('bookmarkedQuestions', lvl);
+              for (const qBook of localQBooks) {
+                const cleanId = `qbook_${qBook.questionId}`.replace(/[^a-zA-Z0-9_\-]/g, '_').substring(0, 128);
+                const subId = validSubjects.includes(qBook.subjectId) ? qBook.subjectId : fallbackSub;
+                await setDoc(doc(db, 'users', currentUser.uid, qBooksSubcol, cleanId), {
+                  questionId: String(qBook.questionId).substring(0, 128),
+                  subjectId: subId,
+                  attempt: String(qBook.attempt || 'May-26').substring(0, 32),
+                  attemptLabel: String(qBook.attemptLabel || 'May 2026').substring(0, 64),
+                  questionNumber: String(qBook.questionNumber || 'Q1').substring(0, 32),
+                  marks: Math.max(1, Math.min(100, Math.round(Number(qBook.marks) || 4))),
+                  chapterName: String(qBook.chapterName || 'General').substring(0, 300),
+                  topicTag: String(qBook.topicTag || 'Core Concept').substring(0, 300),
+                  questionPreview: String(qBook.questionPreview || '').substring(0, 2900),
+                  savedAt: String(qBook.savedAt || new Date().toISOString()).substring(0, 64)
+                }, { merge: true });
+              }
+            }
+          } catch (err) {
+            handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/bookmarkedQuestions`);
+          }
+        }
+
+        // 4. Revision Planner subject docs
+        for (const subId of validSubjects) {
+          const localKeyNew = `practca_revision_planner_${subId}`;
+          const localKeyOld = `cavault_revision_planner_${subId}`;
+          const stored = localStorage.getItem(localKeyNew) || (lvl === 'final' ? localStorage.getItem(localKeyOld) : null);
+          if (stored) {
+            try {
+              const parsed = JSON.parse(stored);
+              if (parsed.revisionsCount || parsed.chapters) {
+                const revDocId = getLevelFirestoreDocId(subId, lvl);
+                const docRef = doc(db, 'users', currentUser.uid, 'revisionPlanner', revDocId);
+                await setDoc(docRef, {
+                  subjectId: subId,
+                  revisionsCount: parsed.revisionsCount || 2,
+                  chapters: parsed.chapters || {},
+                  updatedAt: new Date().toISOString()
+                }, { merge: true });
+                localStorage.removeItem(localKeyOld);
+              }
+            } catch (err) {
+              handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/revisionPlanner/${subId}`);
+            }
+          }
+        }
+
+        // 5. Focus Sessions
+        const localFocusStr = localStorage.getItem(getLevelScopedKey('practca_focus_sessions', lvl));
+        if (localFocusStr) {
+          try {
+            const localSess: FocusSession[] = JSON.parse(localFocusStr);
+            if (Array.isArray(localSess) && localSess.length > 0) {
+              const focusSubcol = getFirestoreSubcollectionName('focusSessions', lvl);
+              for (const sess of localSess) {
+                const cleanId = String(sess.id || `sess_${Date.now()}_${Math.random()}`).replace(/[^a-zA-Z0-9_\-]/g, '_').substring(0, 128);
+                const subId = validSubjects.includes(sess.subjectId) ? sess.subjectId : fallbackSub;
+                const cleanData: Record<string, any> = {
+                  id: cleanId,
+                  duration: Math.max(0, Math.min(1440, Math.floor(Number(sess.duration || 0)))),
+                  subjectId: subId,
+                  timestamp: sess.timestamp || new Date().toISOString()
+                };
+                if (sess.description) cleanData.description = String(sess.description).substring(0, 950);
+                if (sess.sessionType === 'work' || sess.sessionType === 'break' || sess.sessionType === 'routine') {
+                  cleanData.sessionType = sess.sessionType;
+                }
+                if (sess.chapterName) cleanData.chapterName = String(sess.chapterName).substring(0, 280);
+                if (sess.relevance) cleanData.relevance = String(sess.relevance).substring(0, 60);
+                if (sess.revKey) cleanData.revKey = String(sess.revKey).substring(0, 60);
+                await setDoc(doc(db, 'users', currentUser.uid, focusSubcol, cleanId), cleanData, { merge: true });
+              }
+            }
+          } catch (err) {
+            handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/focusSessions`);
+          }
+        }
+
+        // 6. Flashcard Ratings
+        const localRatingsStr = localStorage.getItem(getLevelScopedKey('practca_flashcard_ratings', lvl));
+        if (localRatingsStr) {
+          try {
+            const localRatings: Record<string, any> = JSON.parse(localRatingsStr);
+            const ratingsSubcol = getFirestoreSubcollectionName('flashcardRatings', lvl);
+            for (const [cardId, ratingData] of Object.entries(localRatings)) {
+              if (ratingData && typeof ratingData === 'object') {
+                const cleanId = cardId.replace(/[^a-zA-Z0-9_]/g, '_').substring(0, 128);
+                const subId = validSubjects.includes(ratingData.subjectId) ? ratingData.subjectId : fallbackSub;
+                const ratingVal = Math.min(5, Math.max(1, Math.round(Number(ratingData.rating) || 3)));
+                await setDoc(doc(db, 'users', currentUser.uid, ratingsSubcol, cleanId), {
+                  cardId: cleanId,
+                  subjectId: subId,
+                  rating: ratingVal,
+                  conceptTitle: ratingData.conceptTitle ? String(ratingData.conceptTitle).substring(0, 480) : '',
+                  category: ratingData.category ? String(ratingData.category).substring(0, 190) : '',
+                  statutoryRef: ratingData.statutoryRef ? String(ratingData.statutoryRef).substring(0, 190) : '',
+                  updatedAt: ratingData.updatedAt || new Date().toISOString()
+                }, { merge: true });
+              }
+            }
+          } catch (err) {
+            handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/flashcardRatings`);
+          }
+        }
+
+        // 7. Task Lists & Tasks
+        const localListsStr =
+          localStorage.getItem(getLevelScopedKey('practca_local_task_lists', lvl)) ||
+          (lvl === 'final' ? localStorage.getItem('cavault_local_task_lists') : null);
+        if (localListsStr) {
+          try {
+            const localLists = JSON.parse(localListsStr);
+            if (Array.isArray(localLists) && localLists.length > 0) {
+              for (const list of localLists) {
+                const cleanListId = list.id.startsWith('local-list-')
+                  ? list.id.replace('local-list-', 'cloud-list-')
+                  : list.id === 'local-default' ? 'cloud-default' : list.id;
+                const docRef = doc(db, 'users', currentUser.uid, 'taskLists', cleanListId);
+                await setDoc(docRef, {
+                  id: cleanListId,
+                  title: String(list.title || 'Untitled Board').substring(0, 250),
+                  caLevel: lvl
+                }, { merge: true });
+              }
+              if (lvl === 'final') localStorage.removeItem('cavault_local_task_lists');
+            }
+          } catch (err) {
+            handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/taskLists`);
+          }
+        }
+
+        const localTasksStr =
+          localStorage.getItem(getLevelScopedKey('practca_local_tasks', lvl)) ||
+          (lvl === 'final' ? localStorage.getItem('cavault_local_tasks') : null);
+        if (localTasksStr) {
+          try {
+            const localTasks = JSON.parse(localTasksStr);
+            if (Array.isArray(localTasks) && localTasks.length > 0) {
+              for (const task of localTasks) {
+                const cleanTaskId = task.id.startsWith('local-task-')
+                  ? task.id.replace('local-task-', 'cloud-task-')
+                  : task.id;
+                const cleanListId = task.listId && task.listId.startsWith('local-list-')
+                  ? task.listId.replace('local-list-', 'cloud-list-')
+                  : task.listId === 'local-default' ? 'cloud-default' : (task.listId || 'cloud-default');
+
+                const taskData: Record<string, any> = {
+                  id: cleanTaskId,
+                  title: String(task.title || 'Untitled Goal').substring(0, 500),
+                  status: (task.status === 'completed' || task.status === 'unachieved' || task.status === 'needsAction' || task.status === 'rescheduled') ? task.status : 'needsAction',
+                  listId: cleanListId,
+                  caLevel: task.caLevel || lvl
+                };
+                if (task.notes) taskData.notes = String(task.notes).substring(0, 4900);
+                if (task.due) taskData.due = String(task.due).substring(0, 120);
+                if (task.completed) taskData.completed = task.completed;
+                if (task.priority === 'High' || task.priority === 'Medium' || task.priority === 'Low') {
+                  taskData.priority = task.priority;
+                }
+                if (task.subjectCode) taskData.subjectCode = String(task.subjectCode).substring(0, 32);
+                if (task.cleanTitle) taskData.cleanTitle = String(task.cleanTitle).substring(0, 500);
+
+                await setDoc(doc(db, 'users', currentUser.uid, 'tasks', cleanTaskId), taskData, { merge: true });
+              }
+              if (lvl === 'final') localStorage.removeItem('cavault_local_tasks');
+            }
+          } catch (err) {
+            handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/tasks`);
           }
         }
       }
 
-      // Migrate Focus sessions local offline data
-      const localFocusStr = localStorage.getItem('practca_focus_sessions');
-      if (localFocusStr) {
-        try {
-          const localSess: FocusSession[] = JSON.parse(localFocusStr);
-          if (localSess.length > 0) {
-            const validSubjects = ['AFM', 'FR', 'Audit', 'DT', 'IDT', 'IBS'];
-            for (const sess of localSess) {
-              const cleanId = sess.id || `sess_${Date.now()}_${Math.random()}`;
-              const subId = validSubjects.includes(sess.subjectId) ? sess.subjectId : ('AFM' as any);
-              const cleanData: any = {
-                id: cleanId,
-                duration: Math.floor(Number(sess.duration || 0)),
-                subjectId: subId,
-                timestamp: sess.timestamp || new Date().toISOString()
-              };
-              if (sess.description) {
-                cleanData.description = sess.description.substring(0, 950);
-              }
-              await setDoc(doc(db, 'users', currentUser.uid, 'focusSessions', cleanId), cleanData);
-            }
-            localStorage.removeItem('practca_focus_sessions');
-          }
-        } catch (err) {
-          console.error("Migration error for focus sessions: ", err);
-          handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/focusSessions`);
-        }
-      }
-
-      // Migrate Flashcard Confidence Ratings local offline data
-      const localRatingsStr = localStorage.getItem('practca_flashcard_ratings');
-      if (localRatingsStr) {
-        try {
-          const localRatings: Record<string, any> = JSON.parse(localRatingsStr);
-          const validSubjects = ['AFM', 'FR', 'Audit', 'DT', 'IDT', 'IBS'];
-          for (const [cardId, ratingData] of Object.entries(localRatings)) {
-            if (ratingData && typeof ratingData === 'object') {
-              const cleanId = cardId.replace(/[^a-zA-Z0-9_]/g, '_');
-              const subId = validSubjects.includes(ratingData.subjectId) ? ratingData.subjectId : ('Audit' as any);
-              const ratingVal = Math.min(5, Math.max(1, Number(ratingData.rating) || 3));
-              await setDoc(doc(db, 'users', currentUser.uid, 'flashcardRatings', cleanId), {
-                cardId: cleanId,
-                subjectId: subId,
-                rating: ratingVal,
-                conceptTitle: ratingData.conceptTitle ? String(ratingData.conceptTitle).substring(0, 480) : '',
-                category: ratingData.category ? String(ratingData.category).substring(0, 190) : '',
-                statutoryRef: ratingData.statutoryRef ? String(ratingData.statutoryRef).substring(0, 190) : '',
-                updatedAt: ratingData.updatedAt || new Date().toISOString()
-              }, { merge: true });
-            }
-          }
-        } catch (err) {
-          console.error("Migration error for flashcard ratings: ", err);
-          handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/flashcardRatings`);
-        }
-      }
-
-      // Migrate Local Task Lists
-      const localListsStr = localStorage.getItem('practca_local_task_lists') || localStorage.getItem('cavault_local_task_lists');
-      if (localListsStr) {
-        try {
-          const localLists = JSON.parse(localListsStr);
-          if (Array.isArray(localLists) && localLists.length > 0) {
-            for (const list of localLists) {
-              const cleanListId = list.id.startsWith('local-list-')
-                ? list.id.replace('local-list-', 'cloud-list-')
-                : list.id === 'local-default' ? 'cloud-default' : list.id;
-
-              const docRef = doc(db, 'users', currentUser.uid, 'taskLists', cleanListId);
-              await setDoc(docRef, {
-                id: cleanListId,
-                title: list.title || 'Untitled Board'
-              }, { merge: true });
-            }
-            localStorage.removeItem('practca_local_task_lists');
-            localStorage.removeItem('cavault_local_task_lists');
-          }
-        } catch (err) {
-          console.error("Migration error for task lists: ", err);
-          handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/taskLists`);
-        }
-      }
-
-      // Migrate Local Tasks
-      const localTasksStr = localStorage.getItem('practca_local_tasks') || localStorage.getItem('cavault_local_tasks');
-      if (localTasksStr) {
-        try {
-          const localTasks = JSON.parse(localTasksStr);
-          if (Array.isArray(localTasks) && localTasks.length > 0) {
-            for (const task of localTasks) {
-              const cleanTaskId = task.id.startsWith('local-task-')
-                ? task.id.replace('local-task-', 'cloud-task-')
-                : task.id;
-
-              const cleanListId = task.listId && task.listId.startsWith('local-list-')
-                ? task.listId.replace('local-list-', 'cloud-list-')
-                : task.listId === 'local-default' ? 'cloud-default' : (task.listId || 'cloud-default');
-
-              const docRef = doc(db, 'users', currentUser.uid, 'tasks', cleanTaskId);
-              
-              // Map local values to fit strict Firestore schema u/s isValidTask
-              const taskData: any = {
-                id: cleanTaskId,
-                title: task.title || 'Untitled Goal',
-                status: (task.status === 'completed' || task.status === 'unachieved' || task.status === 'needsAction') ? task.status : 'needsAction',
-                listId: cleanListId
-              };
-
-              if (task.notes) {
-                taskData.notes = task.notes;
-              }
-              if (task.due) {
-                taskData.due = task.due;
-              }
-              if (task.completed) {
-                taskData.completed = task.completed;
-              }
-              if (task.priority && (task.priority === 'High' || task.priority === 'Medium' || task.priority === 'Low')) {
-                taskData.priority = task.priority;
-              }
-              if (task.subjectCode) {
-                taskData.subjectCode = task.subjectCode;
-              }
-              if (task.cleanTitle) {
-                taskData.cleanTitle = task.cleanTitle;
-              }
-
-              await setDoc(docRef, taskData, { merge: true });
-            }
-            localStorage.removeItem('practca_local_tasks');
-            localStorage.removeItem('cavault_local_tasks');
-            
-            // Clear or update any stored selected list ID if it matches local defaults to avoid stale UI selection
-            const savedSelected = localStorage.getItem('practca_selected_list_id');
-            if (savedSelected === 'local-default') {
-              localStorage.setItem('practca_selected_list_id', 'cloud-default');
-            } else if (savedSelected && savedSelected.startsWith('local-list-')) {
-              localStorage.setItem('practca_selected_list_id', savedSelected.replace('local-list-', 'cloud-list-'));
-            }
-          }
-        } catch (err) {
-          console.error("Migration error for tasks: ", err);
-          handleFirestoreError(err, OperationType.CREATE, `users/${currentUser.uid}/tasks`);
-        }
+      if (!isCancelled) {
+        await migrateAllLevelsLocalDataToFirestore(currentUser.uid);
+        await hydrateAllUserDataFromFirestore(currentUser.uid, caLevel);
       }
     };
 
-    syncLocalToFirestore();
-  }, [currentUser?.uid, auth.currentUser]);
+    void syncLocalToFirestore();
+    const stopAutoSync = registerAutoCloudSyncListeners(() => currentUser?.uid, () => caLevel);
+    return () => {
+      isCancelled = true;
+      stopAutoSync();
+    };
+  }, [currentUser?.uid, auth.currentUser, caLevel]);
 
   // Track the application theme classes
   useEffect(() => {
@@ -2474,14 +2729,16 @@ export default function App() {
     localStorage.setItem(getLevelScopedKey('practca_daily_goal'), minutes.toString());
 
     // Also sync the history array or map structure to Firestore user object if possible
-    if (currentUser) {
+    const isRealUser = currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user' && auth.currentUser;
+    if (isRealUser) {
       const userRef = doc(db, 'users', currentUser.uid);
       const goalField = getUserDocDailyGoalField(caLevel);
       setDoc(userRef, { 
         [goalField]: minutes,
-        dailyGoalsHistory: history 
+        dailyGoalsHistory: history,
+        updatedAt: new Date().toISOString()
       }, { merge: true }).catch(err => {
-        console.warn("Error syncing goal history to Firestore:", err);
+        handleFirestoreError(err, OperationType.WRITE, `users/${currentUser.uid}`);
       });
     }
   };
@@ -3266,7 +3523,8 @@ export default function App() {
 
     // Seed 30 days of detailed FocusSession logs with outliers to demonstrate filtering
     const demoSessions: FocusSession[] = [];
-    const subjects: ('AFM' | 'FR' | 'Audit' | 'DT' | 'IDT' | 'IBS')[] = ['AFM', 'FR', 'Audit', 'DT', 'IDT', 'IBS'];
+    const activeGroupSubs = getLevelSubjectIds(caLevel);
+    const subjects: SubjectId[] = activeGroupSubs.length > 0 ? activeGroupSubs : ['FR', 'AFM', 'Audit'];
     
     for (let i = 29; i >= 0; i--) {
       const d = new Date();
@@ -3370,8 +3628,9 @@ export default function App() {
         const credential = await createUserWithEmailAndPassword(auth, email, pword);
         firebaseUid = credential.user.uid;
       } catch (fbErr: any) {
-        console.warn("Firebase SignUp notice (checking if already exists):", fbErr.code);
-        if (fbErr.code === 'auth/email-already-in-use') {
+        if (fbErr.code === 'auth/operation-not-allowed') {
+          throw new Error('Email/Password sign-up is disabled on Firebase. Click "Sign in with Google" above to authorize your cloud-synced account.');
+        } else if (fbErr.code === 'auth/email-already-in-use') {
           try {
             const credential = await signInWithEmailAndPassword(auth, email, pword);
             firebaseUid = credential.user.uid;
@@ -3393,16 +3652,68 @@ export default function App() {
       if (!response.ok) {
         throw new Error(data.error || 'Failed to sign up');
       }
+      const resolvedUid = firebaseUid || data.uid;
+      let isExistingUserWithCourse = false;
+      if (auth.currentUser && resolvedUid) {
+        try {
+          const userDocRef = doc(db, 'users', resolvedUid);
+          const existingSnap = await getDoc(userDocRef);
+          const existingData = existingSnap.exists() ? existingSnap.data() : null;
+          isExistingUserWithCourse = Boolean(
+            existingSnap.exists() &&
+            existingData &&
+            isValidCALevelValue(existingData.caLevel) &&
+            existingData.courseLevelSelected !== false
+          );
+          if (!isExistingUserWithCourse) {
+            awaitingAuthOnboardingRef.current = true;
+            await setDoc(
+              userDocRef,
+              {
+                uid: resolvedUid,
+                email: data.email || email,
+                displayName: data.name || name,
+                darkMode,
+                hydrationSoundEnabled,
+                courseLevelSelected: false,
+                updatedAt: new Date().toISOString(),
+              },
+              { merge: true }
+            );
+          } else if (existingData && isValidCALevelValue(existingData.caLevel)) {
+            awaitingAuthOnboardingRef.current = false;
+            setCaLevel(existingData.caLevel);
+            setSelectedCALevel(existingData.caLevel);
+            const resolvedPref = normalizeCoursePreferenceForLevel(existingData.coursePreference, existingData.caLevel);
+            setCoursePreference(resolvedPref);
+            setSelectedCoursePreference(resolvedPref, existingData.caLevel);
+            try {
+              localStorage.setItem(GUEST_COURSE_LEVEL_CONFIRMED_KEY, 'true');
+            } catch {}
+          }
+        } catch (fsErr) {
+          console.warn('Could not check Firestore profile on sign-up:', fsErr);
+        }
+      } else {
+        awaitingAuthOnboardingRef.current = true;
+      }
+
       const activeUser = {
-        uid: data.uid,
+        uid: resolvedUid,
         email: data.email,
         displayName: data.name,
-        emailVerified: true
+        emailVerified: true,
+        courseLevelSelected: isExistingUserWithCourse,
       };
       localStorage.setItem('practca_custom_user', JSON.stringify(activeUser));
       setCurrentUser(activeUser);
       setIsAuthModalOpen(false);
       setAuthSuccessMessage(null);
+
+      if (!isExistingUserWithCourse) {
+        setOnboardingFirstTimeUser(true);
+        setShowCourseLevelOnboarding(true);
+      }
     } catch (err: any) {
       setAuthError(err.message);
     } finally {
@@ -3441,6 +3752,117 @@ export default function App() {
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    setAuthSubmitting(true);
+    setAuthError(null);
+    setAuthSuccessMessage(null);
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const fbUser = result.user;
+      const defaultHandle = await ensureDefaultUsernameRegistered(
+        fbUser.uid,
+        getSimpleUsername({
+          uid: fbUser.uid,
+          displayName: fbUser.displayName || undefined,
+          email: fbUser.email || undefined,
+        }),
+        fbUser.displayName || undefined
+      );
+
+      const userDocRef = doc(db, 'users', fbUser.uid);
+      let existingData: Record<string, any> | null = null;
+      let isExistingUserWithCourse = false;
+      try {
+        const existingSnap = await getDoc(userDocRef);
+        existingData = existingSnap.exists() ? existingSnap.data() : null;
+        isExistingUserWithCourse = Boolean(
+          existingSnap.exists() &&
+          existingData &&
+          isValidCALevelValue(existingData.caLevel) &&
+          existingData.courseLevelSelected !== false
+        );
+      } catch (fsReadErr) {
+        console.warn('Could not read existing Firestore profile on Google sign-in:', fsReadErr);
+      }
+
+      const resolvedLevel: CALevel =
+        isExistingUserWithCourse && existingData && isValidCALevelValue(existingData.caLevel)
+          ? existingData.caLevel
+          : caLevel;
+      const resolvedPref = isExistingUserWithCourse && existingData?.coursePreference
+        ? normalizeCoursePreferenceForLevel(existingData.coursePreference, resolvedLevel)
+        : normalizeCoursePreferenceForLevel(coursePreference, resolvedLevel);
+
+      if (isExistingUserWithCourse) {
+        awaitingAuthOnboardingRef.current = false;
+        setCaLevel(resolvedLevel);
+        setSelectedCALevel(resolvedLevel);
+        setCoursePreference(resolvedPref);
+        setSelectedCoursePreference(resolvedPref, resolvedLevel);
+        try {
+          localStorage.setItem(GUEST_COURSE_LEVEL_CONFIRMED_KEY, 'true');
+        } catch {}
+      } else {
+        awaitingAuthOnboardingRef.current = true;
+        clearCourseLevelSelection();
+      }
+
+      const activeUser = {
+        uid: fbUser.uid,
+        email: fbUser.email || '',
+        displayName: existingData?.displayName || fbUser.displayName || fbUser.email?.split('@')[0] || 'Student',
+        emailVerified: fbUser.emailVerified ?? true,
+        studentHandle: existingData?.studentHandle || defaultHandle,
+        displayHandle: existingData?.displayHandle || defaultHandle,
+        caLevel: resolvedLevel,
+        coursePreference: resolvedPref,
+        courseLevelSelected: isExistingUserWithCourse,
+        emote: existingData?.emote || '👨‍🎓',
+      };
+
+      try {
+        const initialUserPayload: Record<string, any> = {
+          uid: fbUser.uid,
+          email: fbUser.email || '',
+          displayName: activeUser.displayName,
+          studentHandle: activeUser.studentHandle,
+          displayHandle: activeUser.displayHandle,
+          darkMode,
+          hydrationSoundEnabled,
+          courseLevelSelected: isExistingUserWithCourse,
+          updatedAt: new Date().toISOString(),
+        };
+        if (isExistingUserWithCourse) {
+          initialUserPayload.caLevel = resolvedLevel;
+          initialUserPayload.coursePreference = resolvedPref;
+        }
+        await setDoc(userDocRef, initialUserPayload, { merge: true });
+      } catch (fsErr) {
+        handleFirestoreError(fsErr, OperationType.WRITE, `users/${fbUser.uid}`);
+      }
+
+      localStorage.setItem('practca_custom_user', JSON.stringify(activeUser));
+      localStorage.setItem('practca_use_local_mode', 'false');
+      setCurrentUser(activeUser);
+      setIsAuthModalOpen(false);
+
+      if (!isExistingUserWithCourse) {
+        setOnboardingFirstTimeUser(true);
+        setShowCourseLevelOnboarding(true);
+      }
+    } catch (err: any) {
+      if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
+        setAuthError('Google sign-in popup was closed before completing.');
+      } else if (err?.code === 'auth/popup-blocked') {
+        setAuthError('Popup blocked by browser. Please allow popups for this site and try again.');
+      } else {
+        setAuthError(err?.message || 'Google sign-in failed. Please try again.');
+      }
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
   const handleCustomLogin = async (email: string, pword: string) => {
     setAuthSubmitting(true);
     setAuthError(null);
@@ -3464,29 +3886,78 @@ export default function App() {
       }
 
       // B. Authenticate in Firebase client-side Auth with same credentials
+      let firebaseUser: User | null = null;
       try {
-        await signInWithEmailAndPassword(auth, email, pword);
+        const cred = await signInWithEmailAndPassword(auth, email, pword);
+        firebaseUser = cred.user;
       } catch (fbErr: any) {
-        console.warn("Firebase login warning, checking auto-creation:", fbErr.code);
+        if (fbErr.code === 'auth/operation-not-allowed') {
+          throw new Error('Email/Password sign-in is disabled on Firebase. Use "Sign in with Google" above to sign in with full Firestore cloud sync.');
+        }
         if (fbErr.code === 'auth/user-not-found' || fbErr.code === 'auth/invalid-credential' || fbErr.code === 'auth/wrong-password') {
-          // User exists in our custom DB, so auto-create them in Firebase Auth
           try {
-            await createUserWithEmailAndPassword(auth, email, pword);
-          } catch (createErr) {
+            const cred = await createUserWithEmailAndPassword(auth, email, pword);
+            firebaseUser = cred.user;
+          } catch (createErr: any) {
+            if (createErr?.code === 'auth/operation-not-allowed') {
+              throw new Error('Email/Password sign-in is disabled on Firebase. Use "Sign in with Google" above to sign in with full Firestore cloud sync.');
+            }
             console.error("Failed to automatically recreate Firebase user:", createErr);
           }
         }
       }
 
+      const resolvedUid = firebaseUser?.uid || data.uid;
+      let isExistingUserWithCourse = false;
+      let existingData: Record<string, any> | null = null;
+      if (firebaseUser && resolvedUid) {
+        try {
+          const existingSnap = await getDoc(doc(db, 'users', resolvedUid));
+          existingData = existingSnap.exists() ? existingSnap.data() : null;
+          isExistingUserWithCourse = Boolean(
+            existingSnap.exists() &&
+            existingData &&
+            isValidCALevelValue(existingData.caLevel) &&
+            existingData.courseLevelSelected !== false
+          );
+          if (isExistingUserWithCourse && existingData && isValidCALevelValue(existingData.caLevel)) {
+            awaitingAuthOnboardingRef.current = false;
+            setCaLevel(existingData.caLevel);
+            setSelectedCALevel(existingData.caLevel);
+            const resolvedPref = normalizeCoursePreferenceForLevel(existingData.coursePreference, existingData.caLevel);
+            setCoursePreference(resolvedPref);
+            setSelectedCoursePreference(resolvedPref, existingData.caLevel);
+            try {
+              localStorage.setItem(GUEST_COURSE_LEVEL_CONFIRMED_KEY, 'true');
+            } catch {}
+          } else {
+            awaitingAuthOnboardingRef.current = true;
+          }
+        } catch (fsErr) {
+          console.warn('Could not check existing Firestore user on login:', fsErr);
+        }
+      }
+
       const activeUser = {
-        uid: data.uid,
-        email: data.email,
-        displayName: data.name,
-        emailVerified: true
+        uid: resolvedUid,
+        email: firebaseUser?.email || data.email,
+        displayName: existingData?.displayName || firebaseUser?.displayName || data.name,
+        emailVerified: true,
+        caLevel:
+          isExistingUserWithCourse && existingData && isValidCALevelValue(existingData.caLevel)
+            ? existingData.caLevel
+            : caLevel,
+        courseLevelSelected: isExistingUserWithCourse,
       };
       localStorage.setItem('practca_custom_user', JSON.stringify(activeUser));
+      localStorage.setItem('practca_use_local_mode', 'false');
       setCurrentUser(activeUser);
       setIsAuthModalOpen(false);
+
+      if (firebaseUser && !isExistingUserWithCourse) {
+        setOnboardingFirstTimeUser(true);
+        setShowCourseLevelOnboarding(true);
+      }
     } catch (err: any) {
       setAuthError(err.message);
     } finally {
@@ -3579,32 +4050,169 @@ export default function App() {
   const handleSignIn = () => {
     setAuthError(null);
     setAuthSuccessMessage(null);
-    setAuthModalMode('signup');
+    setAuthModalMode('signin');
     setIsAuthModalOpen(true);
   };
 
-  const handleSignOut = async () => {
+  // Prompt unauthenticated guests to pick their Course & Level on first entry into the workspace
+  useEffect(() => {
+    if (authLoading || isAuthModalOpen || showCourseLevelOnboarding) return;
+    if (currentView === 'home') return;
+    const isSignedInRealUser = Boolean(
+      currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user' && auth.currentUser
+    );
+    if (isSignedInRealUser) return;
     try {
-      localStorage.removeItem('practca_custom_user');
+      const skippedGuestSession = sessionStorage.getItem('practca_guest_onboarding_skipped') === 'true';
+      const alreadyConfirmed = hasExplicitCourseLevelSelection();
+      if (!alreadyConfirmed && !skippedGuestSession) {
+        setOnboardingFirstTimeUser(false);
+        setShowCourseLevelOnboarding(true);
+      }
+    } catch {}
+  }, [authLoading, currentView, currentUser, isAuthModalOpen, showCourseLevelOnboarding]);
+
+  const handleConfirmCourseLevelOnboarding = async (selection: {
+    course: CourseStream;
+    level: CALevel;
+    coursePreference: string;
+  }) => {
+    setIsSavingOnboarding(true);
+    try {
+      switchWorkspaceCALevel(selection.level);
+      setCaLevel(selection.level);
+      const normalizedPref = setSelectedCoursePreference(selection.coursePreference, selection.level);
+      setCoursePreference(normalizedPref);
+      awaitingAuthOnboardingRef.current = false;
+      try {
+        localStorage.setItem(GUEST_COURSE_LEVEL_CONFIRMED_KEY, 'true');
+        sessionStorage.removeItem('practca_guest_onboarding_skipped');
+        if (currentUser?.uid) {
+          sessionStorage.removeItem(`practca_onboarding_skipped_${currentUser.uid}`);
+        }
+      } catch {}
+
+      const isSignedInRealUser = Boolean(
+        currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user' && auth.currentUser
+      );
+      if (isSignedInRealUser && currentUser) {
+        const updatedUser = {
+          ...currentUser,
+          course: selection.course,
+          caLevel: selection.level,
+          coursePreference: normalizedPref,
+          courseLevelSelected: true,
+        };
+        try {
+          await setDoc(
+            doc(db, 'users', currentUser.uid),
+            {
+              course: selection.course,
+              caLevel: selection.level,
+              coursePreference: normalizedPref,
+              courseLevelSelected: true,
+              updatedAt: new Date().toISOString(),
+            },
+            { merge: true }
+          );
+        } catch (fsErr) {
+          handleFirestoreError(fsErr, OperationType.WRITE, `users/${currentUser.uid}`);
+        }
+        localStorage.setItem('practca_custom_user', JSON.stringify(updatedUser));
+        setCurrentUser(updatedUser);
+      }
+
+      setShowCourseLevelOnboarding(false);
+      setOnboardingFirstTimeUser(false);
+      if (currentView === 'home') {
+        setView('dashboard');
+      }
+    } finally {
+      setIsSavingOnboarding(false);
+    }
+  };
+
+  const handleDismissCourseLevelOnboarding = () => {
+    if (isSavingOnboarding) return;
+    try {
+      if (onboardingFirstTimeUser && currentUser?.uid) {
+        sessionStorage.setItem(`practca_onboarding_skipped_${currentUser.uid}`, 'true');
+      } else {
+        sessionStorage.setItem('practca_guest_onboarding_skipped', 'true');
+      }
+    } catch {}
+    awaitingAuthOnboardingRef.current = false;
+    setShowCourseLevelOnboarding(false);
+  };
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    try {
+      const signedInUid =
+        currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user' && auth.currentUser
+          ? currentUser.uid
+          : null;
+
+      if (signedInUid) {
+        try {
+          await syncAllUserDataToFirestore(signedInUid, caLevel, true);
+        } catch (syncErr) {
+          console.warn("Pre-signout cloud flush skipped/offline:", syncErr);
+        }
+        try {
+          await setDoc(
+            doc(db, 'users', signedInUid),
+            {
+              studyStatus: 'Offline',
+              updatedAt: new Date().toISOString(),
+            },
+            { merge: true }
+          );
+        } catch {}
+        try {
+          sessionStorage.removeItem(`practca_onboarding_skipped_${signedInUid}`);
+        } catch {}
+      }
+
+      try {
+        localStorage.removeItem('practca_custom_user');
+        localStorage.removeItem('practca_use_local_mode');
+        sessionStorage.removeItem('practca_guest_onboarding_skipped');
+        clearGuestIdentityCache();
+        clearCourseLevelSelection();
+      } catch {}
+
+      awaitingAuthOnboardingRef.current = false;
+      setShowCourseLevelOnboarding(false);
+      setOnboardingFirstTimeUser(false);
+      setExamDate('');
+      setPendingRequests([]);
+      setPendingPeersCount(0);
       setCurrentUser(null);
+
       await signOut(auth);
-      setGoogleAccessToken(null);
+      setView('home');
     } catch (error) {
       console.error("Sign out failed: ", error);
+    } finally {
+      setIsSigningOut(false);
     }
   };
 
   const handleToggleDarkMode = async () => {
-    // Keep dark mode active as requested
-    setDarkMode(true);
-    localStorage.setItem('practca_theme', 'dark');
+    const nextMode = !darkMode;
+    setDarkMode(nextMode);
+    try {
+      localStorage.setItem('practca_theme', nextMode ? 'dark' : 'light');
+    } catch {}
 
     const isRealUser = currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user' && auth.currentUser;
     if (isRealUser) {
       const userDocRef = doc(db, 'users', currentUser.uid);
       try {
         await setDoc(userDocRef, {
-          darkMode: true,
+          darkMode: nextMode,
           updatedAt: new Date().toISOString()
         }, { merge: true });
       } catch (error) {
@@ -3676,9 +4284,6 @@ export default function App() {
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className="fixed top-[80px] left-3 sm:left-5 z-50 w-[288px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-96px)] flex flex-col rounded-2xl bg-[#081728]/98 border border-sky-400/35 text-cav-sidebar-text shadow-[0_24px_64px_rgba(2,8,20,0.88)] backdrop-blur-xl overflow-hidden"
             >
-              {/* Ambient glow detail */}
-              <div className="absolute top-0 right-0 h-32 w-32 bg-cav-accent/8 rounded-full blur-2xl pointer-events-none" />
-
               {/* Top Section: Executive Home Action + Close Button */}
               <div className="px-3.5 py-4 border-b border-cav-border flex items-center justify-between gap-2.5 relative z-10 bg-[#051424]/70">
                 <button
@@ -3911,7 +4516,7 @@ export default function App() {
               <div id="sidebar-footer" className="p-3 border-t border-cav-border bg-[#051424]/90 flex flex-col gap-2">
                 {authLoading ? (
                   <div className="h-10 w-full bg-[#122131] rounded-xl animate-pulse" />
-                ) : currentUser ? (
+                ) : currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user' ? (
                   <div className="flex items-center justify-between gap-2 p-2 px-3 rounded-xl bg-[#122131] border border-cav-border">
                     <div
                       onClick={() => {
@@ -3935,31 +4540,45 @@ export default function App() {
                     </div>
                     <button
                       type="button"
+                      disabled={isSigningOut}
                       onClick={() => {
                         setIsNavOverlayOpen(false);
-                        handleSignOut();
+                        void handleSignOut();
                       }}
-                      className="p-1.5 rounded-lg border border-cav-border hover:border-rose-500/30 hover:bg-rose-500/10 text-rose-400 hover:text-rose-300 transition cursor-pointer"
+                      className="p-1.5 rounded-lg border border-cav-border hover:border-rose-500/30 hover:bg-rose-500/10 text-rose-400 hover:text-rose-300 transition cursor-pointer disabled:opacity-50"
                       title="Sign Out"
+                      aria-label="Sign Out"
                     >
                       <LogOut className="h-4 w-4 text-rose-400" />
                     </button>
                   </div>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsNavOverlayOpen(false);
-                      handleSignIn();
-                    }}
-                    className="py-3 px-3 text-[13px] bg-cav-accent text-slate-950 hover:bg-cav-accent/90 rounded-xl font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-cav-accent/20 transition cursor-pointer w-full"
-                    title="Sign In with Email"
-                  >
-                    <Mail className="h-[18px] w-[18px] shrink-0" />
-                    <span className="whitespace-nowrap overflow-hidden text-[13px] font-extrabold">
-                      Sign In with Email
-                    </span>
-                  </button>
+                  <div className="space-y-2">
+                    <div
+                      onClick={() => {
+                        setView('profile');
+                        setIsNavOverlayOpen(false);
+                      }}
+                      className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#0d1c2d] border border-cav-border/70 text-[11px] font-mono cursor-pointer hover:border-amber-400/40 transition"
+                    >
+                      <span className="text-amber-300 font-bold truncate">@{getOrCreateGuestUsername()}</span>
+                      <span className="text-slate-400">Not Signed In</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsNavOverlayOpen(false);
+                        handleSignIn();
+                      }}
+                      className="py-3 px-3 text-[13px] bg-cav-accent text-slate-950 hover:bg-cav-accent/90 rounded-xl font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-cav-accent/20 transition cursor-pointer w-full"
+                      title="Sign In with Email"
+                    >
+                      <Mail className="h-[18px] w-[18px] shrink-0" />
+                      <span className="whitespace-nowrap overflow-hidden text-[13px] font-extrabold">
+                        Sign In with Email
+                      </span>
+                    </button>
+                  </div>
                 )}
               </div>
             </motion.aside>
@@ -3973,7 +4592,6 @@ export default function App() {
         {/* Sleek Minimal Header Bar with Top-Left Logo Navigation Overlay Trigger (Hidden on Homepage Display Board) */}
         {currentView !== 'home' && (
         <header className={`sticky top-0 z-45 flex-shrink-0 w-full overflow-hidden rounded-b-2xl border border-slate-600/60 ring-1 ring-white/[0.06] ${isHeaderScrolled ? 'min-h-[68px] py-2.5' : 'min-h-[80px] sm:min-h-[86px] py-3 sm:py-3.5'} bg-gradient-to-r from-[#0a192c]/95 via-[#102540]/95 to-[#0b1b30]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_30px_-8px_rgba(2,8,20,0.85)] backdrop-blur-xl transition-all duration-200 flex items-center`}>
-          <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-amber-400/55 via-cyan-400/40 to-amber-400/55 pointer-events-none" />
           <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
           
           {/* Left Zone: Top-Left practACE Logo Launcher (Toggles Floating Navigation Overlay) + Context Breadcrumb + Universal Search */}
@@ -4200,21 +4818,37 @@ export default function App() {
                 type="button"
                 onClick={() => setView('profile')}
                 className="flex items-center gap-2 h-11 px-3 sm:px-4 rounded-xl bg-[#0d1c2d] border border-cav-border hover:border-amber-500/40 text-xs font-bold text-slate-200 transition cursor-pointer whitespace-nowrap shrink-0"
-                title="Active CA Course Level — Click to manage in Student Profile"
+                title={
+                  hasCourseLevelSelected
+                    ? 'Active Course, Level & Group — Click to manage in Profile'
+                    : 'Course & Level Not Selected — Click to select in Profile'
+                }
               >
-                <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />
-                <span className="font-display text-xs font-extrabold text-amber-400">
-                  {CA_CURRICULUM_LEVELS[caLevel]?.shortName || 'CA Final'}
+                <span className={`h-2 w-2 rounded-full shrink-0 ${hasCourseLevelSelected ? 'bg-amber-400' : 'bg-slate-500'}`} />
+                <span className={`font-display text-xs font-extrabold ${hasCourseLevelSelected ? 'text-amber-400' : 'text-slate-300'}`}>
+                  {hasCourseLevelSelected
+                    ? (CA_CURRICULUM_LEVELS[caLevel]?.shortName || 'CA Final')
+                    : 'Not Selected'}
                 </span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 font-mono hidden xl:inline">
-                  {isFoundationLevel(caLevel)
-                    ? '4 Papers'
-                    : caLevel === 'final'
-                      ? '3+3 + SPOM'
-                      : caLevel.startsWith('cma_')
-                        ? '4+4 Papers'
-                        : '3+3 Papers'}
-                </span>
+                {hasCourseLevelSelected && !isFoundationLevel(caLevel) && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 font-mono hidden xl:inline">
+                    {getShortGroupLabelForLevel(coursePreference, caLevel)}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleDarkMode}
+                aria-label={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                className="relative flex items-center justify-center h-11 w-11 rounded-xl border bg-[#0d1c2d] border-cav-border hover:border-amber-400/50 hover:bg-[#14263b] text-slate-200 hover:text-amber-300 transition-all duration-200 cursor-pointer shrink-0 group"
+                title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              >
+                {darkMode ? (
+                  <Sun className="h-4 w-4 text-amber-400 transition-transform duration-200 group-hover:scale-105" />
+                ) : (
+                  <Moon className="h-4 w-4 text-amber-500 transition-transform duration-200 group-hover:scale-105" />
+                )}
               </button>
 
               <button
@@ -4228,9 +4862,9 @@ export default function App() {
                     : 'bg-[#0d1c2d] border-cav-border hover:border-amber-400/50 hover:bg-[#14263b] text-slate-200 hover:text-amber-300'
                 }`}
                 title={
-                  currentUser
+                  currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user'
                     ? `Student Profile — ${currentUser.displayName || currentUser.email?.split('@')[0] || 'My Account'}`
-                    : 'Open Student Profile'
+                    : `@${getOrCreateGuestUsername()} — Not Signed In`
                 }
               >
                 <UserIcon
@@ -4238,10 +4872,36 @@ export default function App() {
                     currentView === 'profile' ? 'text-amber-300' : 'text-amber-400'
                   }`}
                 />
-                {currentUser && (
+                {currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user' && (
                   <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 border-2 border-[#0a192c]" />
                 )}
               </button>
+
+              {currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user' ? (
+                <button
+                  type="button"
+                  disabled={isSigningOut}
+                  onClick={() => { void handleSignOut(); }}
+                  aria-label="Sign Out"
+                  className="relative flex items-center justify-center gap-1.5 h-11 px-3 rounded-xl border bg-[#0d1c2d] border-cav-border hover:border-rose-500/45 hover:bg-rose-500/15 text-rose-300 hover:text-rose-200 transition-all duration-200 cursor-pointer shrink-0 whitespace-nowrap disabled:opacity-50"
+                  title="Sign Out"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" />
+                  <span className="hidden xl:inline text-xs font-bold">
+                    {isSigningOut ? 'Signing Out...' : 'Sign Out'}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSignIn}
+                  aria-label="Sign In"
+                  className="relative hidden sm:flex items-center justify-center gap-1.5 h-11 px-3.5 rounded-xl border bg-amber-500/15 border-amber-400/45 hover:bg-amber-500/25 text-amber-300 transition-all duration-200 cursor-pointer shrink-0 whitespace-nowrap text-xs font-bold"
+                  title="Sign In to sync study data"
+                >
+                  <span>Sign In</span>
+                </button>
+              )}
             </div>
           </div>
           </div>
@@ -4386,9 +5046,17 @@ export default function App() {
                 caLevel={caLevel}
                 focusSessions={focusSessions}
                 practiceAttempts={practiceAttempts}
-                userName={currentUser?.displayName || currentUser?.email?.split('@')[0] || null}
+                userName={
+                  currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user'
+                    ? currentUser.displayName || currentUser.email?.split('@')[0] || null
+                    : null
+                }
                 onOpenSearch={() => setIsSearchOpen(true)}
                 onTriggerSignIn={handleSignIn}
+                onTriggerSignOut={handleSignOut}
+                isSigningOut={isSigningOut}
+                darkMode={darkMode}
+                onToggleDarkMode={handleToggleDarkMode}
               />
             </div>
           ) : (
@@ -4496,6 +5164,10 @@ export default function App() {
                     onToggleBookmark={handleToggleBookmark}
                     activeTab={subjectActiveTab}
                     setActiveTab={setSubjectActiveTab}
+                    onNavigateStudyVault={(targetTab, subId) => {
+                      syncLibrarySubject(subId);
+                      setView(targetTab);
+                    }}
                     hubQuickReviewActive={hubQuickReviewActive}
                     setHubQuickReviewActive={setHubQuickReviewActive}
                   />
@@ -4765,8 +5437,12 @@ export default function App() {
                   setView('pastpapers');
                 }}
                 onTriggerSignIn={handleSignIn}
+                onTriggerSignOut={handleSignOut}
+                isSigningOut={isSigningOut}
                 hydrationSoundEnabled={hydrationSoundEnabled}
                 onToggleHydrationSound={handleToggleHydrationSound}
+                darkMode={darkMode}
+                onToggleDarkMode={handleToggleDarkMode}
               />
             ) : currentView === 'peers' ? (
               <StudyPeersView 
@@ -4854,7 +5530,9 @@ export default function App() {
                       No Scheduled Exam
                     </span>
                     <span className="text-[11px] text-slate-300 font-sans">
-                      Previous exam cycle concluded. Select a next attempt below to start a countdown.
+                      {examScheduleInfo.areAllScheduledExamsConcluded
+                        ? 'Previous exam cycle concluded. Select a next attempt below to start a countdown.'
+                        : 'Select an upcoming attempt below or set paper dates to start a countdown.'}
                     </span>
                   </div>
                   <button
@@ -5067,25 +5745,51 @@ export default function App() {
             )}
 
             {(authModalMode === 'signup' || authModalMode === 'signin') && (
-              <div className="grid grid-cols-2 gap-1 bg-slate-950 border border-slate-850 p-1 rounded-2xl">
+              <div className="space-y-4">
                 <button
                   type="button"
-                  onClick={() => { setAuthModalMode('signup'); setAuthError(null); setAuthSuccessMessage(null); }}
-                  className={`py-1.5 rounded-xl text-[10.5px] font-black uppercase tracking-wider transition cursor-pointer ${
-                    authModalMode === 'signup' ? 'bg-cav-accent text-slate-955 font-extrabold' : 'text-slate-400 hover:text-slate-200'
-                  }`}
+                  onClick={handleGoogleSignIn}
+                  disabled={authSubmitting}
+                  className="gsi-material-button w-full h-11 px-4 bg-white hover:bg-slate-100 text-[#1f1f1f] rounded-xl text-[13px] font-semibold shadow-lg transition cursor-pointer flex items-center justify-center gap-3 border border-slate-200 disabled:opacity-60"
                 >
-                  Create Account
+                  <svg className="w-[18px] h-[18px] shrink-0" viewBox="0 0 48 48" aria-hidden="true">
+                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+                    <path fill="none" d="M0 0h48v48H0z" />
+                  </svg>
+                  <span className="gsi-material-button-contents">
+                    {authSubmitting ? 'Connecting to Google...' : 'Sign in with Google'}
+                  </span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => { setAuthModalMode('signin'); setAuthError(null); setAuthSuccessMessage(null); }}
-                  className={`py-1.5 rounded-xl text-[10.5px] font-black uppercase tracking-wider transition cursor-pointer ${
-                    authModalMode === 'signin' ? 'bg-cav-accent text-slate-955 font-extrabold' : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  Sign In
-                </button>
+
+                <div className="relative flex items-center py-0.5">
+                  <div className="flex-grow border-t border-slate-800" />
+                  <span className="shrink mx-3 text-[9px] font-mono uppercase tracking-widest text-slate-500">or email</span>
+                  <div className="flex-grow border-t border-slate-800" />
+                </div>
+
+                <div className="grid grid-cols-2 gap-1 bg-slate-950 border border-slate-850 p-1 rounded-2xl">
+                  <button
+                    type="button"
+                    onClick={() => { setAuthModalMode('signup'); setAuthError(null); setAuthSuccessMessage(null); }}
+                    className={`py-1.5 rounded-xl text-[10.5px] font-black uppercase tracking-wider transition cursor-pointer ${
+                      authModalMode === 'signup' ? 'bg-cav-accent text-slate-955 font-extrabold' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    Create Account
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setAuthModalMode('signin'); setAuthError(null); setAuthSuccessMessage(null); }}
+                    className={`py-1.5 rounded-xl text-[10.5px] font-black uppercase tracking-wider transition cursor-pointer ${
+                      authModalMode === 'signin' ? 'bg-cav-accent text-slate-955 font-extrabold' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    Sign In
+                  </button>
+                </div>
               </div>
             )}
 
@@ -5523,9 +6227,6 @@ export default function App() {
             transition={{ duration: 0.25, ease: 'easeOut' }}
             className="fixed bottom-6 right-6 z-[99999] w-80 sm:w-96 bg-[#0a0f1c]/95 border-2 border-cyan-500/40 rounded-2xl p-4 shadow-2xl shadow-cyan-950/80 backdrop-blur-xl text-slate-100 select-none overflow-hidden space-y-3.5"
           >
-            {/* Background soft ambient glow */}
-            <div className="absolute top-0 right-0 h-32 w-32 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-
             {/* Header Row */}
             <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -5785,6 +6486,24 @@ export default function App() {
           </div>
         </ModalPortal>
       )}
+
+      {/* 🎓 Course & Level Onboarding Modal (Guests & First-Time Signed-In Users) */}
+      <CourseLevelOnboardingModal
+        isOpen={showCourseLevelOnboarding}
+        initialLevel={caLevel}
+        initialCoursePreference={coursePreference}
+        hasInitialSelection={hasCourseLevelSelected && !onboardingFirstTimeUser}
+        isFirstTimeSignIn={onboardingFirstTimeUser}
+        userName={
+          currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user'
+            ? currentUser.displayName || currentUser.email?.split('@')[0] || null
+            : null
+        }
+        darkMode={darkMode}
+        isSaving={isSavingOnboarding}
+        onConfirm={handleConfirmCourseLevelOnboarding}
+        onDismiss={handleDismissCourseLevelOnboarding}
+      />
     </div>
   );
 }

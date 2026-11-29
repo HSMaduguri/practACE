@@ -75,10 +75,6 @@ export default function ExamResultScorecard({
     <div className="space-y-6 animate-fadeIn pb-16">
       {/* Top Banner / Summary Card */}
       <div className="p-6 rounded-2xl bg-slate-950 border border-slate-800 shadow-xl relative overflow-hidden">
-        <div className={`absolute top-0 right-0 w-64 h-64 rounded-full blur-3xl pointer-events-none ${
-          isPassed ? 'bg-emerald-500/10' : 'bg-rose-500/10'
-        }`} />
-
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2">

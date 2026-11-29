@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { SubjectId, PracticeAttempt, SUBJECT_COLORS } from '../types';
+import { SubjectId, PracticeAttempt, SUBJECT_COLORS, getSubjectShortLabel } from '../types';
 import { SUBJECTS_METADATA } from '../data/syllabus';
 import QuizView, { CircularProgressRing } from './QuizView';
 import TheoryTestingView from './TheoryTestingView';
@@ -26,7 +26,15 @@ import {
 import { isSubjectLockedAfterFinalExam } from '../utils/taskCompletionSync';
 import { StudyVaultTabId } from './StudyVaultInterconnectBar';
 import { CA_CURRICULUM_LEVELS, useCALevel } from '../data/curriculumLevels';
-import { getLevelScopedKey, getLevelSubjectIds } from '../utils/levelStorage';
+import {
+  getActiveGroupSubjectIds,
+  getLevelScopedKey,
+  getShortGroupLabelForLevel,
+  isSubjectInActiveGroup,
+  shouldShowGroup1ForPreference,
+  shouldShowGroup2ForPreference,
+  useCoursePreference,
+} from '../utils/levelStorage';
 
 interface PracticeArenaViewProps {
   selectedSubjectId: SubjectId | null;
@@ -47,6 +55,7 @@ export default function PracticeArenaView({
 }: PracticeArenaViewProps) {
   const caLevel = useCALevel();
   const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
+  const coursePreference = useCoursePreference(caLevel);
   const [activeTab, setActiveTab] = useState<'quiz' | 'theory' | 'flashcards'>('quiz');
   const [caseProgressMap, setCaseProgressMap] = useState<Record<string, any>>({});
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
@@ -66,12 +75,21 @@ export default function PracticeArenaView({
   }, [caLevel]);
   
   useEffect(() => {
-    if (selectedSubjectId && isSubjectLockedAfterFinalExam(selectedSubjectId)) {
+    if (
+      selectedSubjectId &&
+      (isSubjectLockedAfterFinalExam(selectedSubjectId) ||
+        !isSubjectInActiveGroup(selectedSubjectId, caLevel, coursePreference))
+    ) {
       setSelectedSubjectId(null);
     }
-  }, [selectedSubjectId, setSelectedSubjectId]);
+  }, [selectedSubjectId, caLevel, coursePreference, setSelectedSubjectId]);
 
-  const subject = selectedSubjectId && !isSubjectLockedAfterFinalExam(selectedSubjectId) ? SUBJECTS_METADATA[selectedSubjectId] : null;
+  const subject =
+    selectedSubjectId &&
+    !isSubjectLockedAfterFinalExam(selectedSubjectId) &&
+    isSubjectInActiveGroup(selectedSubjectId, caLevel, coursePreference)
+      ? SUBJECTS_METADATA[selectedSubjectId]
+      : null;
 
   // Compute subject scenario completion stats
   const getSubjectStats = (subId: SubjectId) => {
@@ -137,6 +155,10 @@ export default function PracticeArenaView({
   const renderArenaSubjectCard = (sub: typeof levelInfo.subjects[number], idx: number) => {
     const theme = CARD_THEMES[idx % CARD_THEMES.length];
     const isLocked = isSubjectLockedAfterFinalExam(sub.code);
+    const totalMcqs = (QUIZ_QUESTIONS[sub.code] || []).reduce(
+      (acc, item) => acc + (item.type === 'case' ? item.data.subQuestions.length : 1),
+      0
+    );
     return (
       <button
         key={sub.code}
@@ -152,20 +174,20 @@ export default function PracticeArenaView({
         }`}
       >
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2 h-6">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 h-6 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <span className="text-lg shrink-0">{theme.icon}</span>
-              <span className={`text-base font-black font-display uppercase ${theme.darkColor}`}>
-                {sub.code}
+              <span className={`text-base font-black font-display uppercase truncate ${theme.darkColor}`}>
+                {getSubjectShortLabel(sub.code)}
               </span>
             </div>
             {isLocked ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono font-bold text-[10px]">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono font-bold text-[10px] shrink-0">
                 <Lock className="w-3 h-3" /> Locked
               </span>
             ) : (
-              <span className="text-[10px] font-mono font-bold text-slate-400">
-                MCQs · Theory · Cards
+              <span className="text-[10px] font-mono font-bold text-slate-400 shrink-0">
+                {totalMcqs > 0 ? `${totalMcqs} MCQs · Theory · Cards` : 'MCQs · Theory · Cards'}
               </span>
             )}
           </div>
@@ -225,47 +247,78 @@ export default function PracticeArenaView({
         ? `${group2Subjects[0].paperNumber} – ${group2Subjects[group2Subjects.length - 1].paperNumber.replace('Paper ', '')}`
         : 'Group II';
 
+    const showG1 = shouldShowGroup1ForPreference(coursePreference, caLevel);
+    const showG2 = shouldShowGroup2ForPreference(coursePreference, caLevel);
+    const showBothGroups = showG1 && showG2;
+    const activeGroupBadge = getShortGroupLabelForLevel(coursePreference, caLevel);
+
     return (
       <div className="space-y-6 animate-fadeIn pb-16 text-left">
-        {/* 2 Column Group-wise Layout */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Group 1 Column */}
-          <div className="space-y-4 bg-cav-card2 border border-cav-border p-5 rounded-2xl">
-            <div className="flex items-center justify-between border-b border-cav-border/70 pb-3 mb-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">🏆</span>
-                <h3 className="font-display font-bold text-white text-sm tracking-tight">
-                  {levelInfo.id === 'cma_final' ? 'Group III (Group 1)' : 'Group 1'} ({group1Subjects.length} Papers)
-                </h3>
+        {/* Applicable Group-wise Layout */}
+        <div className={`grid grid-cols-1 ${showBothGroups ? 'md:grid-cols-2' : ''} gap-6`}>
+          {/* Group 1 / Group 3 Column */}
+          {showG1 && (
+            <div
+              className={`space-y-4 bg-cav-card2 border p-5 rounded-2xl transition-all ${
+                !showBothGroups
+                  ? 'border-amber-400/50 shadow-[0_0_20px_rgba(245,158,11,0.08)]'
+                  : 'border-cav-border'
+              }`}
+            >
+              <div className="flex items-center justify-between border-b border-cav-border/70 pb-3 mb-2 gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xl shrink-0">🏆</span>
+                  <h3 className="font-display font-bold text-white text-sm tracking-tight truncate">
+                    {levelInfo.id === 'cma_final' ? 'Group 3 (Group III)' : 'Group 1'} ({group1Subjects.length} Papers)
+                  </h3>
+                  {!showBothGroups && (
+                    <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-[9px] font-mono font-bold text-amber-300 uppercase shrink-0">
+                      {activeGroupBadge}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider shrink-0">
+                  {g1Label}
+                </span>
               </div>
-              <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
-                {g1Label}
-              </span>
-            </div>
 
-            <div className="space-y-3">
-              {group1Subjects.map((sub, idx) => renderArenaSubjectCard(sub, idx))}
-            </div>
-          </div>
-
-          {/* Group 2 Column */}
-          <div className="space-y-4 bg-cav-card2 border border-cav-border p-5 rounded-2xl">
-            <div className="flex items-center justify-between border-b border-cav-border/70 pb-3 mb-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">🏛️</span>
-                <h3 className="font-display font-bold text-white text-sm tracking-tight">
-                  {levelInfo.id === 'cma_final' ? 'Group IV (Group 2)' : 'Group 2'} ({group2Subjects.length} Papers)
-                </h3>
+              <div className={showBothGroups ? 'space-y-3' : 'grid grid-cols-1 md:grid-cols-2 gap-3'}>
+                {group1Subjects.map((sub, idx) => renderArenaSubjectCard(sub, idx))}
               </div>
-              <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
-                {g2Label}
-              </span>
             </div>
+          )}
 
-            <div className="space-y-3">
-              {group2Subjects.map((sub, idx) => renderArenaSubjectCard(sub, idx + group1Subjects.length))}
+          {/* Group 2 / Group 4 Column */}
+          {showG2 && (
+            <div
+              className={`space-y-4 bg-cav-card2 border p-5 rounded-2xl transition-all ${
+                !showBothGroups
+                  ? 'border-amber-400/50 shadow-[0_0_20px_rgba(245,158,11,0.08)]'
+                  : 'border-cav-border'
+              }`}
+            >
+              <div className="flex items-center justify-between border-b border-cav-border/70 pb-3 mb-2 gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xl shrink-0">🏛️</span>
+                  <h3 className="font-display font-bold text-white text-sm tracking-tight truncate">
+                    {levelInfo.id === 'cma_final' ? 'Group 4 (Group IV)' : 'Group 2'} ({group2Subjects.length} Papers)
+                  </h3>
+                  {!showBothGroups && (
+                    <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-[9px] font-mono font-bold text-amber-300 uppercase shrink-0">
+                      {activeGroupBadge}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider shrink-0">
+                  {g2Label}
+                </span>
+              </div>
+
+              <div className={showBothGroups ? 'space-y-3' : 'grid grid-cols-1 md:grid-cols-2 gap-3'}>
+                {group2Subjects.map((sub, idx) => renderArenaSubjectCard(sub, idx + group1Subjects.length))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     );
@@ -323,40 +376,53 @@ export default function PracticeArenaView({
       {/* Row 2: Compact Subject Header + 6 Paper Quick Selector */}
       <div className="p-3 sm:px-4 rounded-2xl bg-cav-card border border-cav-border shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 relative overflow-hidden">
         <div className="flex items-center gap-2.5 relative z-10 min-w-0">
-          <span className={`shrink-0 uppercase font-black px-2.5 py-1 rounded-lg text-xs font-mono leading-none border ${SUBJECT_COLORS[subject.id]?.bg || 'bg-teal-500/10'} ${SUBJECT_COLORS[subject.id]?.text || 'text-teal-400'} ${SUBJECT_COLORS[subject.id]?.border || 'border-teal-500/20'}`}>
-            {subject.id}
+          <span className={`shrink-0 uppercase font-black px-2.5 py-1 rounded-lg text-xs font-mono leading-none border whitespace-nowrap ${SUBJECT_COLORS[subject.id]?.bg || 'bg-teal-500/10'} ${SUBJECT_COLORS[subject.id]?.text || 'text-teal-400'} ${SUBJECT_COLORS[subject.id]?.border || 'border-teal-500/20'}`}>
+            {getSubjectShortLabel(subject.id)}
           </span>
           <h2 className="font-display font-black text-white text-base sm:text-lg truncate">
             {getCleanFullSubjectName(subject.fullName)}
           </h2>
         </div>
 
-        {/* Active Level Paper Quick Selector */}
-        <div className={`grid ${levelInfo.subjects.length === 4 ? 'grid-cols-4' : 'grid-cols-6'} sm:flex sm:flex-wrap items-center gap-1 bg-cav-bg p-1 rounded-xl border border-cav-border w-full sm:w-auto shrink-0 relative z-10`}>
-          {getLevelSubjectIds(caLevel).map(subId => {
-            const isLocked = isSubjectLockedAfterFinalExam(subId);
-            return (
-              <button
-                key={subId}
-                disabled={isLocked}
-                onClick={() => {
-                  if (!isLocked) setSelectedSubjectId(subId);
-                }}
-                title={isLocked ? `${subId} Exam Completed (Locked)` : subId}
-                className={`min-h-[38px] sm:min-h-0 sm:h-8 px-1.5 sm:px-2.5 rounded-lg text-xs font-mono font-black transition flex items-center justify-center gap-1 min-w-0 ${
-                  isLocked
-                    ? 'text-slate-600 cursor-not-allowed opacity-60'
-                    : selectedSubjectId === subId
-                      ? 'bg-teal-500 text-slate-950 shadow-xs cursor-pointer'
-                      : 'text-slate-300 hover:text-white hover:bg-cav-card cursor-pointer'
-                }`}
-              >
-                {isLocked && <Lock className="h-3 w-3 text-emerald-400 shrink-0" />}
-                <span className="truncate">{subId}</span>
-              </button>
-            );
-          })}
-        </div>
+        {/* Active Level & Group Paper Quick Selector */}
+        {(() => {
+          const activeSubIds = getActiveGroupSubjectIds(caLevel, coursePreference);
+          const gridCols =
+            activeSubIds.length === 3
+              ? 'grid-cols-3'
+              : activeSubIds.length === 4
+              ? 'grid-cols-4'
+              : activeSubIds.length >= 8
+              ? 'grid-cols-4'
+              : 'grid-cols-3 sm:grid-cols-6';
+          return (
+            <div className={`grid ${gridCols} sm:flex sm:flex-wrap items-center gap-1 bg-cav-bg p-1 rounded-xl border border-cav-border w-full sm:w-auto shrink-0 relative z-10`}>
+              {activeSubIds.map(subId => {
+                const isLocked = isSubjectLockedAfterFinalExam(subId);
+                return (
+                  <button
+                    key={subId}
+                    disabled={isLocked}
+                    onClick={() => {
+                      if (!isLocked) setSelectedSubjectId(subId);
+                    }}
+                    title={isLocked ? `${getSubjectShortLabel(subId)} Exam Completed (Locked)` : getSubjectShortLabel(subId)}
+                    className={`min-h-[38px] sm:min-h-0 sm:h-8 px-1.5 sm:px-2.5 rounded-lg text-xs font-mono font-black transition flex items-center justify-center gap-1 min-w-0 ${
+                      isLocked
+                        ? 'text-slate-600 cursor-not-allowed opacity-60'
+                        : selectedSubjectId === subId
+                          ? 'bg-teal-500 text-slate-950 shadow-xs cursor-pointer'
+                          : 'text-slate-300 hover:text-white hover:bg-cav-card cursor-pointer'
+                    }`}
+                  >
+                    {isLocked && <Lock className="h-3 w-3 text-emerald-400 shrink-0" />}
+                    <span className="truncate">{getSubjectShortLabel(subId)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Active Practice Panel Rendering */}

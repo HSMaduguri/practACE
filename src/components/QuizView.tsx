@@ -13,7 +13,7 @@ import {
   PracticeAttempt 
 } from '../types';
 import { QUIZ_QUESTIONS } from '../data/questions';
-import { getSelectedCALevel } from '../data/curriculumLevels';
+import { CA_CURRICULUM_LEVELS, getSelectedCALevel } from '../data/curriculumLevels';
 import { getLevelScopedKey } from '../utils/levelStorage';
 import { formatRunningTime } from '../utils/timeFormat';
 import IcaExamPalette, { PaletteItem, QuestionExamStatus } from './quiz/IcaExamPalette';
@@ -168,10 +168,17 @@ function getCooldownDetails(lastAttemptTimestamp: number) {
 }
 
 export default function QuizView({ subjectId, subjectName, onRecordPractice }: QuizViewProps) {
+  const currentCALevel = getSelectedCALevel();
+  const isCMACourse =
+    CA_CURRICULUM_LEVELS[currentCALevel]?.courseStream === 'CMA' ||
+    subjectId.startsWith('CMA');
+
   const [quizMode, setQuizMode] = useState<'lobby' | 'practice' | 'test'>('lobby');
   
   // Practice Sub-Type: 'case' (Case Study Scenarios) or 'general' (Standalone MCQs)
-  const [practiceType, setPracticeType] = useState<'case' | 'general'>('case');
+  const [practiceType, setPracticeType] = useState<'case' | 'general'>(() =>
+    subjectId.startsWith('CMA') ? 'general' : 'case'
+  );
   const [selectedChapter, setSelectedChapter] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState<string>('');
 
@@ -304,8 +311,9 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
 
   const rawItems = useMemo(() => QUIZ_QUESTIONS[subjectId] || [], [subjectId]);
 
-  // Extract raw case scenarios
+  // Extract raw case scenarios (CA courses only; CMA uses objective MCQs without ICAI-style case scenario booklets)
   const allCaseScenarios = useMemo(() => {
+    if (isCMACourse) return [];
     const list: CaseScenario[] = [];
     rawItems.forEach(item => {
       if (item.type === 'case') {
@@ -313,12 +321,33 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
       }
     });
     return list;
+  }, [rawItems, isCMACourse]);
+
+  const hasCaseScenarios = !isCMACourse && allCaseScenarios.length > 0;
+
+  const totalGeneralMcqs = useMemo(() => {
+    return rawItems.filter(item => item.type === 'general').length;
   }, [rawItems]);
 
   // Total Case Scenario Sub-Questions count
   const totalCaseSubMcqs = useMemo(() => {
     return allCaseScenarios.reduce((sum, cs) => sum + cs.subQuestions.length, 0);
   }, [allCaseScenarios]);
+
+  // Reset sub-mode when switching subjects so CMA/standalone subjects never land on empty Case Scenario screens
+  useEffect(() => {
+    setPracticeType(hasCaseScenarios ? 'case' : 'general');
+    setActiveCaseId(null);
+    setCurrentSubQIndex(0);
+    setCurrentGeneralIndex(0);
+    setSelectedGeneralOption(null);
+    setGeneralAiExplanation(null);
+    setSelectedChapter('All');
+    setSearchTerm('');
+    setTestRunning(false);
+    setTestSubmitted(false);
+    setQuizMode(prev => (prev === 'test' ? 'lobby' : prev));
+  }, [subjectId, hasCaseScenarios]);
 
   // Subject-specific Practice Mode Attempt Analytics (Subject, Chapter, Correct/Incorrect, Timestamp)
   const subjectPracticeStats = useMemo(() => {
@@ -527,8 +556,8 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
   }, [activeCaseScenario, activeCaseProgressState, caseProgressMap]);
 
   // Init Practice Mode
-  const initPracticeMode = (type: 'case' | 'general' = 'case') => {
-    setPracticeType(type);
+  const initPracticeMode = (type: 'case' | 'general' = hasCaseScenarios ? 'case' : 'general') => {
+    setPracticeType(hasCaseScenarios ? type : 'general');
     setSelectedChapter('All');
     setSearchTerm('');
     setActiveCaseId(null);
@@ -638,11 +667,11 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
     }
   }, [quizMode, currentTestFlatQuestion]);
 
-  // Init Test Mode — prioritizes exam-standard multi-concept Case Study Scenarios (3–5 interconnected questions each)
+  // Init Test Mode — prioritizes Case Study Scenarios when available, or Objective MCQ pool (CMA / Standalone)
   const initTestMode = (targetScenarioId?: string) => {
-    const caseItems = rawItems.filter(
-      item => item.type === 'case' && item.data.subQuestions.length >= 3
-    );
+    const caseItems = hasCaseScenarios
+      ? rawItems.filter(item => item.type === 'case' && item.data.subQuestions.length >= 3)
+      : [];
 
     let selectedItems: QuizQuestionItem[] = [];
 
@@ -658,7 +687,9 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
         selectedItems = shuffleArray([...caseItems]).slice(0, Math.min(3, caseItems.length));
       }
     } else {
-      selectedItems = shuffleArray([...rawItems]).slice(0, 5);
+      const generalPool = rawItems.filter(item => item.type === 'general');
+      const pool = generalPool.length > 0 ? generalPool : rawItems;
+      selectedItems = shuffleArray([...pool]).slice(0, Math.min(25, pool.length));
     }
 
     setTestQuestions(selectedItems);
@@ -668,7 +699,10 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
     setTestVisitedQuestions(new Set());
     setTestSubmitted(false);
     setTestEvaluatedList([]);
-    const duration = 30 * 60; // 30 minutes exam-standard case study timer
+    const duration =
+      caseItems.length > 0
+        ? 30 * 60
+        : Math.max(10, Math.min(30, Math.ceil(selectedItems.length * 1.5))) * 60;
     setTestTimeLeft(duration);
     setTestTotalDuration(duration);
     setTestRunning(true);
@@ -973,8 +1007,6 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
           
           {/* Practice Hub Welcome Banner */}
           <div className="p-6 rounded-2xl bg-slate-950 border border-slate-800 shadow-md relative overflow-hidden">
-            <div className="absolute top-0 right-0 h-48 w-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-            
             <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-3">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -982,12 +1014,14 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                     {subjectId} MCQ Engine
                   </span>
                   <span className="text-xs text-slate-400 font-mono">
-                    {allCaseScenarios.length} Multi-Concept Case Scenarios • {totalAllMcqs} Total ICAI MCQs
+                    {hasCaseScenarios
+                      ? `${allCaseScenarios.length} Multi-Concept Case Scenarios • ${totalAllMcqs} Total ICAI MCQs`
+                      : `${totalGeneralMcqs} Objective MCQs • ${isCMACourse ? 'ICMAI Exam Pattern' : 'Chapter-Wise Practice'}`}
                   </span>
                 </div>
 
                 <h2 className="font-display font-black text-2xl sm:text-3xl text-white tracking-tight">
-                  ICAI Examination & Practice Arena
+                  {isCMACourse ? 'ICMAI Examination & Practice Arena' : 'ICAI Examination & Practice Arena'}
                 </h2>
               </div>
 
@@ -1033,7 +1067,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
 
               {subjectPracticeStats.total === 0 ? (
                 <div className="p-6 rounded-xl bg-slate-900/60 border border-slate-800 text-center text-xs font-mono text-slate-400">
-                  No Practice Mode attempts recorded for {subjectName} yet. Attempt any Case Scenario or Standalone MCQ to populate live chapter telemetry.
+                  No Practice Mode attempts recorded for {subjectName} yet. Attempt any {hasCaseScenarios ? 'Case Scenario or Standalone MCQ' : 'Objective MCQ'} to populate live chapter telemetry.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -1121,160 +1155,224 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
           )}
 
           {/* Mode Selection Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {/* Mode 1: Case Studies (Split Screen Practice Mode) */}
-            <div 
-              onClick={() => initPracticeMode('case')}
-              className="p-6 rounded-2xl bg-slate-950 border border-slate-800 hover:border-cyan-500/40 transition-all cursor-pointer group flex flex-col justify-between space-y-6 shadow-md hover:shadow-cyan-500/5 relative overflow-hidden"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
-                    <FileText className="w-5 h-5" />
+          {hasCaseScenarios ? (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {/* Mode 1: Case Studies (Split Screen Practice Mode) */}
+                <div 
+                  onClick={() => initPracticeMode('case')}
+                  className="p-6 rounded-2xl bg-slate-950 border border-slate-800 hover:border-cyan-500/40 transition-all cursor-pointer group flex flex-col justify-between space-y-6 shadow-md hover:shadow-cyan-500/5 relative overflow-hidden"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
+                        <FileText className="w-5 h-5" />
+                      </div>
+                      <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-cyan-400">
+                        Practice Mode • Live Tracking
+                      </span>
+                    </div>
+
+                    <h3 className="font-display font-bold text-lg text-white group-hover:text-cyan-300 transition-colors">
+                      Chapter Case Scenarios (Split-Screen)
+                    </h3>
                   </div>
-                  <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-cyan-400">
-                    Practice Mode • Live Tracking
+
+                  <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between">
+                    <span className="text-xs font-mono font-bold text-slate-400">
+                      {allCaseScenarios.length} Scenarios • {totalCaseSubMcqs} Interconnected MCQs
+                    </span>
+                    <span className="text-xs font-mono font-bold text-cyan-400 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+                      Launch Case Workspace <ChevronRight className="w-4 h-4" />
+                    </span>
+                  </div>
+                </div>
+
+                {/* Mode 2: Full ICAI Timed Test Simulation (Multi-Concept Case Study Scenarios) */}
+                <div 
+                  onClick={() => initTestMode()}
+                  className="p-6 rounded-2xl bg-slate-950 border border-slate-800 hover:border-emerald-500/40 transition-all cursor-pointer group flex flex-col justify-between space-y-6 shadow-md hover:shadow-emerald-500/5 relative overflow-hidden"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                        <Clock className="w-5 h-5" />
+                      </div>
+                      <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+                        Timed 30 Mins • 3 Case Scenarios
+                      </span>
+                    </div>
+
+                    <h3 className="font-display font-bold text-lg text-white group-hover:text-emerald-300 transition-colors">
+                      ICAI Case Study Test Mode Simulation
+                    </h3>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between">
+                    <span className="text-xs font-mono font-bold text-slate-400">
+                      3 Multi-Concept Scenarios • 12–15 Interconnected Questions
+                    </span>
+                    <span className="text-xs font-mono font-bold text-emerald-400 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+                      Start Case Exam <ChevronRight className="w-4 h-4" />
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Exam-Standard Multi-Concept Case Scenarios Direct Test Launcher */}
+              <div className="p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                  <div>
+                    <h3 className="font-display font-bold text-sm text-white uppercase tracking-wider flex items-center gap-2">
+                      <Layers className="w-4 h-4 text-emerald-400" />
+                      Exam-Standard Multi-Concept Case Scenarios ({subjectId})
+                    </h3>
+                  </div>
+                  <span className="text-[11px] font-mono text-emerald-400 font-bold">
+                    2 Marks / Interconnected MCQ
                   </span>
                 </div>
 
-                <h3 className="font-display font-bold text-lg text-white group-hover:text-cyan-300 transition-colors">
-                  Chapter Case Scenarios (Split-Screen)
-                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  {allCaseScenarios.slice(0, 6).map((cs) => {
+                    const distinctConcepts = Array.from(
+                      new Set([cs.chapterName, ...cs.subQuestions.map(sq => sq.chapterName)].filter(Boolean))
+                    );
+                    return (
+                      <div
+                        key={`lobby-test-cs-${cs.id}`}
+                        className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 hover:border-slate-700 flex flex-col justify-between space-y-3 transition-all"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                              {cs.id} • {cs.subQuestions.length} Interconnected Qs
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-400">
+                              {cs.subQuestions.length * 2} Marks
+                            </span>
+                          </div>
+                          <h4 className="font-display font-bold text-xs sm:text-sm text-white line-clamp-2">
+                            {cs.scenarioTitle}
+                          </h4>
+                          <div className="flex flex-wrap gap-1 pt-0.5">
+                            {distinctConcepts.slice(0, 3).map((concept, cIdx) => (
+                              <span
+                                key={`concept-tag-${cs.id}-${cIdx}`}
+                                className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-950 text-slate-300 border border-slate-800 truncate max-w-[160px]"
+                              >
+                                {concept}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                          <button
+                            onClick={() => {
+                              initPracticeMode('case');
+                              setActiveCaseId(cs.id);
+                              setCurrentSubQIndex(0);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[11px] font-mono font-bold text-cyan-400 transition cursor-pointer"
+                          >
+                            Practice Case
+                          </button>
+                          <button
+                            onClick={() => initTestMode(cs.id)}
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-mono font-bold text-emerald-300 transition cursor-pointer flex items-center gap-1"
+                          >
+                            Test Mode <ChevronRight className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between">
-                <span className="text-xs font-mono font-bold text-slate-400">
-                  {allCaseScenarios.length} Scenarios • {totalCaseSubMcqs} Interconnected MCQs
-                </span>
-                <span className="text-xs font-mono font-bold text-cyan-400 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                  Launch Case Workspace <ChevronRight className="w-4 h-4" />
-                </span>
-              </div>
-            </div>
-
-            {/* Mode 2: Full ICAI Timed Test Simulation (Multi-Concept Case Study Scenarios) */}
-            <div 
-              onClick={() => initTestMode()}
-              className="p-6 rounded-2xl bg-slate-950 border border-slate-800 hover:border-emerald-500/40 transition-all cursor-pointer group flex flex-col justify-between space-y-6 shadow-md hover:shadow-emerald-500/5 relative overflow-hidden"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-                    <Clock className="w-5 h-5" />
+              {/* Quick Standalone MCQ Shortcut */}
+              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400">
+                    <HelpCircle className="w-4 h-4" />
                   </div>
-                  <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-                    Timed 30 Mins • 3 Case Scenarios
-                  </span>
+                  <div>
+                    <h4 className="text-xs font-bold text-white">Standalone MCQs Quick Drills</h4>
+                  </div>
                 </div>
 
-                <h3 className="font-display font-bold text-lg text-white group-hover:text-emerald-300 transition-colors">
-                  ICAI Case Study Test Mode Simulation
-                </h3>
+                <button
+                  onClick={() => initPracticeMode('general')}
+                  className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono font-bold text-slate-300 hover:text-white transition cursor-pointer shrink-0"
+                >
+                  Open Standalone Drills ({totalGeneralMcqs} Questions)
+                </button>
               </div>
+            </>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Mode 1: Objective MCQ Practice Mode */}
+              <div 
+                onClick={() => initPracticeMode('general')}
+                className="p-6 rounded-2xl bg-slate-950 border border-slate-800 hover:border-cyan-500/40 transition-all cursor-pointer group flex flex-col justify-between space-y-6 shadow-md hover:shadow-cyan-500/5 relative overflow-hidden"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
+                      <HelpCircle className="w-5 h-5" />
+                    </div>
+                    <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-cyan-400">
+                      Practice Mode • Live Tracking
+                    </span>
+                  </div>
 
-              <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between">
-                <span className="text-xs font-mono font-bold text-slate-400">
-                  3 Multi-Concept Scenarios • 12–15 Interconnected Questions
-                </span>
-                <span className="text-xs font-mono font-bold text-emerald-400 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                  Start Case Exam <ChevronRight className="w-4 h-4" />
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Exam-Standard Multi-Concept Case Scenarios Direct Test Launcher */}
-          {allCaseScenarios.length > 0 && (
-            <div className="p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                <div>
-                  <h3 className="font-display font-bold text-sm text-white uppercase tracking-wider flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-emerald-400" />
-                    Exam-Standard Multi-Concept Case Scenarios ({subjectId})
+                  <h3 className="font-display font-bold text-lg text-white group-hover:text-cyan-300 transition-colors">
+                    Chapter-Wise Objective MCQs
                   </h3>
                 </div>
-                <span className="text-[11px] font-mono text-emerald-400 font-bold">
-                  2 Marks / Interconnected MCQ
-                </span>
+
+                <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between">
+                  <span className="text-xs font-mono font-bold text-slate-400">
+                    {totalGeneralMcqs} Objective MCQs • {allChapters.length} Chapters
+                  </span>
+                  <span className="text-xs font-mono font-bold text-cyan-400 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+                    Start MCQ Practice <ChevronRight className="w-4 h-4" />
+                  </span>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {allCaseScenarios.slice(0, 6).map((cs) => {
-                  const distinctConcepts = Array.from(
-                    new Set([cs.chapterName, ...cs.subQuestions.map(sq => sq.chapterName)].filter(Boolean))
-                  );
-                  return (
-                    <div
-                      key={`lobby-test-cs-${cs.id}`}
-                      className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 hover:border-slate-700 flex flex-col justify-between space-y-3 transition-all"
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                            {cs.id} • {cs.subQuestions.length} Interconnected Qs
-                          </span>
-                          <span className="text-[10px] font-mono text-slate-400">
-                            {cs.subQuestions.length * 2} Marks
-                          </span>
-                        </div>
-                        <h4 className="font-display font-bold text-xs sm:text-sm text-white line-clamp-2">
-                          {cs.scenarioTitle}
-                        </h4>
-                        <div className="flex flex-wrap gap-1 pt-0.5">
-                          {distinctConcepts.slice(0, 3).map((concept, cIdx) => (
-                            <span
-                              key={`concept-tag-${cs.id}-${cIdx}`}
-                              className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-950 text-slate-300 border border-slate-800 truncate max-w-[160px]"
-                            >
-                              {concept}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
-                        <button
-                          onClick={() => {
-                            initPracticeMode('case');
-                            setActiveCaseId(cs.id);
-                            setCurrentSubQIndex(0);
-                          }}
-                          className="px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[11px] font-mono font-bold text-cyan-400 transition cursor-pointer"
-                        >
-                          Practice Case
-                        </button>
-                        <button
-                          onClick={() => initTestMode(cs.id)}
-                          className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-mono font-bold text-emerald-300 transition cursor-pointer flex items-center gap-1"
-                        >
-                          Test Mode <ChevronRight className="w-3 h-3" />
-                        </button>
-                      </div>
+              {/* Mode 2: Timed Objective MCQ Test Simulation */}
+              <div 
+                onClick={() => initTestMode()}
+                className="p-6 rounded-2xl bg-slate-950 border border-slate-800 hover:border-emerald-500/40 transition-all cursor-pointer group flex flex-col justify-between space-y-6 shadow-md hover:shadow-emerald-500/5 relative overflow-hidden"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                      <Clock className="w-5 h-5" />
                     </div>
-                  );
-                })}
+                    <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+                      Timed {Math.max(10, Math.min(30, Math.ceil(Math.min(25, totalGeneralMcqs || rawItems.length) * 1.5)))} Mins • Objective Test
+                    </span>
+                  </div>
+
+                  <h3 className="font-display font-bold text-lg text-white group-hover:text-emerald-300 transition-colors">
+                    {isCMACourse ? 'ICMAI Objective MCQ Test Simulation' : 'Timed Objective MCQ Test Simulation'}
+                  </h3>
+                </div>
+
+                <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between">
+                  <span className="text-xs font-mono font-bold text-slate-400">
+                    {Math.min(25, totalGeneralMcqs || rawItems.length)} Randomized MCQs • Instant Scorecard
+                  </span>
+                  <span className="text-xs font-mono font-bold text-emerald-400 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+                    Start MCQ Exam <ChevronRight className="w-4 h-4" />
+                  </span>
+                </div>
               </div>
             </div>
           )}
-
-          {/* Quick Standalone MCQ Shortcut */}
-          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400">
-                <HelpCircle className="w-4 h-4" />
-              </div>
-              <div>
-                <h4 className="text-xs font-bold text-white">Standalone MCQs Quick Drills</h4>
-              </div>
-            </div>
-
-            <button
-              onClick={() => initPracticeMode('general')}
-              className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono font-bold text-slate-300 hover:text-white transition cursor-pointer shrink-0"
-            >
-              Open Standalone Drills ({rawItems.filter(i => i.type === 'general').length} Questions)
-            </button>
-          </div>
         </div>
       )}
 
@@ -1284,35 +1382,44 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
           
           {/* Top Control Bar */}
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 p-3.5 bg-slate-950 border border-slate-800 rounded-2xl">
-            {/* Mode Toggle */}
-            <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 shrink-0">
-              <button
-                onClick={() => {
-                  setPracticeType('case');
-                  setActiveCaseId(null);
-                }}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                  practiceType === 'case'
-                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <FileText className="w-3.5 h-3.5" />
-                Case Scenarios ({allCaseScenarios.length})
-              </button>
+            {/* Mode Toggle (Only show Case Scenarios toggle when subject supports case scenarios) */}
+            {hasCaseScenarios ? (
+              <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 shrink-0">
+                <button
+                  onClick={() => {
+                    setPracticeType('case');
+                    setActiveCaseId(null);
+                  }}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    practiceType === 'case'
+                      ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Case Scenarios ({allCaseScenarios.length})
+                </button>
 
-              <button
-                onClick={() => setPracticeType('general')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                  practiceType === 'general'
-                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <HelpCircle className="w-3.5 h-3.5" />
-                Standalone MCQs
-              </button>
-            </div>
+                <button
+                  onClick={() => setPracticeType('general')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    practiceType === 'general'
+                      ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  Standalone MCQs
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 shrink-0">
+                <span className="px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 flex items-center gap-1.5">
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  Objective MCQs ({filteredGeneralQuestions.length})
+                </span>
+              </div>
+            )}
 
             {/* Filter and Search */}
             <div className="flex items-center gap-2 w-full md:w-auto flex-1 max-w-xl">
@@ -1441,7 +1548,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
           )}
 
           {/* PRACTICE TYPE A: CHAPTER CASE STUDIES */}
-          {practiceType === 'case' && (
+          {hasCaseScenarios && practiceType === 'case' && (
             <div>
               {/* CASE WORKSPACE (When a case is open) */}
               {activeCaseScenario && activeCaseProgressState ? (
@@ -1757,7 +1864,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
           )}
 
           {/* PRACTICE TYPE B: STANDALONE GENERAL MCQs */}
-          {practiceType === 'general' && (
+          {(practiceType === 'general' || !hasCaseScenarios) && (
             <div className="space-y-5">
               {filteredGeneralQuestions.length === 0 ? (
                 <div className="p-8 rounded-2xl border border-slate-800 bg-slate-950 text-center space-y-3">
@@ -1967,10 +2074,14 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                   </div>
                   <div>
                     <h3 className="font-display font-bold text-white text-sm">
-                      {subjectName} — Multi-Concept Case Study Examination Console
+                      {testScenarioGroups.length > 0
+                        ? `${subjectName} — Multi-Concept Case Study Examination Console`
+                        : `${subjectName} — ${isCMACourse ? 'ICMAI' : 'Objective'} MCQ Examination Console`}
                     </h3>
                     <p className="text-[10px] font-mono text-slate-400">
-                      ICAI Integrated Case Study Mode • {testScenarioGroups.length} Case Scenarios • {testFlatQuestions.length} Interconnected Questions ({testFlatQuestions.length * 2} Marks)
+                      {testScenarioGroups.length > 0
+                        ? `ICAI Integrated Case Study Mode • ${testScenarioGroups.length} Case Scenarios • ${testFlatQuestions.length} Interconnected Questions (${testFlatQuestions.length * 2} Marks)`
+                        : `${isCMACourse ? 'ICMAI Objective MCQ Mode' : 'Timed Objective MCQ Mode'} • ${testFlatQuestions.length} Objective Questions (${testFlatQuestions.length * 2} Marks)`}
                     </p>
                   </div>
                 </div>
@@ -1993,7 +2104,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                   <button
                     onClick={() => setMobilePaletteOpen(!mobilePaletteOpen)}
                     className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-cyan-400 text-xs font-mono font-bold rounded-xl flex items-center gap-2 transition cursor-pointer"
-                    title="Toggle ICAI Question Palette"
+                    title={`Toggle ${isCMACourse ? 'ICMAI' : 'ICAI'} Question Palette`}
                   >
                     <Bookmark className="w-4 h-4" />
                     <span>Question Palette</span>

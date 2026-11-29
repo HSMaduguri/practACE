@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { SubjectId, RevisionVideoReference, FocusSession } from '../types';
+import { SubjectId, RevisionVideoReference, FocusSession, getSubjectShortLabel } from '../types';
 import { SUBJECTS_METADATA } from '../data/syllabus';
 import { INITIAL_REVISION_VIDEOS } from '../data/revisionVideos';
 import { ModalPortal } from './ModalPortal';
@@ -34,7 +34,14 @@ import {
 import { isSubjectLockedAfterFinalExam } from '../utils/taskCompletionSync';
 import { StudyVaultTabId } from './StudyVaultInterconnectBar';
 import { CA_CURRICULUM_LEVELS, useCALevel } from '../data/curriculumLevels';
-import { getLevelScopedKey } from '../utils/levelStorage';
+import {
+  getLevelScopedKey,
+  getShortGroupLabelForLevel,
+  isSubjectInActiveGroup,
+  shouldShowGroup1ForPreference,
+  shouldShowGroup2ForPreference,
+  useCoursePreference,
+} from '../utils/levelStorage';
 
 interface RevisionReferencesViewProps {
   selectedSubjectId: SubjectId | null;
@@ -65,6 +72,7 @@ export default function RevisionReferencesView({
 }: RevisionReferencesViewProps) {
   const caLevel = useCALevel();
   const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
+  const coursePreference = useCoursePreference(caLevel);
   const videos: RevisionVideoReference[] = INITIAL_REVISION_VIDEOS;
   const [refSearchQuery, setRefSearchQuery] = useState<string>('');
   const [selectedTopic, setSelectedTopic] = useState<string>('all');
@@ -276,10 +284,14 @@ export default function RevisionReferencesView({
   }, [availableSubjectVideos, refSearchQuery, selectedTopic, selectedFaculty]);
 
   useEffect(() => {
-    if (selectedSubjectId && isSubjectLockedAfterFinalExam(selectedSubjectId)) {
+    if (
+      selectedSubjectId &&
+      (isSubjectLockedAfterFinalExam(selectedSubjectId) ||
+        !isSubjectInActiveGroup(selectedSubjectId, caLevel, coursePreference))
+    ) {
       setSelectedSubjectId(null);
     }
-  }, [selectedSubjectId, setSelectedSubjectId]);
+  }, [selectedSubjectId, caLevel, coursePreference, setSelectedSubjectId]);
 
   const handleSubjectChange = (newSubId: SubjectId) => {
     if (isSubjectLockedAfterFinalExam(newSubId)) return;
@@ -322,19 +334,19 @@ export default function RevisionReferencesView({
         }`}
       >
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2 h-6">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 h-6 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <span className="text-lg shrink-0">{theme.icon}</span>
-              <span className={`text-base font-black font-display uppercase ${theme.color}`}>
-                {sub.code}
+              <span className={`text-base font-black font-display uppercase truncate ${theme.color}`}>
+                {getSubjectShortLabel(sub.code)}
               </span>
             </div>
             {isLocked ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono font-bold text-[10px]">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono font-bold text-[10px] shrink-0">
                 <Lock className="h-3 w-3" /> Locked
               </span>
             ) : (
-              <span className="text-[10px] font-mono font-bold text-slate-400">
+              <span className="text-[10px] font-mono font-bold text-slate-400 shrink-0">
                 {subCount} Videos
               </span>
             )}
@@ -398,50 +410,86 @@ export default function RevisionReferencesView({
         ? `${group2Subjects[0].paperNumber} – ${group2Subjects[group2Subjects.length - 1].paperNumber.replace('Paper ', '')}`
         : 'Group II';
 
+    const showG1 = shouldShowGroup1ForPreference(coursePreference, caLevel);
+    const showG2 = shouldShowGroup2ForPreference(coursePreference, caLevel);
+    const showBothGroups = showG1 && showG2;
+    const activeGroupBadge = getShortGroupLabelForLevel(coursePreference, caLevel);
+
     return (
       <div className="space-y-6 animate-fadeIn pb-16 text-left">
-        {/* 2 Group Column Layout */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Group 1 */}
-          <div className="space-y-4 bg-cav-card2 border border-cav-border p-5 rounded-2xl">
-            <div className="flex items-center justify-between border-b border-cav-border/70 pb-3 mb-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">🏆</span>
-                <h3 className="font-display font-bold text-white text-sm tracking-tight">
-                  {levelInfo.id === 'cma_final' ? 'Group III (Group 1)' : 'Group 1'} ({group1Subjects.length} Papers)
-                </h3>
+        {/* Applicable Group-wise Layout */}
+        <div className={`grid grid-cols-1 ${showBothGroups ? 'md:grid-cols-2' : ''} gap-6`}>
+          {/* Group 1 / Group 3 */}
+          {showG1 && (
+            <div
+              className={`space-y-4 bg-cav-card2 border p-5 rounded-2xl transition-all ${
+                !showBothGroups
+                  ? 'border-amber-400/50 shadow-[0_0_20px_rgba(245,158,11,0.08)]'
+                  : 'border-cav-border'
+              }`}
+            >
+              <div className="flex items-center justify-between border-b border-cav-border/70 pb-3 mb-2 gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xl shrink-0">🏆</span>
+                  <h3 className="font-display font-bold text-white text-sm tracking-tight truncate">
+                    {levelInfo.id === 'cma_final' ? 'Group 3 (Group III)' : 'Group 1'} ({group1Subjects.length} Papers)
+                  </h3>
+                  {!showBothGroups && (
+                    <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-[9px] font-mono font-bold text-amber-300 uppercase shrink-0">
+                      {activeGroupBadge}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider shrink-0">
+                  {g1Label}
+                </span>
               </div>
-              <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
-                {g1Label}
-              </span>
-            </div>
 
-            <div className="space-y-3">
-              {group1Subjects.map((sub, idx) => renderVideoSubjectCard(sub, idx))}
-            </div>
-          </div>
-
-          {/* Group 2 */}
-          <div className="space-y-4 bg-cav-card2 border border-cav-border p-5 rounded-2xl">
-            <div className="flex items-center justify-between border-b border-cav-border/70 pb-3 mb-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">🏛️</span>
-                <h3 className="font-display font-bold text-white text-sm tracking-tight">
-                  {levelInfo.id === 'cma_final' ? 'Group IV (Group 2)' : 'Group 2'} ({group2Subjects.length} Papers)
-                </h3>
+              <div className={showBothGroups ? 'space-y-3' : 'grid grid-cols-1 md:grid-cols-2 gap-3'}>
+                {group1Subjects.map((sub, idx) => renderVideoSubjectCard(sub, idx))}
               </div>
-              <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
-                {g2Label}
-              </span>
             </div>
+          )}
 
-            <div className="space-y-3">
-              {group2Subjects.map((sub, idx) => renderVideoSubjectCard(sub, idx + group1Subjects.length))}
+          {/* Group 2 / Group 4 */}
+          {showG2 && (
+            <div
+              className={`space-y-4 bg-cav-card2 border p-5 rounded-2xl transition-all ${
+                !showBothGroups
+                  ? 'border-amber-400/50 shadow-[0_0_20px_rgba(245,158,11,0.08)]'
+                  : 'border-cav-border'
+              }`}
+            >
+              <div className="flex items-center justify-between border-b border-cav-border/70 pb-3 mb-2 gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xl shrink-0">🏛️</span>
+                  <h3 className="font-display font-bold text-white text-sm tracking-tight truncate">
+                    {levelInfo.id === 'cma_final' ? 'Group 4 (Group IV)' : 'Group 2'} ({group2Subjects.length} Papers)
+                  </h3>
+                  {!showBothGroups && (
+                    <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-[9px] font-mono font-bold text-amber-300 uppercase shrink-0">
+                      {activeGroupBadge}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider shrink-0">
+                  {g2Label}
+                </span>
+              </div>
+
+              <div className={showBothGroups ? 'space-y-3' : 'grid grid-cols-1 md:grid-cols-2 gap-3'}>
+                {group2Subjects.map((sub, idx) => renderVideoSubjectCard(sub, idx + group1Subjects.length))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     );
+  }
+
+  // Subject Specific View when selectedSubjectId is non-null
+  if (!isSubjectInActiveGroup(selectedSubjectId, caLevel, coursePreference)) {
+    return null;
   }
 
   // Subject Specific View when selectedSubjectId is non-null
@@ -452,12 +500,14 @@ export default function RevisionReferencesView({
       {/* Header Banner (Matching Concept Focus Revision Video References Hub) */}
       <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full bg-red-500/10 border border-red-500/30 text-red-400 font-mono text-[10px] font-extrabold uppercase tracking-widest flex items-center gap-1">
-              <Youtube className="h-3 w-3" /> YouTube Video Hub
+          <div className="flex items-center gap-2 flex-wrap text-xs font-mono font-bold text-slate-400">
+            <span className="text-red-400 inline-flex items-center gap-1.5">
+              <Youtube className="h-3.5 w-3.5 shrink-0" />
+              <span>YouTube Video Hub</span>
             </span>
-            <span className="text-[10px] text-slate-400 font-mono font-bold">
-              {getCleanFullSubjectName(activeSubjectMeta.fullName)} ({selectedSubjectId})
+            <span aria-hidden="true">·</span>
+            <span>
+              {getCleanFullSubjectName(activeSubjectMeta.fullName)} ({getSubjectShortLabel(selectedSubjectId)})
             </span>
           </div>
           <h2 className="text-xl font-black font-display text-slate-100">
@@ -614,7 +664,7 @@ export default function RevisionReferencesView({
                       <div className="w-full h-full bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 flex flex-col items-center justify-center p-4 text-center gap-2">
                         <Video className="h-9 w-9 text-red-500/70" />
                         <span className="text-[11px] font-mono font-bold text-slate-300 line-clamp-1 px-2">
-                          {video.facultyName} • {video.subjectId}
+                          {video.facultyName} • {getSubjectShortLabel(video.subjectId)}
                         </span>
                       </div>
                     )}
@@ -767,7 +817,7 @@ export default function RevisionReferencesView({
             <div className="flex flex-wrap items-center justify-between border-b border-cav-border pb-3 gap-2">
               <div>
                 <span className="text-[10px] font-mono font-bold text-red-400 uppercase tracking-widest block">
-                  {activeVideoEmbed.subjectId} • 🎓 {activeVideoEmbed.facultyName}
+                  {getSubjectShortLabel(activeVideoEmbed.subjectId)} • 🎓 {activeVideoEmbed.facultyName}
                 </span>
                 <h3 className="text-sm font-black text-white">{activeVideoEmbed.videoTitle}</h3>
               </div>
@@ -874,15 +924,33 @@ export default function RevisionReferencesView({
               </div>
             )}
 
-            <div className="relative pt-[56.25%] w-full rounded-xl overflow-hidden bg-black border border-slate-800">
-              <iframe
-                className="absolute inset-0 w-full h-full"
-                src={`https://www.youtube.com/embed/${getYouTubeVideoId(activeVideoEmbed)}?autoplay=1`}
-                title={activeVideoEmbed.videoTitle}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
+            {getYouTubeVideoId(activeVideoEmbed) ? (
+              <div className="relative pt-[56.25%] w-full rounded-xl overflow-hidden bg-black border border-slate-800">
+                <iframe
+                  className="absolute inset-0 w-full h-full"
+                  src={`https://www.youtube.com/embed/${getYouTubeVideoId(activeVideoEmbed)}?autoplay=1`}
+                  title={activeVideoEmbed.videoTitle}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            ) : (
+              <div className="w-full rounded-xl bg-slate-950 border border-slate-800 p-8 flex flex-col items-center justify-center text-center gap-3">
+                <Youtube className="h-10 w-10 text-red-500" />
+                <p className="text-xs font-semibold text-slate-300">
+                  Playing on YouTube in a separate tab while your Study Mode timer &amp; scratchpad stay active here.
+                </p>
+                <a
+                  href={activeVideoEmbed.youtubeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+                >
+                  <span>Re-open Lecture on YouTube</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            )}
           </div>
         </div>
         </ModalPortal>
@@ -893,8 +961,6 @@ export default function RevisionReferencesView({
         <ModalPortal>
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-cav-card border border-cav-border rounded-2xl p-6 text-left space-y-4 shadow-2xl relative overflow-hidden">
-            <div className="absolute top-0 right-0 h-32 w-32 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
-
             <div className="flex items-start justify-between gap-3 relative z-10">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center border border-amber-500/30 shrink-0">
@@ -902,7 +968,7 @@ export default function RevisionReferencesView({
                 </div>
                 <div>
                   <h3 className="font-display font-black text-white text-base">Start Study Mode?</h3>
-                  <p className="text-[11px] font-mono text-slate-400">{ytPromptVideo.subjectId} • {ytPromptVideo.chapterName}</p>
+                  <p className="text-[11px] font-mono text-slate-400">{getSubjectShortLabel(ytPromptVideo.subjectId)} • {ytPromptVideo.chapterName}</p>
                 </div>
               </div>
 

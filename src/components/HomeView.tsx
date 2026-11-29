@@ -35,9 +35,13 @@ interface HomeViewProps {
   userName?: string | null;
   onOpenSearch?: () => void;
   onTriggerSignIn?: () => void;
+  onTriggerSignOut?: () => void;
+  isSigningOut?: boolean;
+  darkMode?: boolean;
+  onToggleDarkMode?: () => void;
 }
 
-const SESSION_KEY_WELCOME_PLAYED = 'practca_welcome_intro_played_v1';
+const SESSION_KEY_WELCOME_PLAYED = 'practca_welcome_intro_played_v3';
 let hasPlayedWelcomeIntroInMemory = false;
 
 function hasWelcomeIntroAlreadyPlayed(): boolean {
@@ -60,13 +64,39 @@ function markWelcomeIntroPlayed(): void {
 
 export default function HomeView({
   onNavigate,
-  onOpenSearch
+  userName,
+  onOpenSearch,
+  onTriggerSignIn,
+  onTriggerSignOut,
+  isSigningOut = false,
+  darkMode = true,
+  onToggleDarkMode
 }: HomeViewProps) {
   const [activeFilter, setActiveFilter] = useState<'all' | 'core' | 'syllabus'>('all');
   const [introPhase, setIntroPhase] = useState<'center' | 'docking' | 'reveal'>(() =>
     hasWelcomeIntroAlreadyPlayed() ? 'reveal' : 'center'
   );
   const [founderImgLoaded, setFounderImgLoaded] = useState(false);
+  const dockTimerRef = React.useRef<number | null>(null);
+  const revealTimerRef = React.useRef<number | null>(null);
+
+  const cardSurfaceBg = darkMode ? '#0d1c2d' : 'rgba(255, 255, 255, 0.56)';
+  const cardSurfaceHoverBg = darkMode ? '#122131' : 'rgba(255, 255, 255, 0.84)';
+  const secondaryBtnBg = darkMode ? '#122131' : 'rgba(255, 255, 255, 0.62)';
+  const secondaryBtnHoverBg = darkMode ? '#172a3e' : 'rgba(255, 255, 255, 0.88)';
+  const secondaryBtnText = darkMode ? '#d4e4fa' : '#0f172a';
+  const secondaryBtnHoverText = darkMode ? '#ffc174' : '#b45309';
+
+  const clearIntroTimers = () => {
+    if (dockTimerRef.current !== null) {
+      window.clearTimeout(dockTimerRef.current);
+      dockTimerRef.current = null;
+    }
+    if (revealTimerRef.current !== null) {
+      window.clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
     const mainEl = document.querySelector('main');
@@ -80,32 +110,35 @@ export default function HomeView({
       return;
     }
 
-    markWelcomeIntroPlayed();
     setIntroPhase('center');
+    clearIntroTimers();
 
-    const dockTimer = window.setTimeout(() => {
+    dockTimerRef.current = window.setTimeout(() => {
+      markWelcomeIntroPlayed();
       setIntroPhase('docking');
     }, 7800);
 
-    const revealTimer = window.setTimeout(() => {
+    revealTimerRef.current = window.setTimeout(() => {
+      markWelcomeIntroPlayed();
       setIntroPhase('reveal');
     }, 8450);
 
     return () => {
-      window.clearTimeout(dockTimer);
-      window.clearTimeout(revealTimer);
+      clearIntroTimers();
     };
   }, []);
 
   useEffect(() => {
     if (introPhase !== 'docking') return;
     const timer = window.setTimeout(() => {
+      markWelcomeIntroPlayed();
       setIntroPhase('reveal');
     }, 650);
     return () => window.clearTimeout(timer);
   }, [introPhase]);
 
   const handleSkipIntro = () => {
+    clearIntroTimers();
     markWelcomeIntroPlayed();
     if (introPhase === 'center') {
       setIntroPhase('docking');
@@ -140,8 +173,8 @@ export default function HomeView({
         'Track study hours alongside lectures with an always-on timer that auto-logs your revision progress.',
       footerLabel: 'Open Focus Timer',
       icon: 'timelapse',
-      accentText: 'text-[#f59e0b]',
-      accentBg: 'bg-[#f59e0b]/15',
+      accentText: darkMode ? 'text-[#f59e0b]' : 'text-amber-700',
+      accentBg: darkMode ? 'bg-[#f59e0b]/15' : 'bg-amber-50 border border-amber-200/80',
       category: 'core',
       onClick: () => onNavigate('pomodora')
     },
@@ -152,8 +185,8 @@ export default function HomeView({
         'Schedule daily targets and auto-generate your 1.5-day pre-exam revision plan from your exam dates.',
       footerLabel: 'Open Study Planner',
       icon: 'calendar_today',
-      accentText: 'text-[#ffc174]',
-      accentBg: 'bg-[#ffc174]/15',
+      accentText: darkMode ? 'text-[#ffc174]' : 'text-amber-700',
+      accentBg: darkMode ? 'bg-[#ffc174]/15' : 'bg-amber-50 border border-amber-200/80',
       category: 'core',
       onClick: () => onNavigate('tasks')
     },
@@ -164,8 +197,8 @@ export default function HomeView({
         'Track chapter completion across initial study and three revision cycles for every paper.',
       footerLabel: 'Open Revision Report',
       icon: 'insights',
-      accentText: 'text-[#56e5a9]',
-      accentBg: 'bg-[#56e5a9]/15',
+      accentText: darkMode ? 'text-[#56e5a9]' : 'text-emerald-700',
+      accentBg: darkMode ? 'bg-[#56e5a9]/15' : 'bg-emerald-50 border border-emerald-200/80',
       category: 'syllabus',
       onClick: () => onNavigate('revision')
     },
@@ -176,8 +209,8 @@ export default function HomeView({
         'Review concise statutory summaries paired with chapter-wise faculty revision lectures.',
       footerLabel: 'Open Revision Studio',
       icon: 'menu_book',
-      accentText: 'text-[#ffc174]',
-      accentBg: 'bg-[#ffc174]/15',
+      accentText: darkMode ? 'text-[#ffc174]' : 'text-amber-700',
+      accentBg: darkMode ? 'bg-[#ffc174]/15' : 'bg-amber-50 border border-amber-200/80',
       category: 'syllabus',
       onClick: () => onNavigate('references')
     },
@@ -188,8 +221,8 @@ export default function HomeView({
         'Practice Past Papers, RTPs, and MTPs with priority bookmarking for exam-eve review.',
       footerLabel: 'Browse Question Bank',
       icon: 'library_books',
-      accentText: 'text-[#7bd0ff]',
-      accentBg: 'bg-[#7bd0ff]/15',
+      accentText: darkMode ? 'text-[#7bd0ff]' : 'text-sky-700',
+      accentBg: darkMode ? 'bg-[#7bd0ff]/15' : 'bg-sky-50 border border-sky-200/80',
       category: 'syllabus',
       onClick: () => onNavigate('pastpapers')
     },
@@ -200,8 +233,8 @@ export default function HomeView({
         'Build exam speed with timed MCQs, case scenarios, and daily answer-writing drills.',
       footerLabel: 'Open Practice Arena',
       icon: 'history_edu',
-      accentText: 'text-[#7bd0ff]',
-      accentBg: 'bg-[#7bd0ff]/15',
+      accentText: darkMode ? 'text-[#7bd0ff]' : 'text-sky-700',
+      accentBg: darkMode ? 'bg-[#7bd0ff]/15' : 'bg-sky-50 border border-sky-200/80',
       category: 'syllabus',
       onClick: () => onNavigate('practice')
     },
@@ -212,8 +245,8 @@ export default function HomeView({
         'Jump directly to any Accounting or Auditing Standard, tax section, or chapter across your syllabus.',
       footerLabel: 'Search Syllabus',
       icon: 'search',
-      accentText: 'text-[#7bd0ff]',
-      accentBg: 'bg-[#7bd0ff]/15',
+      accentText: darkMode ? 'text-[#7bd0ff]' : 'text-sky-700',
+      accentBg: darkMode ? 'bg-[#7bd0ff]/15' : 'bg-sky-50 border border-sky-200/80',
       category: 'core',
       onClick: () => (onOpenSearch ? onOpenSearch() : onNavigate('subjects'))
     },
@@ -224,8 +257,8 @@ export default function HomeView({
         'Sustain daily momentum with guided rest timers, sleep logs, and an accountability peer group.',
       footerLabel: 'Open Mind Space',
       icon: 'self_improvement',
-      accentText: 'text-[#56e5a9]',
-      accentBg: 'bg-[#56e5a9]/15',
+      accentText: darkMode ? 'text-[#56e5a9]' : 'text-emerald-700',
+      accentBg: darkMode ? 'bg-[#56e5a9]/15' : 'bg-emerald-50 border border-emerald-200/80',
       category: 'core',
       onClick: () => onNavigate('wellbeing')
     }
@@ -233,14 +266,14 @@ export default function HomeView({
 
   return (
     <div
-      className={`relative flex flex-col w-full font-sans bg-[#051424] text-[#d4e4fa] antialiased selection:bg-[#f59e0b] selection:text-[#472a00] overflow-x-hidden ${
-        !isRevealPhase ? 'min-h-screen max-h-screen overflow-y-hidden' : 'min-h-screen'
-      }`}
+      className={`relative flex flex-col w-full font-sans antialiased selection:bg-[#f59e0b] selection:text-[#472a00] overflow-x-hidden ${
+        darkMode ? 'bg-[#051424] text-[#d4e4fa]' : 'bg-transparent text-[#0f172a]'
+      } ${!isRevealPhase ? 'min-h-screen max-h-screen overflow-y-hidden' : 'min-h-screen'}`}
     >
-      {/* Full-Screen Intro Curtain (Shown Only on First Visit) */}
+      {/* Full-Screen Intro Curtain (Shown Automatically on First Open) */}
       <div
         onClick={handleSkipIntro}
-        className={`fixed inset-0 z-[90] bg-[#051424] transition-opacity duration-700 ease-out ${
+        className={`welcome-intro-curtain fixed inset-0 z-[90] bg-[#051424] transition-opacity duration-700 ease-out ${
           isRevealPhase ? 'opacity-0 pointer-events-none' : 'opacity-100 cursor-pointer'
         }`}
         aria-hidden="true"
@@ -253,18 +286,18 @@ export default function HomeView({
               e.stopPropagation();
               handleSkipIntro();
             }}
-            className="absolute bottom-8 right-8 px-4 py-2 text-xs font-medium text-[#94a3b8] hover:text-[#f8fafc] bg-[#0d1c2d]/90 hover:bg-[#122131] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="welcome-skip-btn absolute bottom-8 right-8 px-4 py-2 text-xs font-medium text-[#94a3b8] hover:text-[#f8fafc] bg-[#0d1c2d]/90 hover:bg-[#122131] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             Skip Intro
           </button>
         )}
       </div>
 
-      {/* Top BrandMark Showcase + Single "Enter Platform" Button */}
+      {/* Top BrandMark Showcase + Theme Switcher & "Enter Platform" Button */}
       <div
         onClick={!isRevealPhase ? handleSkipIntro : undefined}
         className={`relative z-[100] w-full pt-8 pb-4 px-6 flex flex-col items-center justify-center transition-colors duration-500 ${
-          isRevealPhase ? 'bg-transparent' : 'bg-transparent cursor-pointer'
+          isRevealPhase ? 'bg-transparent' : 'welcome-intro-playing bg-transparent cursor-pointer'
         }`}
       >
         <div className="w-full max-w-7xl mx-auto relative flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -280,49 +313,119 @@ export default function HomeView({
                   : 'max-h-0 opacity-0 mb-0 pointer-events-none'
               }`}
             >
-              <span className="text-base sm:text-lg md:text-xl font-medium tracking-[0.04em] text-[#e2e8f0] antialiased">
+              <span className="welcome-intro-heading text-base sm:text-lg md:text-xl font-medium tracking-[0.04em] text-[#e2e8f0] antialiased">
                 Welcome to
               </span>
             </div>
 
-            <BrandMark
-              showIcon
-              showTagline
-              animated={isCenterPhase}
-              align="center"
-              onClick={!isRevealPhase ? handleSkipIntro : undefined}
-              svgClassName={`transition-[height] duration-[750ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                isCenterPhase
-                  ? 'h-24 sm:h-32 md:h-40 lg:h-48'
-                  : 'h-14 sm:h-16 md:h-20'
-              }`}
-            />
+            <div className="flex items-center justify-center max-w-full">
+              <BrandMark
+                showIcon
+                showTagline
+                animated={!isRevealPhase}
+                align="center"
+                onClick={!isRevealPhase ? handleSkipIntro : undefined}
+                svgClassName={`transition-[height] duration-[750ms] ease-[cubic-bezier(0.22,1,0.36,1)] max-w-[90vw] ${
+                  isCenterPhase
+                    ? 'h-20 sm:h-32 md:h-40 lg:h-48'
+                    : 'h-14 sm:h-16 md:h-20'
+                }`}
+              />
+            </div>
           </div>
 
           <div
-            className={`sm:absolute sm:right-0 sm:top-1/2 sm:-translate-y-1/2 transition-all duration-500 ${
+            className={`sm:absolute sm:right-0 sm:top-1/2 sm:-translate-y-1/2 flex items-center gap-2.5 transition-all duration-500 ${
               isRevealPhase
                 ? 'opacity-100 translate-y-0 pointer-events-auto'
                 : 'opacity-0 translate-y-2 pointer-events-none'
             }`}
           >
-            <motion.button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onNavigate('dashboard');
-              }}
-              animate={{ backgroundColor: '#f59e0b', color: '#451a03' }}
-              whileHover={{ scale: 1.03, backgroundColor: '#fbbf24', color: '#451a03' }}
-              whileTap={{ scale: 0.97 }}
-              transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-              className="h-11 px-5 rounded-xl text-xs sm:text-[13px] font-bold flex items-center justify-center gap-2 shadow-[0_0_24px_-4px_rgba(245,158,11,0.45)] group cursor-pointer whitespace-nowrap"
-            >
-              <span>Enter Platform</span>
-              <span className="material-symbols-outlined text-[17px] transition-transform group-hover:translate-x-1">
-                arrow_forward
-              </span>
-            </motion.button>
+            {onToggleDarkMode && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleDarkMode();
+                }}
+                className={`h-11 px-3.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-xs ${
+                  darkMode
+                    ? 'bg-[#0d1c2d] hover:bg-[#122131] border-white/[0.08] text-[#F8FAFC]'
+                    : 'bg-white/60 backdrop-blur-2xl backdrop-saturate-[1.85] hover:bg-white/90 border-white/85 text-[#0f172a] shadow-[inset_0_1.5px_0_rgba(255,255,255,0.96),0_6px_18px_-6px_rgba(15,35,66,0.10)]'
+                }`}
+                title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                aria-label={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              >
+                <span className={`material-symbols-outlined text-[18px] ${darkMode ? 'text-[#f59e0b]' : 'text-amber-600'}`}>
+                  {darkMode ? 'light_mode' : 'dark_mode'}
+                </span>
+                <span className="hidden md:inline">{darkMode ? 'Light' : 'Dark'}</span>
+              </button>
+            )}
+
+            {userName ? (
+              <div className="flex items-center gap-2 shrink-0">
+                <motion.button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onNavigate('dashboard');
+                  }}
+                  animate={{ backgroundColor: '#f59e0b', color: '#451a03' }}
+                  whileHover={{ scale: 1.03, backgroundColor: '#fbbf24', color: '#451a03' }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+                  className="h-11 px-4 sm:px-5 rounded-xl text-xs sm:text-[13px] font-bold flex items-center justify-center gap-2 shadow-[0_0_24px_-4px_rgba(245,158,11,0.45)] group cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <span className="h-2 w-2 rounded-full bg-emerald-600 shrink-0" />
+                  <span>Dashboard</span>
+                  <span className="material-symbols-outlined text-[17px] transition-transform group-hover:translate-x-1">
+                    arrow_forward
+                  </span>
+                </motion.button>
+
+                {onTriggerSignOut && (
+                  <button
+                    type="button"
+                    disabled={isSigningOut}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onTriggerSignOut();
+                    }}
+                    title="Sign Out"
+                    aria-label="Sign Out"
+                    className={`h-11 px-3.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60 ${
+                      darkMode
+                        ? 'bg-[#0d1c2d] hover:bg-rose-500/15 border-rose-500/30 hover:border-rose-400/60 text-rose-300'
+                        : 'bg-white/75 backdrop-blur-2xl hover:bg-rose-50 border-rose-200 text-rose-700 shadow-xs'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[17px]">logout</span>
+                    <span className="hidden sm:inline">{isSigningOut ? 'Signing out...' : 'Sign Out'}</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <motion.button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onTriggerSignIn) {
+                    onTriggerSignIn();
+                  } else {
+                    onNavigate('dashboard');
+                  }
+                }}
+                animate={{ backgroundColor: '#f59e0b', color: '#451a03' }}
+                whileHover={{ scale: 1.03, backgroundColor: '#fbbf24', color: '#451a03' }}
+                whileTap={{ scale: 0.97 }}
+                transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+                className="h-11 px-5 rounded-xl text-xs sm:text-[13px] font-bold flex items-center justify-center gap-2 shadow-[0_0_24px_-4px_rgba(245,158,11,0.45)] group cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span className="material-symbols-outlined text-[18px]">login</span>
+                <span>Sign In</span>
+              </motion.button>
+            )}
           </div>
         </div>
       </div>
@@ -337,9 +440,6 @@ export default function HomeView({
       >
         {/* SECTION 1: Hero Proposition & Closed-Loop Workflow */}
         <section className="relative w-full px-6 pt-6 pb-12 overflow-hidden">
-          <div className="absolute -top-32 -left-20 w-96 h-96 bg-[#f59e0b]/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute top-1/3 -right-24 w-80 h-80 bg-[#7bd0ff]/10 rounded-full blur-3xl pointer-events-none" />
-
           <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
             {/* Left Column: Value Proposition */}
             <div className="lg:col-span-7 flex flex-col justify-between gap-6">
@@ -382,11 +482,13 @@ export default function HomeView({
                   <motion.button
                     type="button"
                     onClick={() => onNavigate('subjects')}
-                    animate={{ backgroundColor: '#0d1c2d', color: '#d4e4fa' }}
-                    whileHover={{ scale: 1.02, backgroundColor: '#122131', color: '#ffc174' }}
+                    animate={{ backgroundColor: cardSurfaceBg, color: secondaryBtnText }}
+                    whileHover={{ scale: 1.02, backgroundColor: cardSurfaceHoverBg, color: secondaryBtnHoverText }}
                     whileTap={{ scale: 0.98 }}
                     transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-                    className="h-12 px-5 rounded-xl text-[13px] font-semibold border border-white/[0.06] flex items-center justify-center gap-2 group cursor-pointer whitespace-nowrap"
+                    className={`h-12 px-5 rounded-xl text-[13px] font-semibold border flex items-center justify-center gap-2 group cursor-pointer whitespace-nowrap ${
+                      darkMode ? 'border-white/[0.06]' : 'backdrop-blur-2xl backdrop-saturate-[1.85] border-white/85 shadow-[inset_0_1.5px_0_rgba(255,255,255,0.96),0_8px_22px_-8px_rgba(15,35,66,0.12)]'
+                    }`}
                   >
                     <span className="material-symbols-outlined text-[19px] text-[#7bd0ff]">menu_book</span>
                     <span>Explore Knowledge Hub</span>
@@ -399,7 +501,9 @@ export default function HomeView({
 
               {/* 3 Aligned Key Pillars */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2">
-                <div className="p-4 rounded-xl bg-[#0d1c2d] border border-white/[0.06] flex flex-col justify-center">
+                <div className={`p-4 rounded-xl border flex flex-col justify-center ${
+                  darkMode ? 'bg-[#0d1c2d] border-white/[0.06]' : 'bg-white/56 backdrop-blur-2xl backdrop-saturate-[1.85] border-white/85 shadow-[inset_0_1.5px_0_rgba(255,255,255,0.96),0_10px_28px_-10px_rgba(15,35,66,0.12)]'
+                }`}>
                   <span className="text-base font-bold text-[#F8FAFC] tabular-nums">
                     Full-Cycle Roadmap
                   </span>
@@ -407,7 +511,9 @@ export default function HomeView({
                     Day 1 to Final Exam
                   </span>
                 </div>
-                <div className="p-4 rounded-xl bg-[#0d1c2d] border border-white/[0.06] flex flex-col justify-center">
+                <div className={`p-4 rounded-xl border flex flex-col justify-center ${
+                  darkMode ? 'bg-[#0d1c2d] border-white/[0.06]' : 'bg-white/56 backdrop-blur-2xl backdrop-saturate-[1.85] border-white/85 shadow-[inset_0_1.5px_0_rgba(255,255,255,0.96),0_10px_28px_-10px_rgba(15,35,66,0.12)]'
+                }`}>
                   <span className="text-base font-bold text-[#56e5a9] tabular-nums">
                     Auto-Synced Logs
                   </span>
@@ -415,7 +521,9 @@ export default function HomeView({
                     Timer Linked to Revisions
                   </span>
                 </div>
-                <div className="p-4 rounded-xl bg-[#0d1c2d] border border-white/[0.06] flex flex-col justify-center">
+                <div className={`p-4 rounded-xl border flex flex-col justify-center ${
+                  darkMode ? 'bg-[#0d1c2d] border-white/[0.06]' : 'bg-white/56 backdrop-blur-2xl backdrop-saturate-[1.85] border-white/85 shadow-[inset_0_1.5px_0_rgba(255,255,255,0.96),0_10px_28px_-10px_rgba(15,35,66,0.12)]'
+                }`}>
                   <span className="text-base font-bold text-[#7bd0ff] tabular-nums">
                     1.5-Day Sprint
                   </span>
@@ -428,11 +536,12 @@ export default function HomeView({
 
             {/* Right Column: Closed-Loop System Summary */}
             <div className="lg:col-span-5 flex">
-              <div className="w-full rounded-2xl bg-[#0d1c2d] border border-white/[0.06] p-6 flex flex-col justify-between gap-5 relative overflow-hidden">
-                <div className="absolute -top-12 -right-12 w-44 h-44 rounded-full bg-[#f59e0b]/10 blur-2xl pointer-events-none" />
-                <div className="absolute -bottom-12 -left-12 w-44 h-44 rounded-full bg-[#7bd0ff]/10 blur-2xl pointer-events-none" />
-
-                <div className="relative z-10 flex items-center justify-between gap-3 border-b border-white/[0.06] pb-3.5">
+              <div className={`w-full rounded-2xl border p-6 flex flex-col justify-between gap-5 relative overflow-hidden ${
+                darkMode ? 'bg-[#0d1c2d] border-white/[0.06]' : 'bg-white/58 backdrop-blur-2xl backdrop-saturate-[1.85] border-white/85 shadow-[inset_0_1.5px_0_rgba(255,255,255,0.96),0_16px_38px_-12px_rgba(15,35,66,0.14)]'
+              }`}>
+                <div className={`relative z-10 flex items-center justify-between gap-3 border-b pb-3.5 ${
+                  darkMode ? 'border-white/[0.06]' : 'border-[#e2e8f0]'
+                }`}>
                   <span className="text-xs font-bold text-[#F8FAFC] tracking-wide">
                     Preparation Workflow
                   </span>
@@ -444,10 +553,16 @@ export default function HomeView({
                 <div className="relative z-10 grid grid-cols-1 gap-3 my-auto">
                   <div
                     onClick={() => onNavigate('subjects')}
-                    className="p-3.5 rounded-xl bg-[#122131] hover:bg-[#172a3e] border border-white/[0.04] transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                    className={`p-3.5 rounded-xl border transition-colors flex items-center justify-between gap-3 cursor-pointer ${
+                      darkMode
+                        ? 'bg-[#122131] hover:bg-[#172a3e] border-white/[0.04]'
+                        : 'bg-white/60 hover:bg-white/90 border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.92)]'
+                    }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-lg bg-[#f59e0b]/15 text-[#f59e0b] flex items-center justify-center shrink-0">
+                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                        darkMode ? 'bg-[#f59e0b]/15 text-[#f59e0b]' : 'bg-amber-50 border border-amber-200/80 text-amber-700'
+                      }`}>
                         <span className="material-symbols-outlined text-[18px]">menu_book</span>
                       </div>
                       <div className="min-w-0">
@@ -466,10 +581,16 @@ export default function HomeView({
 
                   <div
                     onClick={() => onNavigate('pomodora')}
-                    className="p-3.5 rounded-xl bg-[#122131] hover:bg-[#172a3e] border border-white/[0.04] transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                    className={`p-3.5 rounded-xl border transition-colors flex items-center justify-between gap-3 cursor-pointer ${
+                      darkMode
+                        ? 'bg-[#122131] hover:bg-[#172a3e] border-white/[0.04]'
+                        : 'bg-white/60 hover:bg-white/90 border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.92)]'
+                    }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-lg bg-[#7bd0ff]/15 text-[#7bd0ff] flex items-center justify-center shrink-0">
+                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                        darkMode ? 'bg-[#7bd0ff]/15 text-[#7bd0ff]' : 'bg-sky-50 border border-sky-200/80 text-sky-700'
+                      }`}>
                         <span className="material-symbols-outlined text-[18px]">timelapse</span>
                       </div>
                       <div className="min-w-0">
@@ -486,10 +607,16 @@ export default function HomeView({
 
                   <div
                     onClick={() => onNavigate('pastpapers')}
-                    className="p-3.5 rounded-xl bg-[#122131] hover:bg-[#172a3e] border border-white/[0.04] transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                    className={`p-3.5 rounded-xl border transition-colors flex items-center justify-between gap-3 cursor-pointer ${
+                      darkMode
+                        ? 'bg-[#122131] hover:bg-[#172a3e] border-white/[0.04]'
+                        : 'bg-white/60 hover:bg-white/90 border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.92)]'
+                    }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-lg bg-[#56e5a9]/15 text-[#56e5a9] flex items-center justify-center shrink-0">
+                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                        darkMode ? 'bg-[#56e5a9]/15 text-[#56e5a9]' : 'bg-emerald-50 border border-emerald-200/80 text-emerald-700'
+                      }`}>
                         <span className="material-symbols-outlined text-[18px]">history_edu</span>
                       </div>
                       <div className="min-w-0">
@@ -505,7 +632,9 @@ export default function HomeView({
                   </div>
                 </div>
 
-                <div className="relative z-10 flex items-center justify-between px-4 py-3 bg-[#051424]/80 border border-white/[0.05] rounded-xl gap-3">
+                <div className={`relative z-10 flex items-center justify-between px-4 py-3 border rounded-xl gap-3 ${
+                  darkMode ? 'bg-[#051424]/80 border-white/[0.05]' : 'bg-white/55 backdrop-blur-md border-white/80'
+                }`}>
                   <BrandMark size="sm" showIcon />
                   <div className="text-right shrink-0">
                     <span className="text-[11px] text-[#f59e0b] font-bold block">
@@ -537,36 +666,34 @@ export default function HomeView({
               {[
                 {
                   title: 'CA / CMA Foundation',
-                  meta: 'CA: 4 · CMA: 4 Papers',
-                  detail: '4 core papers in both CA (P1–P4) & CMA (P1–P4) covering accounting, laws, maths & economics.'
+                  detail: 'Core foundation subjects covering accounting, business laws, quantitative aptitude & economics.'
                 },
                 {
                   title: 'CA / CMA Inter',
-                  meta: 'CA: 3+3 · CMA: 4+4 Papers',
-                  detail: 'CA Inter 3+3 papers (P1–P6) and CMA Inter 4+4 papers (P5–P12) across Group I & Group II.'
+                  detail: 'CA Intermediate and CMA Intermediate curriculum across Group I & Group II.'
                 },
                 {
                   title: 'CA / CMA Final',
-                  meta: 'CA: 3+3+SPOM · CMA: 4+4',
-                  detail: 'CA Final 3+3 papers + SPOM (Sets A–D) and CMA Final 4+4 papers (P13–P20) across both groups.'
+                  detail: 'Advanced CA Final and CMA Final curriculum across both groups.'
                 }
               ].map((stream) => (
                 <motion.button
                   key={stream.title}
                   type="button"
                   onClick={() => onNavigate('subjects')}
-                  animate={{ backgroundColor: '#0d1c2d' }}
-                  whileHover={{ scale: 1.015, backgroundColor: '#122131' }}
+                  animate={{ backgroundColor: cardSurfaceBg }}
+                  whileHover={{ scale: 1.015, backgroundColor: cardSurfaceHoverBg }}
                   whileTap={{ scale: 0.99 }}
                   transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-                  className="h-full p-4 rounded-xl border border-white/[0.06] flex flex-col items-start justify-between text-left cursor-pointer"
+                  className={`h-full p-4 rounded-xl border flex flex-col items-start justify-between text-left cursor-pointer ${
+                    darkMode
+                      ? 'border-white/[0.06]'
+                      : 'backdrop-blur-2xl backdrop-saturate-[1.85] border-white/85 shadow-[inset_0_1.5px_0_rgba(255,255,255,0.96),0_10px_28px_-10px_rgba(15,35,66,0.12)]'
+                  }`}
                 >
                   <div className="w-full flex items-center justify-between gap-2">
                     <span className="text-sm font-bold text-[#F8FAFC]">
                       {stream.title}
-                    </span>
-                    <span className="text-xs font-semibold text-[#ffc174]">
-                      {stream.meta}
                     </span>
                   </div>
                   <span className="text-xs text-[#94a3b8] mt-1.5 line-clamp-2 w-full">
@@ -594,7 +721,9 @@ export default function HomeView({
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#0d1c2d] border border-white/[0.06] shrink-0 self-start lg:self-end">
+              <div className={`grid grid-cols-3 gap-1.5 p-1 rounded-xl border shrink-0 self-start lg:self-end ${
+                darkMode ? 'bg-[#0d1c2d] border-white/[0.06]' : 'bg-slate-200/60 backdrop-blur-md border-white/75 shadow-inner'
+              }`}>
                 {[
                   { id: 'all' as const, label: 'All Modules' },
                   { id: 'core' as const, label: 'Planning & Focus' },
@@ -606,11 +735,11 @@ export default function HomeView({
                     onClick={() => setActiveFilter(tab.id)}
                     animate={{
                       backgroundColor: activeFilter === tab.id ? '#f59e0b' : 'rgba(18, 33, 49, 0)',
-                      color: activeFilter === tab.id ? '#451a03' : '#d4e4fa'
+                      color: activeFilter === tab.id ? '#451a03' : secondaryBtnText
                     }}
                     whileHover={{
-                      backgroundColor: activeFilter === tab.id ? '#fbbf24' : '#122131',
-                      color: activeFilter === tab.id ? '#451a03' : '#ffc174'
+                      backgroundColor: activeFilter === tab.id ? '#fbbf24' : cardSurfaceHoverBg,
+                      color: activeFilter === tab.id ? '#451a03' : secondaryBtnHoverText
                     }}
                     whileTap={{ scale: 0.98 }}
                     transition={{ type: 'spring', stiffness: 400, damping: 22 }}
@@ -627,13 +756,15 @@ export default function HomeView({
                 <motion.div
                   key={item.title}
                   onClick={item.onClick}
-                  animate={{ backgroundColor: '#0d1c2d' }}
-                  whileHover={{ scale: 1.015, backgroundColor: '#122131' }}
+                  animate={{ backgroundColor: cardSurfaceBg }}
+                  whileHover={{ scale: 1.015, backgroundColor: cardSurfaceHoverBg }}
                   whileTap={{ scale: 0.99 }}
                   transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-                  className={`h-full p-5 rounded-2xl border border-white/[0.06] flex flex-col justify-between group cursor-pointer transition-opacity ${getCardOpacity(
-                    item.category
-                  )}`}
+                  className={`h-full p-5 rounded-2xl border flex flex-col justify-between group cursor-pointer transition-opacity ${
+                    darkMode
+                      ? 'border-white/[0.06]'
+                      : 'backdrop-blur-2xl backdrop-saturate-[1.85] border-white/85 shadow-[inset_0_1.5px_0_rgba(255,255,255,0.96),0_12px_32px_-10px_rgba(15,35,66,0.12)]'
+                  } ${getCardOpacity(item.category)}`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-3.5">
@@ -684,7 +815,9 @@ export default function HomeView({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
-              <div className="h-full p-6 rounded-2xl bg-[#0d1c2d] border border-white/[0.06] flex flex-col justify-between">
+              <div className={`h-full p-6 rounded-2xl border flex flex-col justify-between ${
+                darkMode ? 'bg-[#0d1c2d] border-white/[0.06]' : 'bg-white/56 backdrop-blur-2xl backdrop-saturate-[1.85] border-white/85 shadow-[inset_0_1.5px_0_rgba(255,255,255,0.96),0_12px_32px_-10px_rgba(15,35,66,0.12)]'
+              }`}>
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-[#f59e0b] tabular-nums">
@@ -711,7 +844,9 @@ export default function HomeView({
                 </ul>
               </div>
 
-              <div className="h-full p-6 rounded-2xl bg-[#0d1c2d] border border-white/[0.06] flex flex-col justify-between">
+              <div className={`h-full p-6 rounded-2xl border flex flex-col justify-between ${
+                darkMode ? 'bg-[#0d1c2d] border-white/[0.06]' : 'bg-white/56 backdrop-blur-2xl backdrop-saturate-[1.85] border-white/85 shadow-[inset_0_1.5px_0_rgba(255,255,255,0.96),0_12px_32px_-10px_rgba(15,35,66,0.12)]'
+              }`}>
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-[#7bd0ff] tabular-nums">
@@ -738,7 +873,9 @@ export default function HomeView({
                 </ul>
               </div>
 
-              <div className="h-full p-6 rounded-2xl bg-[#0d1c2d] border border-white/[0.06] flex flex-col justify-between">
+              <div className={`h-full p-6 rounded-2xl border flex flex-col justify-between ${
+                darkMode ? 'bg-[#0d1c2d] border-white/[0.06]' : 'bg-white/56 backdrop-blur-2xl backdrop-saturate-[1.85] border-white/85 shadow-[inset_0_1.5px_0_rgba(255,255,255,0.96),0_12px_32px_-10px_rgba(15,35,66,0.12)]'
+              }`}>
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-[#56e5a9] tabular-nums">
@@ -770,13 +907,17 @@ export default function HomeView({
 
         {/* SECTION 5: About the Founder & Dedicated Founder Portrait Space */}
         <section className="w-full px-6 pt-8 pb-20 bg-transparent" id="founder-story">
-          <div className="max-w-7xl mx-auto rounded-2xl bg-[#0d1c2d] border border-white/[0.06] p-6 sm:p-8 lg:p-10 relative overflow-hidden">
-            <div className="absolute -right-20 -bottom-20 w-80 h-80 bg-[#f59e0b]/10 rounded-full blur-3xl pointer-events-none" />
-
+          <div className={`max-w-7xl mx-auto rounded-2xl border p-6 sm:p-8 lg:p-10 relative overflow-hidden ${
+            darkMode ? 'bg-[#0d1c2d] border-white/[0.06]' : 'bg-white/58 backdrop-blur-2xl backdrop-saturate-[1.85] border-white/85 shadow-[inset_0_1.5px_0_rgba(255,255,255,0.96),0_16px_38px_-12px_rgba(15,35,66,0.14)]'
+          }`}>
             <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               {/* Static Dedicated Portrait Frame for the Founder */}
               <div className="lg:col-span-3 flex flex-col items-center lg:items-start">
-                <div className="relative w-44 h-56 sm:w-48 sm:h-60 rounded-2xl bg-gradient-to-b from-[#122131] to-[#071320] border border-[#f59e0b]/35 overflow-hidden flex flex-col items-center justify-center shadow-xl shrink-0">
+                <div className={`relative w-44 h-56 sm:w-48 sm:h-60 rounded-2xl border overflow-hidden flex flex-col items-center justify-center shadow-xl shrink-0 ${
+                  darkMode
+                    ? 'bg-gradient-to-b from-[#122131] to-[#071320] border-[#f59e0b]/35'
+                    : 'bg-gradient-to-b from-[#fffbeb] to-[#f4f7fb] border-amber-300/80 shadow-md'
+                }`}>
                   <img
                     src="/founder-photo.jpg"
                     alt="Founder of practACE"
@@ -847,11 +988,13 @@ export default function HomeView({
                 <motion.button
                   type="button"
                   onClick={() => onNavigate('tasks')}
-                  animate={{ backgroundColor: '#122131', color: '#d4e4fa' }}
-                  whileHover={{ scale: 1.02, backgroundColor: '#172a3e', color: '#ffc174' }}
+                  animate={{ backgroundColor: secondaryBtnBg, color: secondaryBtnText }}
+                  whileHover={{ scale: 1.02, backgroundColor: secondaryBtnHoverBg, color: secondaryBtnHoverText }}
                   whileTap={{ scale: 0.98 }}
                   transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-                  className="h-12 px-5 rounded-xl font-semibold text-xs sm:text-[13px] border border-white/[0.06] flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                  className={`h-12 px-5 rounded-xl font-semibold text-xs sm:text-[13px] border flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
+                    darkMode ? 'border-white/[0.06]' : 'border-[#dce4ef] shadow-xs'
+                  }`}
                 >
                   <span className="material-symbols-outlined text-[18px] text-[#7bd0ff]">calendar_today</span>
                   <span>Open Study Planner</span>

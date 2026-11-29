@@ -61,9 +61,6 @@ export const RestSelectionModal: React.FC<RestSelectionModalProps> = ({
           exit={{ scale: 0.92, opacity: 0, y: 10 }}
           className="bg-[#0b0e1a] border border-indigo-500/30 rounded-3xl p-6 sm:p-7 max-w-lg w-full shadow-[0_0_60px_rgba(99,102,241,0.2)] text-left relative overflow-hidden space-y-6"
         >
-          {/* Ambient Glow */}
-          <div className="absolute top-0 right-0 h-40 w-40 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-
           {/* Modal Header */}
           <div className="flex items-center justify-between border-b border-slate-800 pb-4">
             <div className="flex items-center gap-3">

@@ -1,8 +1,13 @@
 import React, { useState } from 'react';
-import { BrainCircuit, Youtube, Target, FileText, Library, Layers, Zap, Trash2 } from 'lucide-react';
-import { SubjectId } from '../types';
+import { BrainCircuit, Youtube, Target, FileText, Library, Layers, Zap, Trash2, Lock } from 'lucide-react';
+import { SubjectId, getSubjectShortLabel } from '../types';
 import { StudyVaultTabId } from './StudyVaultInterconnectBar';
-import { CA_CURRICULUM_LEVELS, useCALevel } from '../data/curriculumLevels';
+import { CA_CURRICULUM_LEVELS, isFoundationLevel, useCALevel } from '../data/curriculumLevels';
+import {
+  getActiveGroupSubjectSpecs,
+  getShortGroupLabelForLevel,
+  useCoursePreference,
+} from '../utils/levelStorage';
 
 interface PractAceLibraryHeaderProps {
   activePillar: StudyVaultTabId;
@@ -29,7 +34,7 @@ const PILLARS: {
     label: 'Knowledge Hub',
     shortDesc: 'Statutory Blueprint, ICAI Summaries & Amendments',
     icon: BrainCircuit,
-    activeClass: 'bg-violet-500 text-slate-950 border-violet-400 shadow-[0_0_14px_rgba(139,92,246,0.3)] font-black',
+    activeClass: 'bg-gradient-to-r from-violet-400 to-purple-400 text-slate-950 border-violet-300 shadow-[0_0_14px_rgba(139,92,246,0.3)] font-black',
     inactiveIconClass: 'text-violet-400',
     badgeClass: 'bg-violet-500/15 text-violet-300 border-violet-500/35',
   },
@@ -38,7 +43,7 @@ const PILLARS: {
     label: 'Revision Studio',
     shortDesc: 'Curated Faculty Marathon Lectures & Fast-Track Capsules',
     icon: Youtube,
-    activeClass: 'bg-red-500 text-white border-red-400 shadow-[0_0_14px_rgba(239,68,68,0.3)] font-black',
+    activeClass: 'bg-gradient-to-r from-rose-400 to-red-400 text-slate-950 border-rose-300 shadow-[0_0_14px_rgba(244,63,94,0.3)] font-black',
     inactiveIconClass: 'text-red-400',
     badgeClass: 'bg-red-500/15 text-red-300 border-red-500/35',
   },
@@ -47,7 +52,7 @@ const PILLARS: {
     label: 'Practice Arena',
     shortDesc: 'ICAI Case Scenarios, MCQs, Theory Auditor & Flashcards',
     icon: Target,
-    activeClass: 'bg-teal-500 text-slate-950 border-teal-400 shadow-[0_0_14px_rgba(20,184,166,0.3)] font-black',
+    activeClass: 'bg-gradient-to-r from-teal-400 to-emerald-400 text-slate-950 border-teal-300 shadow-[0_0_14px_rgba(20,184,166,0.3)] font-black',
     inactiveIconClass: 'text-teal-400',
     badgeClass: 'bg-teal-500/15 text-teal-300 border-teal-500/35',
   },
@@ -56,7 +61,7 @@ const PILLARS: {
     label: 'Question Bank',
     shortDesc: 'Chapter-Tagged Past Papers, RTPs, MTPs & Official PDFs',
     icon: FileText,
-    activeClass: 'bg-pink-500 text-slate-950 border-pink-400 shadow-[0_0_14px_rgba(236,72,153,0.3)] font-black',
+    activeClass: 'bg-gradient-to-r from-pink-400 to-rose-400 text-slate-950 border-pink-300 shadow-[0_0_14px_rgba(236,72,153,0.3)] font-black',
     inactiveIconClass: 'text-pink-400',
     badgeClass: 'bg-pink-500/15 text-pink-300 border-pink-500/35',
   },
@@ -64,7 +69,7 @@ const PILLARS: {
 
 const PAPER_ACCENTS = [
   {
-    activeAccent: 'bg-gradient-to-r from-violet-500 to-purple-500 text-slate-950 border-violet-300 shadow-[0_0_14px_rgba(139,92,246,0.35)]',
+    activeAccent: 'bg-gradient-to-r from-violet-400 to-purple-400 text-slate-950 border-violet-300 shadow-[0_0_14px_rgba(139,92,246,0.35)]',
     idleAccent: 'bg-violet-500/12 hover:bg-violet-500/24 text-violet-100 border-violet-400/40 hover:border-violet-300/75',
     paperBadgeIdle: 'text-violet-300',
   },
@@ -79,12 +84,12 @@ const PAPER_ACCENTS = [
     paperBadgeIdle: 'text-emerald-300',
   },
   {
-    activeAccent: 'bg-gradient-to-r from-orange-400 to-amber-500 text-slate-950 border-orange-200 shadow-[0_0_14px_rgba(249,115,22,0.35)]',
+    activeAccent: 'bg-gradient-to-r from-orange-400 to-amber-400 text-slate-950 border-orange-200 shadow-[0_0_14px_rgba(249,115,22,0.35)]',
     idleAccent: 'bg-orange-500/12 hover:bg-orange-500/24 text-orange-100 border-orange-400/40 hover:border-orange-300/75',
     paperBadgeIdle: 'text-orange-300',
   },
   {
-    activeAccent: 'bg-gradient-to-r from-pink-500 to-rose-400 text-slate-950 border-pink-200 shadow-[0_0_14px_rgba(236,72,153,0.35)]',
+    activeAccent: 'bg-gradient-to-r from-pink-400 to-rose-400 text-slate-950 border-pink-200 shadow-[0_0_14px_rgba(236,72,153,0.35)]',
     idleAccent: 'bg-pink-500/12 hover:bg-pink-500/24 text-pink-100 border-pink-400/40 hover:border-pink-300/75',
     paperBadgeIdle: 'text-pink-300',
   },
@@ -107,13 +112,35 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
 }) => {
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
   const caLevel = useCALevel();
+  const isKnowledgeHubLocked = caLevel !== 'final';
   const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
-  const isFourPapers = levelInfo.subjects.length === 4;
+  const coursePreference = useCoursePreference(caLevel);
+  const activeSpecs = React.useMemo(
+    () => getActiveGroupSubjectSpecs(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
+  const paperCount = activeSpecs.length;
+  const gridColsClass =
+    paperCount <= 3
+      ? 'grid-cols-2 md:grid-cols-4'
+      : paperCount === 4
+      ? 'grid-cols-2 md:grid-cols-5'
+      : paperCount >= 8
+      ? 'grid-cols-3 md:grid-cols-9'
+      : 'grid-cols-3 md:grid-cols-7';
+  const allPapersColSpan = paperCount <= 4 ? 'col-span-2 md:col-span-1' : 'col-span-3 md:col-span-1';
+  const firstPaper = activeSpecs[0]?.paper || 'P1';
+  const lastPaper = activeSpecs[activeSpecs.length - 1]?.paper || 'P6';
+  const paperRangeLabel = `${firstPaper}–${lastPaper}`;
+  const groupTag = isFoundationLevel(caLevel)
+    ? 'All 4 Papers'
+    : getShortGroupLabelForLevel(coursePreference, caLevel);
 
-  const subjectPapers = levelInfo.subjects.map((sub, idx) => {
+  const subjectPapers = activeSpecs.map((sub, idx) => {
     const accent = PAPER_ACCENTS[idx % PAPER_ACCENTS.length];
     return {
       id: sub.code,
+      shortLabel: getSubjectShortLabel(sub.code),
       paper: sub.paper,
       fullName: sub.fullName,
       ...accent,
@@ -123,28 +150,28 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
   return (
     <div className="locked-internal-header">
       <div className="locked-internal-header-card rounded-2xl bg-gradient-to-r from-[#0d2238] via-[#132b47] to-[#182942] border border-amber-400/55 ring-1 ring-white/[0.06] px-5 py-5 sm:px-7 sm:py-6 space-y-4 text-left overflow-hidden relative">
-        {/* Top Luminous Tri-Tone Accent Hairline */}
-        <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-amber-400 via-violet-400 to-teal-400 opacity-90 pointer-events-none" />
-        <div className="absolute -top-12 right-12 w-48 h-24 bg-amber-400/10 rounded-full blur-2xl pointer-events-none" />
-
         {/* Row 1: Title Heading + Contextual Quick Action */}
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 min-w-0">
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-3 min-w-0">
-              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-amber-400/30 to-amber-600/15 border border-amber-300/60 shadow-[0_0_14px_rgba(245,158,11,0.28)] flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-amber-400/30 to-amber-600/15 border border-amber-300/60 flex items-center justify-center shrink-0">
                 <Library className="h-5 w-5 text-amber-300" />
               </div>
-              <h1 className="font-display font-black text-white text-xl sm:text-2xl tracking-tight truncate drop-shadow-xs">
+              <h1 className="font-display font-black text-white text-xl sm:text-2xl tracking-tight truncate">
                 practACE Library
               </h1>
-              <span className="px-2.5 py-1 rounded-md bg-amber-500/18 border border-amber-400/45 text-[11px] font-mono font-extrabold uppercase tracking-wider text-amber-300 shrink-0">
-                {levelInfo.shortName} · {isFourPapers ? 'P1–P4 Unified Library' : 'P1–P6 Unified Library'}
-              </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-            {activePillar === 'subjects' && onToggleQuickReview && (
+            {activePillar === 'subjects' && isKnowledgeHubLocked && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-amber-300 shrink-0">
+                <Lock className="h-3.5 w-3.5 shrink-0" />
+                <span>Under Progress · Releasing Soon</span>
+              </span>
+            )}
+
+            {activePillar === 'subjects' && !isKnowledgeHubLocked && onToggleQuickReview && (
               <button
                 type="button"
                 onClick={onToggleQuickReview}
@@ -223,50 +250,62 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
               >
                 <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-current' : pillar.inactiveIconClass}`} />
                 <span className="truncate">{pillar.label}</span>
+                {pillar.id === 'subjects' && isKnowledgeHubLocked && (
+                  <Lock className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-current opacity-85' : 'text-amber-300'}`} />
+                )}
               </button>
             );
           })}
         </div>
 
-        {/* Row 3: Structured Unified Subject Selector Bar (Symmetric Grid per Level) */}
+        {/* Row 3: Structured Unified Subject Selector Bar (or Lock Notice on Non-CA Final Knowledge Hub) */}
         <div className="relative z-10 header-diminish-row pt-3 border-t border-slate-700/70 min-w-0">
-          <div className={`grid gap-2 w-full min-w-0 ${isFourPapers ? 'grid-cols-2 md:grid-cols-5' : 'grid-cols-3 md:grid-cols-7'}`}>
-            <button
-              type="button"
-              onClick={() => onSelectSubject(null)}
-              className={`header-diminish-btn ${isFourPapers ? 'col-span-2 md:col-span-1' : 'col-span-3 md:col-span-1'} w-full min-h-[40px] md:min-h-0 md:h-9.5 px-3 rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap border ${
-                selectedSubjectId === null
-                  ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 border-amber-200 font-black shadow-[0_0_14px_rgba(245,158,11,0.35)]'
-                  : 'bg-[#08182b] hover:bg-[#122842] text-amber-200 hover:text-white border-amber-400/35'
-              }`}
-              title={`View All ${levelInfo.subjects.length} ${levelInfo.shortName} Papers Overview`}
-            >
-              <Layers className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">All Papers</span>
-            </button>
+          {activePillar === 'subjects' && isKnowledgeHubLocked ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+              <Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+              <span>
+                <strong className="text-white">{levelInfo.shortName} Knowledge Hub</strong> is under progress and will be released soon. Only CA Final Knowledge Hub is unlocked.
+              </span>
+            </div>
+          ) : (
+            <div className={`grid gap-2 w-full min-w-0 ${gridColsClass}`}>
+              <button
+                type="button"
+                onClick={() => onSelectSubject(null)}
+                className={`header-diminish-btn ${allPapersColSpan} w-full min-h-[40px] md:min-h-0 md:h-9.5 px-3 rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap border ${
+                  selectedSubjectId === null
+                    ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 border-amber-200 font-black shadow-[0_0_14px_rgba(245,158,11,0.35)]'
+                    : 'bg-[#08182b] hover:bg-[#122842] text-amber-200 hover:text-white border-amber-400/35'
+                }`}
+                title={`View All ${paperCount} ${levelInfo.shortName} (${groupTag}) Papers Overview`}
+              >
+                <Layers className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">All Papers</span>
+              </button>
 
-            {subjectPapers.map((sub) => {
-              const isActive = selectedSubjectId === sub.id;
-              return (
-                <button
-                  key={sub.id}
-                  type="button"
-                  onClick={() => onSelectSubject(sub.id)}
-                  title={`Switch to ${sub.paper}: ${sub.id} — ${sub.fullName}`}
-                  className={`header-diminish-btn w-full min-h-[38px] md:min-h-0 md:h-9.5 px-2.5 rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0 border cursor-pointer ${
-                    isActive
-                      ? `${sub.activeAccent} font-black`
-                      : sub.idleAccent
-                  }`}
-                >
-                  <span className={`text-[10px] font-extrabold shrink-0 ${isActive ? 'opacity-90' : sub.paperBadgeIdle}`}>
-                    {sub.paper}
-                  </span>
-                  <span className="truncate">{sub.id}</span>
-                </button>
-              );
-            })}
-          </div>
+              {subjectPapers.map((sub) => {
+                const isActive = selectedSubjectId === sub.id;
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => onSelectSubject(sub.id)}
+                    title={`Switch to ${sub.paper}: ${sub.shortLabel} — ${sub.fullName}`}
+                    className={`header-diminish-btn w-full min-h-[38px] md:min-h-0 md:h-9.5 px-2 rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center gap-1 whitespace-nowrap min-w-0 border cursor-pointer ${
+                      isActive
+                        ? `${sub.activeAccent} font-black`
+                        : sub.idleAccent
+                    }`}
+                  >
+                    <span className={`text-[10px] font-extrabold shrink-0 ${isActive ? 'opacity-90' : sub.paperBadgeIdle}`}>
+                      {sub.paper}
+                    </span>
+                    <span className="truncate">{sub.shortLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>

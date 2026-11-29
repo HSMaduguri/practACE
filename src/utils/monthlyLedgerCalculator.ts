@@ -13,15 +13,30 @@ import {
   FOUNDATION_SUBJECT_IDS,
   INTERMEDIATE_SUBJECT_IDS,
   FINAL_SUBJECT_IDS,
+  CMA_FOUNDATION_SUBJECT_IDS,
+  CMA_INTERMEDIATE_SUBJECT_IDS,
+  CMA_FINAL_SUBJECT_IDS,
 } from '../types';
 import { exportToPdfEngine } from './pdfExporter';
 import { deduplicateSessionLogs } from './logSyncEngine';
 import { CA_CURRICULUM_LEVELS, getSelectedCALevel, CALevel } from '../data/curriculumLevels';
-import { getLevelScopedKey } from './levelStorage';
+import {
+  getLevelScopedKey,
+  getActiveGroupSubjectIds,
+  getShortGroupLabelForLevel,
+  readCoursePreference,
+} from './levelStorage';
 
 const createEmptySubjectMinutes = (): Record<SubjectId, number> => {
   const map = {} as Record<SubjectId, number>;
-  [...FOUNDATION_SUBJECT_IDS, ...INTERMEDIATE_SUBJECT_IDS, ...FINAL_SUBJECT_IDS].forEach((id) => {
+  [
+    ...FOUNDATION_SUBJECT_IDS,
+    ...INTERMEDIATE_SUBJECT_IDS,
+    ...FINAL_SUBJECT_IDS,
+    ...CMA_FOUNDATION_SUBJECT_IDS,
+    ...CMA_INTERMEDIATE_SUBJECT_IDS,
+    ...CMA_FINAL_SUBJECT_IDS,
+  ].forEach((id) => {
     map[id] = 0;
   });
   return map;
@@ -106,8 +121,12 @@ export const calculateMonthlyLedger = (
   rawPomoLogs?: any[],
   rawSleepSessions?: any[],
   rawFocusSessions?: any[],
-  level: CALevel = getSelectedCALevel()
+  level: CALevel = getSelectedCALevel(),
+  coursePreference?: string
 ): MonthlyLedgerSummary => {
+  const activeGroupPref = coursePreference || readCoursePreference(level);
+  const allowedSubjectSet = new Set<string>(getActiveGroupSubjectIds(level, activeGroupPref));
+
   // 1. Fallback to level-scoped localStorage if not provided
   let pomoLogs = rawPomoLogs;
   if (!pomoLogs) {
@@ -125,6 +144,11 @@ export const calculateMonthlyLedger = (
       return { ...l, mode: 'routine', subjectId: undefined };
     }
     return l;
+  }).filter((l: any) => {
+    if (l.mode === 'study' && l.subjectId && !allowedSubjectSet.has(l.subjectId)) {
+      return false;
+    }
+    return true;
   });
 
   let sleepSessions = rawSleepSessions;
@@ -146,6 +170,12 @@ export const calculateMonthlyLedger = (
       focusSessions = [];
     }
   }
+  focusSessions = (focusSessions || []).filter((f: any) => {
+    if (f.sessionType !== 'break' && f.sessionType !== 'routine' && f.subjectId && !allowedSubjectSet.has(f.subjectId)) {
+      return false;
+    }
+    return true;
+  });
 
   // 2. Determine Year and Month
   const [yearStr, monthStr] = (monthKey || getLocalDateString(new Date()).substring(0, 7)).split('-');
@@ -450,9 +480,13 @@ export const calculateMonthlyLedger = (
  */
 export const generateMonthlyLedgerPdfHtml = (
   summary: MonthlyLedgerSummary,
-  level: CALevel = getSelectedCALevel()
+  level: CALevel = getSelectedCALevel(),
+  coursePreference?: string
 ): string => {
-  const levelLabel = CA_CURRICULUM_LEVELS[level]?.shortName || 'CA Final';
+  const levelConfig = CA_CURRICULUM_LEVELS[level];
+  const activeGroupPref = coursePreference || readCoursePreference(level);
+  const groupLabel = levelConfig?.hasGroups ? getShortGroupLabelForLevel(activeGroupPref, level) : '';
+  const levelLabel = `${levelConfig?.shortName || 'CA Final'}${groupLabel ? ` (${groupLabel})` : ''}`;
   const dateStamp = new Date().toLocaleDateString('en-US', {
     day: '2-digit',
     month: 'short',
@@ -739,10 +773,14 @@ export const generateMonthlyLedgerPdfHtml = (
  */
 export const exportMonthlyLedgerPdf = (
   summary: MonthlyLedgerSummary,
-  level: CALevel = getSelectedCALevel()
+  level: CALevel = getSelectedCALevel(),
+  coursePreference?: string
 ) => {
-  const levelSlug = (CA_CURRICULUM_LEVELS[level]?.shortName || 'CA_Final').replace(/\s+/g, '_');
-  const filename = `${levelSlug}_Time_Ledger_Report_${summary.monthKey}`;
-  const html = generateMonthlyLedgerPdfHtml(summary, level);
+  const levelConfig = CA_CURRICULUM_LEVELS[level];
+  const activeGroupPref = coursePreference || readCoursePreference(level);
+  const groupSlug = levelConfig?.hasGroups ? `_${getShortGroupLabelForLevel(activeGroupPref, level).replace(/\s+/g, '_')}` : '';
+  const levelSlug = (levelConfig?.shortName || 'CA_Final').replace(/\s+/g, '_');
+  const filename = `${levelSlug}${groupSlug}_Time_Ledger_Report_${summary.monthKey}`;
+  const html = generateMonthlyLedgerPdfHtml(summary, level, activeGroupPref);
   exportToPdfEngine(filename, html);
 };

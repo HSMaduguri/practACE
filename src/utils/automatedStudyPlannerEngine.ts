@@ -9,7 +9,10 @@ import {
   FocusSession,
   FOUNDATION_SUBJECT_IDS,
   INTERMEDIATE_SUBJECT_IDS,
-  FINAL_SUBJECT_IDS
+  FINAL_SUBJECT_IDS,
+  CMA_FOUNDATION_SUBJECT_IDS,
+  CMA_INTERMEDIATE_SUBJECT_IDS,
+  CMA_FINAL_SUBJECT_IDS
 } from '../types';
 import { SUBJECTS_METADATA } from '../data/syllabus';
 import { CALevel, getSelectedCALevel } from '../data/curriculumLevels';
@@ -1815,33 +1818,52 @@ export function loadOrInitializeChapterPlanInputs(level: CALevel = getSelectedCA
   });
 }
 
-function getDefaultPairsForLevel(level: CALevel): [SubjectId, SubjectId][] {
+function getDefaultPairsForLevel(level: CALevel, activeSubjects: SubjectId[]): [SubjectId, SubjectId][] {
+  const activeSet = new Set(activeSubjects);
+  let basePairs: [SubjectId, SubjectId][] = [['FR', 'Audit'], ['AFM', 'DT'], ['IDT', 'IBS']];
   if (level === 'foundation') {
-    return [['Accounts', 'Law'], ['MathStats', 'Econ']];
-  }
-  if (level === 'cma_foundation') {
-    return [['CMAFoundLaw', 'CMAFoundAcc'], ['CMAFoundMath', 'CMAFoundEcon']];
-  }
-  if (level === 'intermediate') {
-    return [['AdvAcc', 'CorpLaw'], ['Tax', 'Cost'], ['AuditInter', 'FMSM']];
-  }
-  if (level === 'cma_intermediate') {
-    return [
+    basePairs = [['Accounts', 'Law'], ['MathStats', 'Econ']];
+  } else if (level === 'cma_foundation') {
+    basePairs = [['CMAFoundLaw', 'CMAFoundAcc'], ['CMAFoundMath', 'CMAFoundEcon']];
+  } else if (level === 'intermediate') {
+    basePairs = [['AdvAcc', 'CorpLaw'], ['Tax', 'Cost'], ['AuditInter', 'FMSM']];
+  } else if (level === 'cma_intermediate') {
+    basePairs = [
       ['CMAInterLaw', 'CMAInterFA'],
       ['CMAInterTax', 'CMAInterCost'],
       ['CMAInterOMSM', 'CMAInterCAA'],
       ['CMAInterFMDA', 'CMAInterMA'],
     ];
-  }
-  if (level === 'cma_final') {
-    return [
+  } else if (level === 'cma_final') {
+    basePairs = [
       ['CMAFinalLaw', 'CMAFinalSFM'],
       ['CMAFinalDT', 'CMAFinalSCM'],
       ['CMAFinalCMA', 'CMAFinalCFR'],
       ['CMAFinalIDT', 'CMAFinalSPBV'],
     ];
   }
-  return [['FR', 'Audit'], ['AFM', 'DT'], ['IDT', 'IBS']];
+
+  const filteredBase = basePairs.filter(([s1, s2]) => activeSet.has(s1) && activeSet.has(s2));
+  const covered = new Set<SubjectId>();
+  filteredBase.forEach(([s1, s2]) => {
+    covered.add(s1);
+    covered.add(s2);
+  });
+
+  if (filteredBase.length > 0 && activeSubjects.every(s => covered.has(s))) {
+    return filteredBase;
+  }
+
+  // Build balanced pairs covering all active-group subjects (e.g., 3-paper group -> [['FR','AFM'],['Audit','FR']])
+  if (activeSubjects.length === 0) return [];
+  if (activeSubjects.length === 1) return [[activeSubjects[0], activeSubjects[0]]];
+  const pairs: [SubjectId, SubjectId][] = [];
+  for (let i = 0; i < activeSubjects.length; i += 2) {
+    const first = activeSubjects[i];
+    const second = activeSubjects[i + 1] || activeSubjects[0];
+    pairs.push([first, second]);
+  }
+  return pairs;
 }
 
 export function getDefaultAutomatedPlanConfig(
@@ -1850,7 +1872,8 @@ export function getDefaultAutomatedPlanConfig(
   level: CALevel = getSelectedCALevel()
 ): AutomatedStudyPlanConfig {
   const levelSubjects = getLevelSubjectIds(level);
-  const defaultPairs = getDefaultPairsForLevel(level);
+  const levelSubjectSet = new Set(levelSubjects);
+  const defaultPairs = getDefaultPairsForLevel(level, levelSubjects);
 
   try {
     const raw = localStorage.getItem(getLevelScopedKey(STORAGE_KEY_AUTO_PLAN_CONFIG, level));
@@ -1863,6 +1886,12 @@ export function getDefaultAutomatedPlanConfig(
         const validFilter = Array.isArray(parsed.activeSubjectsFilter)
           ? parsed.activeSubjectsFilter.filter((s: SubjectId) => levelSubjects.includes(s))
           : [];
+        const hasValidPairs = Array.isArray(parsed.dailyPairs)
+          && parsed.dailyPairs.length > 0
+          && parsed.dailyPairs.every(
+            (pair: any) => Array.isArray(pair) && pair.length === 2 && levelSubjectSet.has(pair[0]) && levelSubjectSet.has(pair[1])
+          )
+          && levelSubjects.every(s => parsed.dailyPairs.some((pair: [SubjectId, SubjectId]) => pair[0] === s || pair[1] === s));
         return {
           isConfigured: Boolean(parsed.isConfigured),
           prepStartDate: parsed.prepStartDate || prepStartDate,
@@ -1872,9 +1901,7 @@ export function getDefaultAutomatedPlanConfig(
           plannedMocksCount: parsed.plannedMocksCount !== undefined ? Number(parsed.plannedMocksCount) : levelSubjects.length,
           sequencingMode: parsed.sequencingMode || 'single_subject',
           subjectOrder: validOrder.length === levelSubjects.length ? validOrder : [...levelSubjects],
-          dailyPairs: Array.isArray(parsed.dailyPairs) && parsed.dailyPairs.length === defaultPairs.length
-            ? parsed.dailyPairs
-            : defaultPairs,
+          dailyPairs: hasValidPairs ? parsed.dailyPairs : defaultPairs,
           groupOrder: parsed.groupOrder || 'G1_FIRST',
           activeSubjectsFilter: validFilter.length > 0 ? validFilter : [...levelSubjects],
           defaultCompletionCondition: parsed.defaultCompletionCondition || 'targets_only',
@@ -2038,7 +2065,14 @@ export function computeCalendarVsRequiredSummary(
   });
 
   const subjectBreakdown = {} as Record<SubjectId, { requiredMinutes: number; activeChapters: number; skippedChapters: number }>;
-  ([...FOUNDATION_SUBJECT_IDS, ...INTERMEDIATE_SUBJECT_IDS, ...FINAL_SUBJECT_IDS] as SubjectId[]).forEach(subId => {
+  ([
+    ...FOUNDATION_SUBJECT_IDS,
+    ...INTERMEDIATE_SUBJECT_IDS,
+    ...FINAL_SUBJECT_IDS,
+    ...CMA_FOUNDATION_SUBJECT_IDS,
+    ...CMA_INTERMEDIATE_SUBJECT_IDS,
+    ...CMA_FINAL_SUBJECT_IDS
+  ] as SubjectId[]).forEach(subId => {
     subjectBreakdown[subId] = { requiredMinutes: 0, activeChapters: 0, skippedChapters: 0 };
   });
 

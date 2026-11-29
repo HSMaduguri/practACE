@@ -63,6 +63,18 @@ import {
   onSnapshot,
   limit
 } from 'firebase/firestore';
+import {
+  useCALevel,
+  getLevelConfig
+} from '../data/curriculumLevels';
+import {
+  useCoursePreference,
+  getActiveGroupSubjectSpecs,
+  getDefaultSubjectForLevelAndGroup,
+  getShortGroupLabelForLevel,
+  getFirestoreSubcollectionName
+} from '../utils/levelStorage';
+import { SubjectId, SUBJECT_COLORS } from '../types';
 
 interface PeerProfile {
   uid: string;
@@ -138,7 +150,7 @@ interface StudyRoom {
 
 interface SubjectCircle {
   id: string;
-  subjectId: 'FR' | 'AFM' | 'Audit' | 'DT' | 'IDT' | 'IBS';
+  subjectId: SubjectId;
   paperNo: string;
   name: string;
   description: string;
@@ -303,6 +315,63 @@ const STUDY_STATUS_OPTIONS = [
 ];
 
 export const StudyPeersView: React.FC = () => {
+  const caLevel = useCALevel();
+  const coursePreference = useCoursePreference(caLevel);
+  const levelConfig = useMemo(() => getLevelConfig(caLevel), [caLevel, coursePreference]);
+  const activeGroupSpecs = useMemo(
+    () => getActiveGroupSubjectSpecs(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
+  const activeGroupSubjectIds = useMemo(
+    () => activeGroupSpecs.map(s => s.code),
+    [activeGroupSpecs]
+  );
+  const activeGroupSet = useMemo(
+    () => new Set<string>(activeGroupSubjectIds),
+    [activeGroupSubjectIds]
+  );
+  const defaultGroupSub = useMemo(
+    () => getDefaultSubjectForLevelAndGroup(caLevel, coursePreference),
+    [caLevel, coursePreference]
+  );
+  const activeGroupShortLabel = useMemo(
+    () => getShortGroupLabelForLevel(coursePreference, caLevel),
+    [coursePreference, caLevel]
+  );
+  const paperBadgeStyles = useMemo(() => {
+    const map: Record<string, { bg: string; text: string; border: string }> = {
+      ...PAPER_BADGE_STYLES
+    };
+    (Object.keys(SUBJECT_COLORS) as SubjectId[]).forEach(subId => {
+      const c = SUBJECT_COLORS[subId];
+      if (c) {
+        map[subId] = { bg: c.bg, text: c.text, border: c.border };
+      }
+    });
+    return map;
+  }, []);
+  const levelSubjectCircles = useMemo<SubjectCircle[]>(() => {
+    return activeGroupSpecs.map(spec => {
+      const c = SUBJECT_COLORS[spec.code] || SUBJECT_COLORS.FR;
+      const legacyMatch = SUBJECT_CIRCLES.find(sc => sc.subjectId === spec.code);
+      return {
+        id: `circle_${spec.code}`,
+        subjectId: spec.code,
+        paperNo: spec.paperNumber || spec.paper,
+        name: spec.fullName || spec.name,
+        description: legacyMatch?.description || `${spec.name} doubt resolution, statutory notes & peer problem-solving.`,
+        activeTopics: legacyMatch?.activeTopics || spec.chapters.slice(0, 3),
+        accentBg: c.bg,
+        accentText: c.text,
+        accentBorder: c.border
+      };
+    });
+  }, [activeGroupSpecs]);
+  const levelStatusOptions = useMemo(() => {
+    const subStatuses = activeGroupSpecs.slice(0, 6).map(s => `Focusing on ${s.code} (${s.name})`);
+    return [...subStatuses, 'Available to Clear Doubts', 'In Deep Pomodoro Sprint'];
+  }, [activeGroupSpecs]);
+
   // Primary 4-tab navigation (VC completely removed)
   const [activeTab, setActiveTab] = useState<'chat' | 'rooms' | 'global' | 'buddies'>('chat');
 
@@ -356,7 +425,7 @@ export const StudyPeersView: React.FC = () => {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [messageInput, setMessageInput] = useState('');
   const [composerMode, setComposerMode] = useState<'chat' | 'doubt' | 'request'>('chat');
-  const [composerSubject, setComposerSubject] = useState<string>('FR');
+  const [composerSubject, setComposerSubject] = useState<string>(() => getDefaultSubjectForLevelAndGroup(caLevel, coursePreference));
   const [composerChapter, setComposerChapter] = useState<string>('');
   const [chatFilter, setChatFilter] = useState<'all' | 'doubt' | 'request' | 'unresolved'>('all');
   const [channelSearch, setChannelSearch] = useState('');
@@ -382,7 +451,7 @@ export const StudyPeersView: React.FC = () => {
   const [roomSubjectFilter, setRoomSubjectFilter] = useState<string>('ALL');
   const [showCreateRoomModal, setShowCreateRoomModal] = useState(false);
   const [newRoomName, setNewRoomName] = useState('');
-  const [newRoomSubject, setNewRoomSubject] = useState<string>('FR');
+  const [newRoomSubject, setNewRoomSubject] = useState<string>(() => getDefaultSubjectForLevelAndGroup(caLevel, coursePreference));
   const [newRoomTopic, setNewRoomTopic] = useState('');
   const [newRoomPrivate, setNewRoomPrivate] = useState(false);
 
@@ -410,13 +479,39 @@ export const StudyPeersView: React.FC = () => {
 
   const user = auth.currentUser;
 
-  // All available group rooms (default + custom)
+  // All available group rooms (default + custom) & active-group scoped rooms
   const allStudyRooms = useMemo(() => {
     const map = new Map<string, StudyRoom>();
     DEFAULT_STUDY_ROOMS.forEach(r => map.set(r.id, r));
     customRooms.forEach(r => map.set(r.id, r));
     return Array.from(map.values());
   }, [customRooms]);
+
+  const scopedStudyRooms = useMemo(
+    () => allStudyRooms.filter(r => r.subjectId === 'General' || activeGroupSet.has(r.subjectId)),
+    [allStudyRooms, activeGroupSet]
+  );
+
+  // Reset out-of-group subject/channel filters when level or group changes
+  useEffect(() => {
+    if (!activeGroupSet.has(composerSubject)) {
+      setComposerSubject(defaultGroupSub);
+    }
+    if (newRoomSubject !== 'General' && !activeGroupSet.has(newRoomSubject)) {
+      setNewRoomSubject(defaultGroupSub);
+    }
+    if (roomSubjectFilter !== 'ALL' && roomSubjectFilter !== 'General' && !activeGroupSet.has(roomSubjectFilter)) {
+      setRoomSubjectFilter('ALL');
+    }
+    if (selectedChatTarget.startsWith('circle_') && !levelSubjectCircles.some(c => c.id === selectedChatTarget)) {
+      setSelectedChatTarget('group_lounge');
+    } else if (selectedChatTarget.startsWith('room_')) {
+      const targetRoom = allStudyRooms.find(r => r.id === selectedChatTarget);
+      if (targetRoom && targetRoom.subjectId !== 'General' && !activeGroupSet.has(targetRoom.subjectId)) {
+        setSelectedChatTarget('group_lounge');
+      }
+    }
+  }, [activeGroupSet, defaultGroupSub, composerSubject, newRoomSubject, roomSubjectFilter, selectedChatTarget, levelSubjectCircles, allStudyRooms]);
 
   // Helper to compute streak days from timestamps
   const calculateStreakDays = (timestamps: string[]): number => {
@@ -469,9 +564,9 @@ export const StudyPeersView: React.FC = () => {
                 studentHandle: handle,
                 displayHandle: handle,
                 uid: user.uid,
-                displayName: data.displayName || user.displayName || 'CA Finalist',
+                displayName: data.displayName || user.displayName || `${levelConfig.shortName} Student`,
                 emote: data.emote || 'GraduationCap',
-                coursePreference: data.coursePreference || 'Both Groups',
+                coursePreference: data.coursePreference || coursePreference,
                 updatedAt: new Date().toISOString()
               },
               { merge: true }
@@ -480,7 +575,7 @@ export const StudyPeersView: React.FC = () => {
           ensureDefaultUsernameRegistered(
             user.uid,
             dispHandle || handle,
-            data.displayName || user.displayName || 'CA Finalist'
+            data.displayName || user.displayName || `${levelConfig.shortName} Student`
           ).catch(() => {});
 
           if (data.privacyScope) setPrivacyScope(data.privacyScope);
@@ -493,10 +588,10 @@ export const StudyPeersView: React.FC = () => {
             uid: user.uid,
             studentHandle: handle,
             displayHandle: dispHandle || handle,
-            displayName: data.displayName || user.displayName || 'CA Finalist',
+            displayName: data.displayName || user.displayName || `${levelConfig.shortName} Student`,
             emote: data.emote || 'GraduationCap',
-            coursePreference: data.coursePreference || 'Both Groups',
-            motto: data.motto || 'Targeting Exemption in all 6 Papers',
+            coursePreference: data.coursePreference || coursePreference,
+            motto: data.motto || `Targeting Exemption in ${activeGroupSubjectIds.length} Papers`,
             studyStatus: data.studyStatus || 'Available to Clear Doubts',
             dailyGoalMinutes: data.dailyGoalMinutes || 360,
             privacyScope: data.privacyScope || 'public',
@@ -515,9 +610,9 @@ export const StudyPeersView: React.FC = () => {
             uid: user.uid,
             studentHandle: handle,
             displayHandle: handle,
-            displayName: user.displayName || 'CA Finalist',
+            displayName: user.displayName || `${levelConfig.shortName} Student`,
             emote: 'GraduationCap',
-            coursePreference: 'Both Groups',
+            coursePreference: coursePreference,
             studyStatus: 'Available to Clear Doubts',
             dailyGoalMinutes: 360,
             privacyScope: 'public',
@@ -624,10 +719,10 @@ export const StudyPeersView: React.FC = () => {
             list.push({
               uid: data.uid || d.id,
               studentHandle: data.studentHandle || `ca_${d.id.slice(0, 5)}`,
-              displayName: data.displayName || 'CA Finalist',
+              displayName: data.displayName || 'CA/CMA Student',
               emote: data.emote || 'GraduationCap',
               coursePreference: data.coursePreference || 'Both Groups',
-              studyStatus: data.studyStatus || 'Studying CA Final',
+              studyStatus: data.studyStatus || 'Studying CA/CMA',
               privacyScope: data.privacyScope || 'public',
               shareHours: typeof data.shareHours === 'boolean' ? data.shareHours : true,
               shareAccuracy: typeof data.shareAccuracy === 'boolean' ? data.shareAccuracy : true,
@@ -747,7 +842,8 @@ export const StudyPeersView: React.FC = () => {
     const fetchUserStats = async (targetUid: string, isSelf: boolean) => {
       try {
         const todayStr = new Date().toISOString().split('T')[0];
-        const focusSnap = await getDocs(collection(db, 'users', targetUid, 'focusSessions'));
+        const focusSubcol = isSelf ? getFirestoreSubcollectionName('focusSessions', caLevel) : 'focusSessions';
+        const focusSnap = await getDocs(collection(db, 'users', targetUid, focusSubcol));
         let totalFocus = 0;
         let todayFocus = 0;
         const breakdown: Record<string, number> = {};
@@ -756,6 +852,15 @@ export const StudyPeersView: React.FC = () => {
         focusSnap.forEach(d => {
           const data = d.data();
           if (data.sessionType !== 'break') {
+            if (
+              isSelf &&
+              (!data.sessionType || data.sessionType === 'work') &&
+              data.subjectId &&
+              data.subjectId !== 'General' &&
+              !activeGroupSet.has(data.subjectId)
+            ) {
+              return;
+            }
             const dur = Number(data.duration) || 0;
             totalFocus += dur;
             if (data.timestamp && data.timestamp.startsWith(todayStr)) {
@@ -767,11 +872,15 @@ export const StudyPeersView: React.FC = () => {
           }
         });
 
-        const attemptsSnap = await getDocs(collection(db, 'users', targetUid, 'practiceAttempts'));
+        const attemptsSubcol = isSelf ? getFirestoreSubcollectionName('practiceAttempts', caLevel) : 'practiceAttempts';
+        const attemptsSnap = await getDocs(collection(db, 'users', targetUid, attemptsSubcol));
         let qCount = 0;
         let correctCount = 0;
         attemptsSnap.forEach(d => {
           const data = d.data();
+          if (isSelf && data.subjectId && !activeGroupSet.has(data.subjectId)) {
+            return;
+          }
           qCount++;
           if (data.isCorrect) correctCount++;
           if (data.timestamp) allTimestamps.push(data.timestamp);
@@ -816,7 +925,7 @@ export const StudyPeersView: React.FC = () => {
     peers.forEach(p => {
       fetchUserStats(p.uid, false);
     });
-  }, [user, peers]);
+  }, [user, peers, caLevel, activeGroupSet]);
 
   // Real-time Secured Chat listener for selected channel/room/peer
   useEffect(() => {
@@ -859,7 +968,7 @@ export const StudyPeersView: React.FC = () => {
     const loadCommunityDoubts = async () => {
       const channels = [
         { id: 'group_lounge', name: 'General Study Lounge' },
-        ...SUBJECT_CIRCLES.map(c => ({ id: c.id, name: `${c.subjectId} Circle` }))
+        ...levelSubjectCircles.map(c => ({ id: c.id, name: `${c.subjectId} Circle` }))
       ];
       const collected: Array<ChatMessage & { channelId: string; channelName: string }> = [];
 
@@ -873,7 +982,11 @@ export const StudyPeersView: React.FC = () => {
               data.msgType === 'request' ||
               data.text.startsWith('[DOUBT]') ||
               data.text.startsWith('[REQUEST]');
-            if (isStructuredDoubt) {
+            const matchesActiveGroup =
+              !data.subjectTag ||
+              data.subjectTag === 'General' ||
+              activeGroupSet.has(data.subjectTag);
+            if (isStructuredDoubt && matchesActiveGroup) {
               collected.push({ ...data, channelId: ch.id, channelName: ch.name });
             }
           });
@@ -891,7 +1004,7 @@ export const StudyPeersView: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [user, activeTab]);
+  }, [user, activeTab, levelSubjectCircles, activeGroupSet]);
 
   // Save privacy settings to Firestore & localStorage
   const handleSavePrivacySettings = async (
@@ -1127,7 +1240,7 @@ export const StudyPeersView: React.FC = () => {
           fromUserEmote: myProfile.emote || 'GraduationCap',
           toUserId: targetProfileOverride.uid,
           toUserHandle: targetProfileOverride.studentHandle || targetProfileOverride.uid.slice(0, 6),
-          toUserName: targetProfileOverride.displayName || 'CA Finalist',
+          toUserName: targetProfileOverride.displayName || `${levelConfig.shortName} Student`,
           status: 'pending',
           timestamp: new Date().toISOString()
         });
@@ -1165,9 +1278,9 @@ export const StudyPeersView: React.FC = () => {
             uid: regData.uid,
             studentHandle: regData.normalizedHandle,
             displayHandle: regData.displayHandle,
-            displayName: regData.displayName || 'CA Finalist',
+            displayName: regData.displayName || `${levelConfig.shortName} Student`,
             emote: 'GraduationCap',
-            coursePreference: 'Both Groups'
+            coursePreference: coursePreference
           };
         }
       }
@@ -1209,7 +1322,7 @@ export const StudyPeersView: React.FC = () => {
         fromUserEmote: myProfile.emote || 'GraduationCap',
         toUserId: targetUser.uid,
         toUserHandle: targetUser.studentHandle || cleanHandle,
-        toUserName: targetUser.displayName || 'CA Finalist',
+        toUserName: targetUser.displayName || `${levelConfig.shortName} Student`,
         status: 'pending',
         timestamp: new Date().toISOString()
       });
@@ -1285,20 +1398,22 @@ export const StudyPeersView: React.FC = () => {
     if (selectedChatTarget === 'group_lounge') {
       return {
         type: 'lounge' as const,
-        title: 'General CA Final Study Lounge',
+        title: `General ${levelConfig.shortName} Study Lounge`,
         subtitle: 'Open community coordination, quick doubts & study material exchange',
         badge: 'PUBLIC CHANNEL',
         subjectId: 'ALL'
       };
     }
     if (selectedChatTarget.startsWith('circle_')) {
-      const circle = SUBJECT_CIRCLES.find(c => c.id === selectedChatTarget);
+      const circle =
+        levelSubjectCircles.find(c => c.id === selectedChatTarget) ||
+        SUBJECT_CIRCLES.find(c => c.id === selectedChatTarget);
       return {
         type: 'circle' as const,
         title: circle ? circle.name : 'Subject Study Circle',
         subtitle: circle ? circle.description : 'Subject-specific statutory discussion',
         badge: circle ? `${circle.paperNo} • ${circle.subjectId}` : 'SUBJECT CIRCLE',
-        subjectId: circle?.subjectId || 'FR'
+        subjectId: circle?.subjectId || defaultGroupSub
       };
     }
     if (selectedChatTarget.startsWith('room_')) {
@@ -1308,7 +1423,7 @@ export const StudyPeersView: React.FC = () => {
         title: room ? room.name : 'Group Study Room',
         subtitle: room ? room.topic : 'Student group study room',
         badge: room?.isPrivate ? `PRIVATE ROOM • ${room.inviteCode || 'LOCKED'}` : `GROUP ROOM • ${room?.subjectId || 'General'}`,
-        subjectId: room?.subjectId || 'FR',
+        subjectId: room?.subjectId || defaultGroupSub,
         inviteCode: room?.inviteCode
       };
     }
@@ -1318,9 +1433,9 @@ export const StudyPeersView: React.FC = () => {
       title: peer ? peer.displayName : 'Direct Peer Chat',
       subtitle: peer ? `@${peer.studentHandle} • Direct 1-on-1 Secured Peer Thread` : '1-on-1 Direct Peer Thread',
       badge: 'E2E SECURED 1-ON-1',
-      subjectId: 'FR'
+      subjectId: defaultGroupSub
     };
-  }, [selectedChatTarget, allStudyRooms, peers]);
+  }, [selectedChatTarget, allStudyRooms, peers, levelConfig.shortName, levelSubjectCircles, defaultGroupSub]);
 
   // Filtered messages in the active chat stream
   const filteredChatMessages = useMemo(() => {
@@ -1436,31 +1551,28 @@ export const StudyPeersView: React.FC = () => {
       {/* Compact Command Header & 4-Tab Navigation Bar (Locked & Scroll-Diminished) */}
       <div className="locked-internal-header">
       <div className="locked-internal-header-card bg-gradient-to-r from-[#0e203d] via-[#152b4f] to-[#192844] rounded-2xl px-5 py-5 sm:px-7 sm:py-6 border border-indigo-400/55 ring-1 ring-white/[0.06] relative overflow-hidden">
-        {/* Top Luminous Indigo-Sky-Amber Hairline */}
-        <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-indigo-400 via-sky-400 to-amber-400 opacity-90 pointer-events-none" />
-        <div className="absolute -top-10 right-16 w-48 h-20 bg-indigo-400/10 rounded-full blur-2xl pointer-events-none" />
-
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-400/30 to-sky-500/15 border border-indigo-300/60 shadow-[0_0_14px_rgba(99,102,241,0.28)] flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-400/30 to-sky-500/15 border border-indigo-300/60 flex items-center justify-center shrink-0">
                 <Users className="w-5 h-5 text-indigo-200" />
               </div>
-              <h1 className="text-xl sm:text-2xl font-display font-black tracking-tight text-white drop-shadow-xs">
+              <h1 className="text-xl sm:text-2xl font-display font-black tracking-tight text-white">
                 Peer Lounge
               </h1>
-              <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/18 border border-emerald-400/45 text-[10.5px] font-mono font-extrabold text-emerald-300">
+            </div>
+            <div className="header-diminish-hide flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-300/90">
+              <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
+                <Shield className="w-3 h-3" />
+                <span>Secured {levelConfig.shortName} ({activeGroupShortLabel}) Study Cohort</span>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="text-emerald-300 font-bold">
                 {privacyScope === 'public'
                   ? 'Public Opt-In'
                   : privacyScope === 'buddies'
                   ? 'Buddies Only'
                   : 'Private'}
-              </span>
-            </div>
-            <div className="header-diminish-hide flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-300/90">
-              <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
-                <Shield className="w-3 h-3" />
-                <span>Secured CA Final Study Cohort</span>
               </span>
               <span aria-hidden="true">·</span>
               <span className="text-slate-300 truncate">{studyStatus}</span>
@@ -1546,7 +1658,7 @@ export const StudyPeersView: React.FC = () => {
                   activeTab === 'rooms' ? 'text-slate-950' : 'text-cyan-400'
                 }`}
               />
-              <span className="truncate">Study Rooms ({SUBJECT_CIRCLES.length + allStudyRooms.length})</span>
+              <span className="truncate">Study Rooms ({levelSubjectCircles.length + scopedStudyRooms.length})</span>
             </button>
 
             <button
@@ -1663,7 +1775,7 @@ export const StudyPeersView: React.FC = () => {
               {/* Section 1: General & ICAI Subject Channels */}
               <div>
                 <div className="px-2 mb-1.5 text-[11px] font-bold text-slate-400">
-                  Official ICAI Subject Channels
+                  Official {levelConfig.courseStream === 'CMA' ? 'ICMAI' : 'ICAI'} Subject Channels
                 </div>
                 <div className="space-y-1">
                   <button
@@ -1685,14 +1797,14 @@ export const StudyPeersView: React.FC = () => {
                     <span className="text-[10px] font-mono text-slate-400 shrink-0">All</span>
                   </button>
 
-                  {SUBJECT_CIRCLES.filter(
+                  {levelSubjectCircles.filter(
                     c =>
                       !channelSearch.trim() ||
                       c.name.toLowerCase().includes(channelSearch.toLowerCase()) ||
                       c.subjectId.toLowerCase().includes(channelSearch.toLowerCase())
                   ).map(circle => {
                     const isSelected = selectedChatTarget === circle.id;
-                    const pStyle = PAPER_BADGE_STYLES[circle.subjectId] || PAPER_BADGE_STYLES.General;
+                    const pStyle = paperBadgeStyles[circle.subjectId] || paperBadgeStyles.General;
                     return (
                       <button
                         key={circle.id}
@@ -1729,10 +1841,10 @@ export const StudyPeersView: React.FC = () => {
               <div>
                 <div className="px-2 mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-400 tabular-nums">
                   <span>Group Study Rooms</span>
-                  <span>{allStudyRooms.length}</span>
+                  <span>{scopedStudyRooms.length}</span>
                 </div>
                 <div className="space-y-1">
-                  {allStudyRooms
+                  {scopedStudyRooms
                     .filter(
                       r =>
                         (!r.isPrivate || unlockedRoomIds.includes(r.id) || r.creatorId === user.uid) &&
@@ -1742,7 +1854,7 @@ export const StudyPeersView: React.FC = () => {
                     )
                     .map(room => {
                       const isSelected = selectedChatTarget === room.id;
-                      const pStyle = PAPER_BADGE_STYLES[room.subjectId] || PAPER_BADGE_STYLES.General;
+                      const pStyle = paperBadgeStyles[room.subjectId] || paperBadgeStyles.General;
                       return (
                         <button
                           key={room.id}
@@ -2021,7 +2133,7 @@ export const StudyPeersView: React.FC = () => {
                             <button
                               onClick={() => {
                                 setMessageInput(
-                                  `@${msg.senderName} Regarding [${msg.subjectTag || 'CA Final'}${
+                                  `@${msg.senderName} Regarding [${msg.subjectTag || levelConfig.shortName}${
                                     msg.chapterTag ? ` - ${msg.chapterTag}` : ''
                                   }]: `
                                 );
@@ -2102,12 +2214,11 @@ export const StudyPeersView: React.FC = () => {
                       onChange={e => setComposerSubject(e.target.value)}
                       className="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-amber-500"
                     >
-                      <option value="FR">FR (Paper 1)</option>
-                      <option value="AFM">AFM (Paper 2)</option>
-                      <option value="Audit">Audit (Paper 3)</option>
-                      <option value="DT">DT (Paper 4)</option>
-                      <option value="IDT">IDT (Paper 5)</option>
-                      <option value="IBS">IBS (Paper 6)</option>
+                      {activeGroupSpecs.map(spec => (
+                        <option key={spec.code} value={spec.code}>
+                          {spec.code} ({spec.paperNumber})
+                        </option>
+                      ))}
                     </select>
                     <input
                       type="text"
@@ -2158,7 +2269,7 @@ export const StudyPeersView: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="min-w-0">
                 <h2 className="text-base sm:text-lg font-black text-white">
-                  CA Final Group Study Rooms & Subject Circles
+                  {levelConfig.shortName} ({activeGroupShortLabel}) Group Study Rooms & Subject Circles
                 </h2>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -2181,7 +2292,7 @@ export const StudyPeersView: React.FC = () => {
 
             {/* Paper Segmented Filter Strip */}
             <div className="flex flex-wrap items-center gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
-              {['ALL', 'FR', 'AFM', 'Audit', 'DT', 'IDT', 'IBS', 'General'].map(sub => (
+              {['ALL', ...activeGroupSubjectIds, 'General'].map(sub => (
                 <button
                   key={sub}
                   onClick={() => setRoomSubjectFilter(sub)}
@@ -2201,19 +2312,19 @@ export const StudyPeersView: React.FC = () => {
           <div>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-bold text-slate-200 tabular-nums">
-                Active Group Chat Rooms ({allStudyRooms.length})
+                Active Group Chat Rooms ({scopedStudyRooms.length})
               </h3>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {allStudyRooms
+              {scopedStudyRooms
                 .filter(r => roomSubjectFilter === 'ALL' || r.subjectId === roomSubjectFilter)
                 .map(room => {
                   const isUnlocked =
                     !room.isPrivate ||
                     unlockedRoomIds.includes(room.id) ||
                     room.creatorId === user.uid;
-                  const pStyle = PAPER_BADGE_STYLES[room.subjectId] || PAPER_BADGE_STYLES.General;
+                  const pStyle = paperBadgeStyles[room.subjectId] || paperBadgeStyles.General;
 
                   return (
                     <div
@@ -2308,10 +2419,10 @@ export const StudyPeersView: React.FC = () => {
           {/* Official ICAI 6 Paper Subject Study Circles */}
           <div>
             <h3 className="text-sm font-bold text-slate-200 mb-3">
-              Official ICAI Subject Doubt Circles (Paper 1 to Paper 6)
+              Official {levelConfig.courseStream === 'CMA' ? 'ICMAI' : 'ICAI'} Subject Doubt Circles ({activeGroupShortLabel})
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {SUBJECT_CIRCLES.filter(
+              {levelSubjectCircles.filter(
                 c => roomSubjectFilter === 'ALL' || c.subjectId === roomSubjectFilter
               ).map(circle => (
                 <div
@@ -2363,7 +2474,7 @@ export const StudyPeersView: React.FC = () => {
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-black text-white">
                 {dashboardScope === 'global'
-                  ? 'Global CA Final Cohort Leaderboard'
+                  ? `Global ${levelConfig.shortName} Cohort Leaderboard`
                   : 'My Study Buddies Benchmark Table'}
               </h2>
             </div>
@@ -2470,7 +2581,7 @@ export const StudyPeersView: React.FC = () => {
                             <span className="font-mono text-amber-300/90">@{entry.studentHandle}</span>
                             <span>·</span>
                             <span className="text-slate-300 font-medium">
-                              {entry.studyStatus || 'Revising CA Final'}
+                              {entry.studyStatus || `Revising ${levelConfig.shortName}`}
                             </span>
                           </div>
                         </td>
@@ -2728,7 +2839,7 @@ export const StudyPeersView: React.FC = () => {
                     }
                     className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-amber-500"
                   >
-                    {STUDY_STATUS_OPTIONS.map(st => (
+                    {levelStatusOptions.map(st => (
                       <option key={st} value={st}>
                         {st}
                       </option>
@@ -3100,20 +3211,19 @@ export const StudyPeersView: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">
-                  Target CA Final Paper
+                  Target {levelConfig.shortName} Paper
                 </label>
                 <select
                   value={newRoomSubject}
                   onChange={e => setNewRoomSubject(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-amber-500"
                 >
-                  <option value="FR">Paper 1: Financial Reporting (FR)</option>
-                  <option value="AFM">Paper 2: Advanced Financial Management (AFM)</option>
-                  <option value="Audit">Paper 3: Advanced Auditing & Ethics (Audit)</option>
-                  <option value="DT">Paper 4: Direct Tax & Intl Tax (DT)</option>
-                  <option value="IDT">Paper 5: Indirect Tax Laws (IDT)</option>
-                  <option value="IBS">Paper 6: Integrated Business Solutions (IBS)</option>
-                  <option value="General">General / Both Groups Combined</option>
+                  {activeGroupSpecs.map(spec => (
+                    <option key={spec.code} value={spec.code}>
+                      {spec.paperNumber}: {spec.fullName || spec.name}
+                    </option>
+                  ))}
+                  <option value="General">General / Combined Cohort</option>
                 </select>
               </div>
 

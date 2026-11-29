@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { SubjectId, BookmarkedSection } from '../types';
+import { SubjectId, BookmarkedSection, getSubjectShortLabel } from '../types';
 import { SUBJECTS_METADATA, FORM_ITEMS } from '../data/syllabus';
 import BlueprintView from './BlueprintView';
 import QuickReviewQuiz, { computeLeastRevisedChapters } from './QuickReviewQuiz';
@@ -23,12 +23,28 @@ import {
   TrendingDown,
   Clock,
   FileText,
-  X
+  X,
+  Target,
+  Youtube,
+  ArrowRight
 } from 'lucide-react';
 import { isSubjectLockedAfterFinalExam } from '../utils/taskCompletionSync';
 import { StudyVaultTabId } from './StudyVaultInterconnectBar';
-import { CA_CURRICULUM_LEVELS, useCALevel } from '../data/curriculumLevels';
+import {
+  CA_CURRICULUM_LEVELS,
+  getDefaultSubjectForLevel,
+  setSelectedCALevel,
+  useCALevel,
+} from '../data/curriculumLevels';
+import {
+  getShortGroupLabelForLevel,
+  isSubjectInActiveGroup,
+  shouldShowGroup1ForPreference,
+  shouldShowGroup2ForPreference,
+  useCoursePreference,
+} from '../utils/levelStorage';
 import { INTERMEDIATE_PROSPECTUS_PDFS } from '../data/intermediateSyllabusData';
+import { CMA_INTER_TAX_PROSPECTUS_PDFS } from '../data/cmaInterTaxData';
 
 export type SubjectViewTab =
   | 'blueprint'
@@ -58,11 +74,14 @@ export default function SubjectView({
   onToggleBookmark,
   activeTab: propActiveTab,
   setActiveTab: propSetActiveTab,
+  onNavigateStudyVault,
   hubQuickReviewActive: propQuickReviewActive,
   setHubQuickReviewActive: propSetQuickReviewActive,
 }: SubjectViewProps) {
   const caLevel = useCALevel();
+  const isKnowledgeHubLocked = caLevel !== 'final';
   const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
+  const coursePreference = useCoursePreference(caLevel);
   const [internalActiveTab, setInternalActiveTab] = useState<SubjectViewTab>('blueprint');
   const activeTab = propActiveTab !== undefined ? propActiveTab : internalActiveTab;
   const setActiveTab = propSetActiveTab !== undefined ? propSetActiveTab : setInternalActiveTab;
@@ -74,22 +93,37 @@ export default function SubjectView({
     propSetQuickReviewActive !== undefined ? propSetQuickReviewActive : setInternalQuickReviewActive;
   const [activeProspectusPdf, setActiveProspectusPdf] = useState<{ label: string; url: string } | null>(null);
 
-  const subject = selectedSubjectId && !isSubjectLockedAfterFinalExam(selectedSubjectId) ? SUBJECTS_METADATA[selectedSubjectId] : null;
+  const subject =
+    selectedSubjectId &&
+    !isSubjectLockedAfterFinalExam(selectedSubjectId) &&
+    isSubjectInActiveGroup(selectedSubjectId, caLevel, coursePreference)
+      ? SUBJECTS_METADATA[selectedSubjectId]
+      : null;
   const subjectProspectusPdfs =
-    selectedSubjectId && selectedSubjectId in INTERMEDIATE_PROSPECTUS_PDFS
+    selectedSubjectId === 'CMAInterTax'
+      ? CMA_INTER_TAX_PROSPECTUS_PDFS
+      : selectedSubjectId && selectedSubjectId in INTERMEDIATE_PROSPECTUS_PDFS
       ? INTERMEDIATE_PROSPECTUS_PDFS[selectedSubjectId as keyof typeof INTERMEDIATE_PROSPECTUS_PDFS]
       : [];
 
   useEffect(() => {
-    if (selectedSubjectId && isSubjectLockedAfterFinalExam(selectedSubjectId)) {
+    if (
+      selectedSubjectId &&
+      (isSubjectLockedAfterFinalExam(selectedSubjectId) ||
+        !isSubjectInActiveGroup(selectedSubjectId, caLevel, coursePreference))
+    ) {
       setSelectedSubjectId(null);
     }
-  }, [selectedSubjectId, setSelectedSubjectId]);
+  }, [selectedSubjectId, caLevel, coursePreference, setSelectedSubjectId]);
 
   // Compute least-revised chapters summary for badges in SubjectView
   const leastRevisedPreview = useMemo(() => {
-    return computeLeastRevisedChapters(selectedSubjectId).filter(m => !isSubjectLockedAfterFinalExam(m.subjectId));
-  }, [selectedSubjectId, activeTab, hubQuickReviewActive, caLevel]);
+    return computeLeastRevisedChapters(selectedSubjectId).filter(
+      (m) =>
+        !isSubjectLockedAfterFinalExam(m.subjectId) &&
+        isSubjectInActiveGroup(m.subjectId, caLevel, coursePreference)
+    );
+  }, [selectedSubjectId, activeTab, hubQuickReviewActive, caLevel, coursePreference]);
 
   const unrevisedCount = useMemo(() => {
     return leastRevisedPreview.filter((m) => m.completedCycles === 0).length;
@@ -130,10 +164,104 @@ export default function SubjectView({
     }
   }, [selectedSubjectId, activeTab]);
 
+  useEffect(() => {
+    if (isKnowledgeHubLocked && hubQuickReviewActive) {
+      setHubQuickReviewActive(false);
+    }
+  }, [isKnowledgeHubLocked, hubQuickReviewActive, setHubQuickReviewActive]);
+
   const handleSubjectChange = (id: SubjectId | null) => {
     if (id && isSubjectLockedAfterFinalExam(id)) return;
     setSelectedSubjectId(id);
   };
+
+  if (isKnowledgeHubLocked) {
+    const defaultLevelSub = getDefaultSubjectForLevel(caLevel);
+    return (
+      <div className="animate-fadeIn pb-16 text-left">
+        <div className="bg-cav-card border border-cav-border rounded-2xl p-6 sm:p-9 max-w-4xl mx-auto space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-start gap-4">
+            <div className="h-12 w-12 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center shrink-0">
+              <Lock className="h-6 w-6 text-amber-400" />
+            </div>
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono font-bold text-amber-300">
+                <span>Knowledge Hub</span>
+                <span aria-hidden="true" className="text-slate-500">·</span>
+                <span>{levelInfo.name}</span>
+              </div>
+              <h2 className="font-display font-black text-white text-xl sm:text-2xl tracking-tight [text-wrap:balance]">
+                Under Progress — Will Be Released Soon
+              </h2>
+              <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
+                Statutory blueprints, chapter-wise summaries, section repositories, and active-recall sprints for{' '}
+                <strong className="text-white">{levelInfo.name}</strong> are currently under progress and will be released soon.
+                Right now, only the <strong className="text-amber-300">CA Final</strong> Knowledge Hub is unlocked.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-cav-border/80 rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-cav-border/80 bg-cav-card2/50">
+            {[
+              { label: 'Chapter Blueprints', detail: 'High-yield weightage & flowcharts' },
+              { label: 'Statutory Sections', detail: 'Key acts, standards & clauses' },
+              { label: 'Limits & Amendments', detail: 'Exam-updated thresholds & rates' },
+              { label: '5-Min Recall Sprints', detail: 'Rapid concept flashcards' },
+            ].map((item) => (
+              <div key={item.label} className="p-3.5 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
+                  <Clock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </div>
+                <p className="text-[11px] text-slate-400 leading-snug">{item.detail}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="pt-2 border-t border-cav-border/70 flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setSelectedCALevel('final')}
+              className="h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
+            >
+              <BrainCircuit className="h-4 w-4 shrink-0" />
+              <span>Switch to CA Final Knowledge Hub</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </button>
+
+            {onNavigateStudyVault && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigateStudyVault('references', defaultLevelSub)}
+                  className="h-10 px-3.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Youtube className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+                  <span>Revision Studio</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigateStudyVault('practice', defaultLevelSub)}
+                  className="h-10 px-3.5 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 border border-teal-400/40 text-teal-200 text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Target className="h-3.5 w-3.5 text-teal-400 shrink-0" />
+                  <span>Practice Arena</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigateStudyVault('pastpapers', defaultLevelSub)}
+                  className="h-10 px-3.5 rounded-xl bg-pink-500/15 hover:bg-pink-500/25 border border-pink-400/40 text-pink-200 text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <FileText className="h-3.5 w-3.5 text-pink-400 shrink-0" />
+                  <span>Question Bank</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (selectedSubjectId === null || !subject) {
     if (hubQuickReviewActive) {
@@ -191,19 +319,19 @@ export default function SubjectView({
           }`}
         >
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2 h-6">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 h-6 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <span className="text-lg shrink-0">{theme.icon}</span>
-                <span className={`text-base font-black font-display uppercase ${theme.darkColor}`}>
-                  {sub.code}
+                <span className={`text-base font-black font-display uppercase truncate ${theme.darkColor}`}>
+                  {getSubjectShortLabel(sub.code)}
                 </span>
               </div>
               {isLocked ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono font-bold text-[10px]">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono font-bold text-[10px] shrink-0">
                   <Lock className="h-3 w-3" /> Locked
                 </span>
               ) : (
-                <span className="text-[10px] font-mono font-bold text-slate-400">
+                <span className="text-[10px] font-mono font-bold text-slate-400 shrink-0">
                   {sub.paperNumber} · Blueprint
                 </span>
               )}
@@ -262,45 +390,76 @@ export default function SubjectView({
         ? `${group2Subjects[0].paperNumber} – ${group2Subjects[group2Subjects.length - 1].paperNumber.replace('Paper ', '')}`
         : 'Group II';
 
+    const showG1 = shouldShowGroup1ForPreference(coursePreference, caLevel);
+    const showG2 = shouldShowGroup2ForPreference(coursePreference, caLevel);
+    const showBothGroups = showG1 && showG2;
+    const activeGroupBadge = getShortGroupLabelForLevel(coursePreference, caLevel);
+
     return (
       <div className="space-y-6 animate-fadeIn pb-16 text-left">
-        {/* 2 Column Group-wise Layout (3+3 for CA Inter/Final, 4+4 for CMA Inter/Final) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Group 1 Column */}
-          <div className="space-y-4 bg-cav-card2 border border-cav-border p-5 rounded-2xl">
-            <div className="flex items-center justify-between border-b border-cav-border/70 pb-3 mb-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">🏆</span>
-                <h3 className="font-display font-bold text-white text-sm tracking-tight">
-                  {levelInfo.id === 'cma_final' ? 'Group III (Group 1)' : 'Group 1'} ({group1Subjects.length} Papers)
-                </h3>
+        {/* Applicable Group-wise Layout */}
+        <div className={`grid grid-cols-1 ${showBothGroups ? 'md:grid-cols-2' : ''} gap-6`}>
+          {/* Group 1 / Group 3 Column */}
+          {showG1 && (
+            <div
+              className={`space-y-4 bg-cav-card2 border p-5 rounded-2xl transition-all ${
+                !showBothGroups
+                  ? 'border-amber-400/50 shadow-[0_0_20px_rgba(245,158,11,0.08)]'
+                  : 'border-cav-border'
+              }`}
+            >
+              <div className="flex items-center justify-between border-b border-cav-border/70 pb-3 mb-2 gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xl shrink-0">🏆</span>
+                  <h3 className="font-display font-bold text-white text-sm tracking-tight truncate">
+                    {levelInfo.id === 'cma_final' ? 'Group 3 (Group III)' : 'Group 1'} ({group1Subjects.length} Papers)
+                  </h3>
+                  {!showBothGroups && (
+                    <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-[9px] font-mono font-bold text-amber-300 uppercase shrink-0">
+                      {activeGroupBadge}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider shrink-0">
+                  {g1Label}
+                </span>
               </div>
-              <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
-                {g1Label}
-              </span>
+              <div className={showBothGroups ? 'space-y-3' : 'grid grid-cols-1 md:grid-cols-2 gap-3'}>
+                {group1Subjects.map((sub, idx) => renderSubjectCard(sub, idx))}
+              </div>
             </div>
-            <div className="space-y-3">
-              {group1Subjects.map((sub, idx) => renderSubjectCard(sub, idx))}
-            </div>
-          </div>
+          )}
 
-          {/* Group 2 Column */}
-          <div className="space-y-4 bg-cav-card2 border border-cav-border p-5 rounded-2xl">
-            <div className="flex items-center justify-between border-b border-cav-border/70 pb-3 mb-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">🏛️</span>
-                <h3 className="font-display font-bold text-white text-sm tracking-tight">
-                  {levelInfo.id === 'cma_final' ? 'Group IV (Group 2)' : 'Group 2'} ({group2Subjects.length} Papers)
-                </h3>
+          {/* Group 2 / Group 4 Column */}
+          {showG2 && (
+            <div
+              className={`space-y-4 bg-cav-card2 border p-5 rounded-2xl transition-all ${
+                !showBothGroups
+                  ? 'border-amber-400/50 shadow-[0_0_20px_rgba(245,158,11,0.08)]'
+                  : 'border-cav-border'
+              }`}
+            >
+              <div className="flex items-center justify-between border-b border-cav-border/70 pb-3 mb-2 gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xl shrink-0">🏛️</span>
+                  <h3 className="font-display font-bold text-white text-sm tracking-tight truncate">
+                    {levelInfo.id === 'cma_final' ? 'Group 4 (Group IV)' : 'Group 2'} ({group2Subjects.length} Papers)
+                  </h3>
+                  {!showBothGroups && (
+                    <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-[9px] font-mono font-bold text-amber-300 uppercase shrink-0">
+                      {activeGroupBadge}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider shrink-0">
+                  {g2Label}
+                </span>
               </div>
-              <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
-                {g2Label}
-              </span>
+              <div className={showBothGroups ? 'space-y-3' : 'grid grid-cols-1 md:grid-cols-2 gap-3'}>
+                {group2Subjects.map((sub, idx) => renderSubjectCard(sub, idx + group1Subjects.length))}
+              </div>
             </div>
-            <div className="space-y-3">
-              {group2Subjects.map((sub, idx) => renderSubjectCard(sub, idx + group1Subjects.length))}
-            </div>
-          </div>
+          )}
         </div>
 
         {/* CA Final SPOM (Self-Paced Online Modules: Sets A, B, C & D) */}
@@ -353,12 +512,11 @@ export default function SubjectView({
           id="subject-header-card"
           className="p-6 rounded-2xl bg-cav-card border border-cav-border shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden"
         >
-          <div className="absolute top-0 right-0 h-24 w-24 bg-cav-accent/5 rounded-full blur-2xl pointer-events-none" />
-          <div className="flex items-center gap-4 relative z-10">
-            <div className="h-12 w-12 rounded-xl bg-cav-accent/15 text-cav-accent font-display font-black flex items-center justify-center text-lg border border-cav-accent/25 shadow-sm">
-              {selectedSubjectId}
+          <div className="flex items-center gap-4 relative z-10 min-w-0">
+            <div className="min-h-12 min-w-12 px-3 py-2 w-auto shrink-0 rounded-xl bg-cav-accent/15 text-cav-accent font-display font-black flex items-center justify-center text-base sm:text-lg border border-cav-accent/25 shadow-sm whitespace-nowrap">
+              {getSubjectShortLabel(selectedSubjectId)}
             </div>
-            <div>
+            <div className="min-w-0">
               <h1 className="font-display font-black text-white text-lg sm:text-xl tracking-tight">
                 {getCleanFullSubjectName(subject.fullName)}
               </h1>
@@ -376,10 +534,16 @@ export default function SubjectView({
                 type="button"
                 onClick={() => setActiveProspectusPdf(pdfItem)}
                 className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/45 text-amber-200 text-xs font-mono font-bold rounded-xl whitespace-nowrap shadow-xs transition cursor-pointer"
-                title={`View Official ICAI Prospectus Syllabus PDF — ${pdfItem.label}`}
+                title={`View Official ${caLevel.startsWith('cma_') ? 'ICMAI Study Notes' : 'ICAI Prospectus Syllabus'} PDF — ${pdfItem.label}`}
               >
                 <FileText className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                <span>{subjectProspectusPdfs.length > 1 ? pdfItem.label.split('—')[0].trim() + ' Syllabus PDF' : 'Official ICAI Syllabus PDF'}</span>
+                <span>
+                  {subjectProspectusPdfs.length > 1
+                    ? pdfItem.label.split('(')[0].split('—')[0].trim() + (caLevel.startsWith('cma_') ? ' Study Notes PDF' : ' Syllabus PDF')
+                    : caLevel.startsWith('cma_')
+                    ? 'Official ICMAI Study Notes PDF'
+                    : 'Official ICAI Syllabus PDF'}
+                </span>
               </button>
             ))}
             <div className="inline-flex items-center gap-2 px-3 py-2 bg-cav-card2 border border-amber-500/35 text-amber-300 text-xs font-mono font-bold rounded-xl whitespace-nowrap shadow-xs">
@@ -396,7 +560,7 @@ export default function SubjectView({
                 <div className="flex items-center gap-2.5 min-w-0">
                   <FileText className="h-4 w-4 text-amber-400 shrink-0" />
                   <span className="text-xs sm:text-sm font-mono font-extrabold text-white truncate">
-                    Official ICAI Syllabus Prospectus — {activeProspectusPdf.label}
+                    Official {caLevel.startsWith('cma_') ? 'ICMAI Study Notes' : 'ICAI Syllabus Prospectus'} — {activeProspectusPdf.label}
                   </span>
                 </div>
                 <button
