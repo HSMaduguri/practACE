@@ -24,8 +24,8 @@ import {
   getFirestoreTasksCollectionName
 } from '../utils/levelStorage';
 import { ModalPortal } from './ModalPortal';
-import { auth, db } from '../lib/firebase';
-import { doc as firestoreDoc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, db } from '../lib/supabase';
+import { doc as firestoreDoc, getDoc, setDoc } from '../lib/supabaseStore';
 import {
   useTargetSystemSync,
   syncTaskCompletionAcrossAllLinks,

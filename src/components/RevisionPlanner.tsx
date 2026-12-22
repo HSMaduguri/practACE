@@ -34,9 +34,14 @@ import {
   getShortGroupLabelForLevel,
   useCoursePreference
 } from '../utils/levelStorage';
-import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { onAuthStateChanged, User } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, db, handleFirestoreError, OperationType, onAuthStateChanged, User } from '../lib/supabase';
+import { doc, getDoc, setDoc } from '../lib/supabaseStore';
+import {
+  getWeakChaptersForSubjects,
+  chaptersRoughlyMatch,
+  scheduleWeakChapterRevisionTask,
+  WeakChapterSignal
+} from '../utils/weakAreaEngine';
 import { 
   CheckSquare, 
   Square, 
@@ -1011,6 +1016,37 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
   const activeRevisionsCount = subjectRevisionsCountMap[activeSubjectId] || 1;
   const activeDynamicRevKeys = useMemo(() => getSubjectDynamicRevKeys(activeRevisionsCount), [activeRevisionsCount]);
   const activeAllStageKeys = useMemo(() => getSubjectAllStageKeys(activeRevisionsCount), [activeRevisionsCount]);
+
+  // Auto-flagged weak chapters from Practice Arena MCQs & Flashcards
+  const [weakAreaSyncTick, setWeakAreaSyncTick] = useState(0);
+  const [scheduledWeakKeys, setScheduledWeakKeys] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const refreshWeakAreas = () => setWeakAreaSyncTick(t => t + 1);
+    window.addEventListener('practca_weak_areas_updated', refreshWeakAreas);
+    window.addEventListener('practca_practice_attempts_updated', refreshWeakAreas);
+    window.addEventListener('storage', refreshWeakAreas);
+    return () => {
+      window.removeEventListener('practca_weak_areas_updated', refreshWeakAreas);
+      window.removeEventListener('practca_practice_attempts_updated', refreshWeakAreas);
+      window.removeEventListener('storage', refreshWeakAreas);
+    };
+  }, []);
+
+  const activeSubjectWeakSignals = useMemo<WeakChapterSignal[]>(() => {
+    return getWeakChaptersForSubjects([activeSubjectId], caLevel);
+  }, [activeSubjectId, caLevel, weakAreaSyncTick]);
+
+  const handleScheduleWeakChapter = (signal: WeakChapterSignal) => {
+    scheduleWeakChapterRevisionTask({
+      subjectId: signal.subjectId,
+      chapterName: signal.chapterName,
+      reason: signal.reason,
+      level: caLevel
+    });
+    const key = `${signal.subjectId}::${signal.chapterName}`;
+    setScheduledWeakKeys(prev => ({ ...prev, [key]: true }));
+  };
 
   // Post-Exam & 1.5-Day Sprint Milestone Lock State per subject
   const postExamLockMap = useMemo(() => {
@@ -2987,6 +3023,64 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
         </div>
       )}
 
+      {/* Auto-Flagged Weak Chapters Banner (Driven by Practice Arena MCQs & Low-Confidence Flashcards) */}
+      {activeSubjectWeakSignals.length > 0 && (
+        <div className="weak-area-banner px-4 py-3 rounded-xl bg-rose-950/25 border border-rose-500/35 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+              <span className="text-xs font-display font-bold text-rose-200">
+                Auto-Flagged Weak Chapters ({activeSubjectWeakSignals.length})
+              </span>
+              <span className="text-[11px] text-slate-400 hidden sm:inline">
+                · Flagged from missed MCQs &amp; 1★–2★ flashcards
+              </span>
+            </div>
+            {onGoToTasks && (
+              <button
+                type="button"
+                onClick={onGoToTasks}
+                className="text-[11px] font-mono font-bold text-amber-300 hover:text-amber-200 underline cursor-pointer"
+              >
+                Open Study Planner
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            {activeSubjectWeakSignals.slice(0, 4).map((sig) => {
+              const sigKey = `${sig.subjectId}::${sig.chapterName}`;
+              const isScheduled = Boolean(scheduledWeakKeys[sigKey]);
+              return (
+                <div
+                  key={sigKey}
+                  className="px-3 py-2 rounded-lg bg-slate-950/75 border border-slate-800/90 flex items-center justify-between gap-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-100 truncate">
+                      {sig.chapterName}
+                    </div>
+                    <div className="text-[10.5px] font-mono text-rose-300/90 truncate">
+                      {sig.reason}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleScheduleWeakChapter(sig)}
+                    className={`px-2.5 py-1.5 rounded-lg text-[10.5px] font-mono font-bold transition shrink-0 cursor-pointer ${
+                      isScheduled
+                        ? 'bg-emerald-500/15 border border-emerald-500/35 text-emerald-300'
+                        : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                    }`}
+                  >
+                    {isScheduled ? '✓ Scheduled' : '+ Plan Today'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Compact Filter & Search Toolbar */}
       <div className="px-3.5 py-2.5 rounded-xl bg-slate-900/40 border border-slate-800/70 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -3752,17 +3846,26 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
                       return sumHrs + Math.max(stHrs, lHrs);
                     }, 0);
 
+                    const matchedWeakSignal = activeSubjectWeakSignals.find(sig =>
+                      chaptersRoughlyMatch(chapterName, sig.chapterName)
+                    );
+                    const weakSchedKey = matchedWeakSignal
+                      ? `${matchedWeakSignal.subjectId}::${matchedWeakSignal.chapterName}`
+                      : '';
+
                     return (
                       <React.Fragment key={`${activeSubjectId}_${chapterName}`}>
                         <tr 
                           className={`transition-colors font-sans group ${
                             isExpanded
                               ? 'bg-slate-800/40'
-                              : allStagesDone
-                                ? 'bg-emerald-950/10 hover:bg-emerald-950/20'
-                                : idx % 2 === 0
-                                  ? 'bg-slate-900/20 hover:bg-slate-800/30'
-                                  : 'bg-transparent hover:bg-slate-800/30'
+                              : matchedWeakSignal
+                                ? 'bg-rose-950/15 hover:bg-rose-950/25'
+                                : allStagesDone
+                                  ? 'bg-emerald-950/10 hover:bg-emerald-950/20'
+                                  : idx % 2 === 0
+                                    ? 'bg-slate-900/20 hover:bg-slate-800/30'
+                                    : 'bg-transparent hover:bg-slate-800/30'
                           }`}
                         >
                           {/* Compact Chapter Column */}
@@ -3789,26 +3892,47 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
 
                                 <span
                                   className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border shrink-0 tabular-nums ${
-                                    allStagesDone
-                                      ? 'bg-emerald-950/40 text-emerald-300 border-emerald-500/30'
-                                      : 'bg-slate-800/80 text-slate-400 border-slate-700/70'
+                                    matchedWeakSignal
+                                      ? 'bg-rose-950/50 text-rose-300 border-rose-500/40'
+                                      : allStagesDone
+                                        ? 'bg-emerald-950/40 text-emerald-300 border-emerald-500/30'
+                                        : 'bg-slate-800/80 text-slate-400 border-slate-700/70'
                                   }`}
                                 >
                                   {shortNum}
                                 </span>
 
-                                <span
-                                  onClick={() => {
-                                    setExpandedChapters(prev => ({
-                                      ...prev,
-                                      [chapterName]: !prev[chapterName]
-                                    }));
-                                  }}
-                                  className="text-xs font-semibold text-slate-100 hover:text-white cursor-pointer select-none leading-snug line-clamp-2"
-                                  title={`${chapterName} — Click to toggle study logs`}
-                                >
-                                  {chapterName}
-                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <span
+                                    onClick={() => {
+                                      setExpandedChapters(prev => ({
+                                        ...prev,
+                                        [chapterName]: !prev[chapterName]
+                                      }));
+                                    }}
+                                    className="text-xs font-semibold text-slate-100 hover:text-white cursor-pointer select-none leading-snug line-clamp-2 block"
+                                    title={`${chapterName} — Click to toggle study logs`}
+                                  >
+                                    {chapterName}
+                                  </span>
+                                  {matchedWeakSignal && (
+                                    <div className="mt-0.5 flex items-center gap-2 text-[10px] font-mono text-rose-300">
+                                      <span className="font-bold">Weak Area</span>
+                                      <span aria-hidden="true" className="text-slate-600">·</span>
+                                      <span className="truncate">{matchedWeakSignal.reason}</span>
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleScheduleWeakChapter(matchedWeakSignal);
+                                        }}
+                                        className="text-amber-300 hover:text-amber-200 font-bold underline cursor-pointer shrink-0"
+                                      >
+                                        {scheduledWeakKeys[weakSchedKey] ? 'Planned' : '+ Plan'}
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
                               </div>
 
                               <div className="flex items-center gap-1.5 shrink-0">

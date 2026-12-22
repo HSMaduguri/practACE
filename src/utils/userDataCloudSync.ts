@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { doc, getDoc, setDoc, fetchMistakeQueueFromSupabase, syncMistakeQueueToSupabase } from '../lib/supabaseStore';
+import { auth, db, handleFirestoreError, OperationType } from '../lib/supabase';
+import { loadMistakeBank, saveMistakeBank, type MistakeBankEntry } from './weakAreaEngine';
 import {
   ALL_CA_LEVELS,
   CALevel,
@@ -398,6 +399,14 @@ export async function syncAllUserDataToFirestore(
       }
     }
 
+    // 3. Sync Mistake Review Queue to relational public.mistake_queue table
+    try {
+      const localMistakes = loadMistakeBank(caLevel);
+      await syncMistakeQueueToSupabase(resolvedUid, caLevel, localMistakes);
+    } catch (mistakeErr) {
+      console.warn('Mistake queue sync warning:', mistakeErr);
+    }
+
     if (didWrite && typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('practca_cloud_sync_status', {
@@ -451,6 +460,35 @@ export async function hydrateAllUserDataFromFirestore(
       handleFirestoreError(err, OperationType.GET, levelPath);
     }
 
+    // 3. Hydrate Mistake Review Queue from relational public.mistake_queue table
+    try {
+      const cloudMistakes = await fetchMistakeQueueFromSupabase(resolvedUid, caLevel);
+      if (Object.keys(cloudMistakes).length > 0) {
+        const localMistakes = loadMistakeBank(caLevel);
+        const mergedMistakes: Record<string, MistakeBankEntry> = { ...localMistakes };
+        let mistakesChanged = false;
+        Object.entries(cloudMistakes).forEach(([qId, entry]) => {
+          const prev = mergedMistakes[qId];
+          if (!prev || entry.missedCount > prev.missedCount || entry.lastMissedAt > prev.lastMissedAt) {
+            mergedMistakes[qId] = {
+              questionId: entry.questionId,
+              subjectId: entry.subjectId as any,
+              chapterName: entry.chapterName,
+              missedCount: entry.missedCount,
+              lastMissedAt: entry.lastMissedAt,
+            };
+            mistakesChanged = true;
+          }
+        });
+        if (mistakesChanged) {
+          saveMistakeBank(mergedMistakes, caLevel);
+          anyLocalChanged = true;
+        }
+      }
+    } catch (mistakeHydrateErr) {
+      console.warn('Mistake queue hydration warning:', mistakeHydrateErr);
+    }
+
     if (anyLocalChanged && typeof window !== 'undefined') {
       window.dispatchEvent(new Event('practca_pomo_logs_update'));
       window.dispatchEvent(new Event('practca_clock_slots_update'));
@@ -459,6 +497,7 @@ export async function hydrateAllUserDataFromFirestore(
       window.dispatchEvent(new Event('practca_exam_date_updated'));
       window.dispatchEvent(new Event('practca_course_preference_updated'));
       window.dispatchEvent(new Event('practca_target_system_synced'));
+      window.dispatchEvent(new Event('practca_weak_areas_updated'));
     }
   } finally {
     isHydratingFromCloud = false;
@@ -535,6 +574,7 @@ export function registerAutoCloudSyncListeners(
     'practca_lmr_timing_mode_updated',
     'practca_course_preference_updated',
     'practca_target_system_synced',
+    'practca_weak_areas_updated',
     'practca_user_data_dirty',
     'storage',
   ];

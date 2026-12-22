@@ -49,7 +49,7 @@ import {
   ensureDefaultUsernameRegistered,
   fetchRegisteredUsernames,
   UsernameRegistryItem
-} from '../lib/firebase';
+} from '../lib/supabase';
 import {
   collection,
   doc,
@@ -62,7 +62,7 @@ import {
   where,
   onSnapshot,
   limit
-} from 'firebase/firestore';
+} from '../lib/supabaseStore';
 import {
   useCALevel,
   getLevelConfig

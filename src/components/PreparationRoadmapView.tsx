@@ -11,8 +11,8 @@ import { SUBJECTS_METADATA } from '../data/syllabus';
 import { getLevelSubjectIds, CA_CURRICULUM_LEVELS } from '../data/curriculumLevels';
 import { useCALevel, getLevelScopedKey, useCoursePreference, getActiveGroupSubjectIds } from '../utils/levelStorage';
 import { ModalPortal } from './ModalPortal';
-import { auth, db } from '../lib/firebase';
-import { doc as firestoreDoc, setDoc } from 'firebase/firestore';
+import { auth, db } from '../lib/supabase';
+import { doc as firestoreDoc, setDoc } from '../lib/supabaseStore';
 import { syncTaskCompletionAcrossAllLinks, useTargetSystemSync } from '../utils/taskCompletionSync';
 
 export interface SubjectRevisionPlan {

@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { doc, setDoc } from 'firebase/firestore';
-import { auth, db } from '../lib/firebase';
+import { doc, setDoc } from '../lib/supabaseStore';
+import { auth, db } from '../lib/supabase';
 import {
   CALevel,
   SubjectId,

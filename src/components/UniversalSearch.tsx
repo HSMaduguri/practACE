@@ -4,9 +4,10 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Search, X, BookOpen, Scale, Percent, Target, ChevronRight, CornerDownLeft, Command, Compass, BarChart3, Calendar, ListTodo, Clock, FileText, Youtube, Users, Heart, Lock } from 'lucide-react';
+import { Search, X, BookOpen, Scale, Percent, Target, ChevronRight, CornerDownLeft, Command, Compass, BarChart3, Calendar, ListTodo, Clock, FileText, Youtube, Users, Heart, Lock, Sparkles } from 'lucide-react';
 import { SUBJECTS_METADATA, CHAPTER_SUMMARIES, STATUTORY_SECTIONS, LIMITS_RATES } from '../data/syllabus';
 import { QUIZ_QUESTIONS } from '../data/questions';
+import { HIGH_YIELD_FLASHCARDS } from '../data/flashcards';
 import { SubjectId, SUBJECT_COLORS } from '../types';
 import { useCALevel, getLevelConfig } from '../data/curriculumLevels';
 import {
@@ -20,7 +21,7 @@ export type NavigableView = 'home' | 'dashboard' | 'subjects' | 'tasks' | 'revis
 
 export interface SearchItem {
   id: string;
-  category: 'navigation' | 'syllabus' | 'sections' | 'limits' | 'questions';
+  category: 'navigation' | 'syllabus' | 'sections' | 'limits' | 'questions' | 'flashcards';
   subjectId: SubjectId;
   subjectName: string;
   title: string;
@@ -30,6 +31,7 @@ export interface SearchItem {
   sectionNumber?: string;
   targetView?: NavigableView;
   targetTab?: 'blueprint' | 'sections' | 'limits';
+  targetPracticeTab?: 'quiz' | 'theory' | 'flashcards';
 }
 
 interface UniversalSearchProps {
@@ -39,6 +41,7 @@ interface UniversalSearchProps {
     view: NavigableView; 
     subjectId: SubjectId | null; 
     activeTab?: 'blueprint' | 'sections' | 'limits';
+    practiceTab?: 'quiz' | 'theory' | 'flashcards';
   }) => void;
 }
 
@@ -58,7 +61,7 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
   );
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState<'all' | 'navigation' | 'syllabus' | 'sections' | 'limits' | 'questions'>('all');
+  const [activeCategory, setActiveCategory] = useState<'all' | 'navigation' | 'syllabus' | 'sections' | 'limits' | 'questions' | 'flashcards'>('all');
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -86,9 +89,9 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
         keywords: 'syllabus knowledge hub concept focus chapters blueprints notes',
       },
       { id: 'nav_references', title: 'Revision Studio', subtitle: 'Workspace View (Alt+6)', extra: 'Curated revision lectures and marathon video references by paper', view: 'references', subjectId: null, keywords: 'revision studio references youtube videos lectures marathon' },
-      { id: 'nav_practice', title: 'Practice Arena', subtitle: 'Workspace View (Alt+7)', extra: 'Timed ICAI case scenarios and chapter-wise conceptual MCQ drills', view: 'practice', subjectId: null, keywords: 'practice arena mcq quiz test questions drill' },
-      { id: 'nav_pastpapers', title: 'Question Bank', subtitle: 'Workspace View (Alt+8)', extra: 'Chapter-tagged ICAI question bank, exam attempts, and official suggested answers', view: 'pastpapers', subjectId: null, keywords: 'question bank past papers rtp mtp exam questions suggested answers' },
-      { id: 'nav_peers', title: 'Peer Lounge', subtitle: 'Workspace View (Alt+9)', extra: 'Collaborate and compare revision momentum with fellow CA Final aspirants', view: 'peers', subjectId: null, keywords: 'peer lounge peers community friends leaderboard group' },
+      { id: 'nav_practice', title: 'Practice Arena', subtitle: 'Workspace View (Alt+7)', extra: 'Timed CA & CMA MCQs, chapter mock tests, concept flashcards, and mistake drills', view: 'practice', subjectId: null, keywords: 'practice arena mcq quiz test flashcards mock mistake questions drill' },
+      { id: 'nav_pastpapers', title: 'Question Bank', subtitle: 'Workspace View (Alt+8)', extra: 'Chapter-tagged ICAI & ICMAI question bank, exam attempts, and official suggested answers', view: 'pastpapers', subjectId: null, keywords: 'question bank past papers rtp mtp exam questions suggested answers' },
+      { id: 'nav_peers', title: 'Peer Lounge', subtitle: 'Workspace View (Alt+9)', extra: 'Collaborate and compare revision momentum with fellow CA & CMA aspirants', view: 'peers', subjectId: null, keywords: 'peer lounge peers community friends leaderboard group' },
       { id: 'nav_wellbeing', title: 'Mind Space', subtitle: 'Workspace View', extra: 'Hydration reminders, power nap alarm, and sleep recovery analytics', view: 'wellbeing', subjectId: null, keywords: 'mind space wellbeing sleep nap hydration water rest' },
     ];
 
@@ -213,7 +216,7 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
         let titleText = '';
         if (q.type === 'general') {
           const gen = q.data;
-          contentParts = [gen.questionText, ...gen.options, gen.explanation];
+          contentParts = [gen.questionText, gen.chapterName || '', ...gen.options, gen.explanation];
           titleText = gen.questionText;
 
           index.push({
@@ -222,14 +225,16 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
             subjectId,
             subjectName,
             title: titleText.length > 100 ? titleText.slice(0, 100) + '...' : titleText,
-            subtitle: `Quiz Practice MCQ`,
+            subtitle: `Practice MCQ · ${gen.chapterName || subjectId}`,
             content: contentParts.join(' '),
-            extra: `Choices: ${gen.options.slice(0, 3).join(' | ')}`
+            extra: `Choices: ${gen.options.slice(0, 3).join(' | ')}`,
+            targetPracticeTab: 'quiz'
           });
         } else if (q.type === 'case') {
           const cs = q.data;
           contentParts = [
             cs.scenarioTitle,
+            cs.chapterName || '',
             cs.scenarioText,
             ...cs.subQuestions.flatMap(sq => [sq.questionText, ...sq.options, sq.explanation])
           ];
@@ -241,11 +246,29 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
             subjectId,
             subjectName,
             title: titleText.length > 100 ? titleText.slice(0, 100) + '...' : titleText,
-            subtitle: `Case Scenario Questions`,
+            subtitle: `Case Scenario · ${cs.chapterName || subjectId}`,
             content: contentParts.join(' '),
-            extra: cs.scenarioText.slice(0, 120) + '...'
+            extra: cs.scenarioText.slice(0, 120) + '...',
+            targetPracticeTab: 'quiz'
           });
         }
+      });
+    });
+
+    // 5. High-Yield Concept Flashcards (CA & CMA)
+    HIGH_YIELD_FLASHCARDS.forEach((card, idx) => {
+      if (!levelSubjectSet.has(card.subjectId)) return;
+      const subjectName = SUBJECTS_METADATA[card.subjectId]?.fullName || card.subjectId;
+      index.push({
+        id: `fc_${card.subjectId}_${card.id || idx}`,
+        category: 'flashcards',
+        subjectId: card.subjectId,
+        subjectName,
+        title: card.question.length > 110 ? card.question.slice(0, 110) + '...' : card.question,
+        subtitle: `Flashcard · ${card.category}${card.statutoryRef ? ` · ${card.statutoryRef}` : ''}`,
+        content: `${card.question} ${card.summaryClean || ''} ${card.category} ${card.statutoryRef || ''}`,
+        extra: card.summaryClean ? card.summaryClean.slice(0, 140) : card.statutoryRef,
+        targetPracticeTab: 'flashcards'
       });
     });
 
@@ -289,8 +312,24 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
       });
     });
 
-    // Rank results simple scoring (higher if matches in title or section number)
-    return results.slice(0, 30); // Max 30 results
+    // Rank results (boost exact phrase/title/section matches)
+    const fullQuery = searchQuery.toLowerCase().trim();
+    const scored = results
+      .map(item => {
+        let score = 0;
+        const titleLower = item.title.toLowerCase();
+        const subLower = (item.subtitle || '').toLowerCase();
+        if (titleLower.includes(fullQuery)) score += 10;
+        if (titleLower.startsWith(fullQuery)) score += 6;
+        if (subLower.includes(fullQuery)) score += 4;
+        if (item.category === 'navigation') score += 3;
+        if (item.category === 'flashcards') score += 2;
+        return { item, score };
+      })
+      .sort((a, b) => b.score - a.score)
+      .map(s => s.item);
+
+    return scored.slice(0, 40);
   }, [searchIndex, searchQuery, activeCategory]);
 
   // Handle Autocomplete selection
@@ -322,7 +361,14 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
     } else if (item.category === 'questions') {
       onNavigate({ 
         view: 'practice', 
-        subjectId: item.subjectId 
+        subjectId: item.subjectId,
+        practiceTab: 'quiz'
+      });
+    } else if (item.category === 'flashcards') {
+      onNavigate({
+        view: 'practice',
+        subjectId: item.subjectId,
+        practiceTab: 'flashcards'
       });
     }
     onClose();
@@ -398,7 +444,7 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
       />
 
       {/* Search Dialogue card */}
-      <div className="relative w-full max-w-2xl bg-[#0c0f1c] border border-slate-800 rounded-2xl shadow-2xl flex flex-col max-h-[80vh] overflow-hidden animate-slideUp z-10">
+      <div className="universal-search-modal relative w-full max-w-2xl bg-[#0c0f1c] border border-slate-800 rounded-2xl shadow-2xl flex flex-col max-h-[80vh] overflow-hidden animate-slideUp z-10">
         
         {/* Input box */}
         <div className="relative flex items-center border-b border-slate-800 p-4 shrink-0">
@@ -407,7 +453,7 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
             ref={inputRef}
             type="text"
             className="w-full bg-transparent pl-8 pr-16 text-sm text-slate-100 placeholder-slate-500 outline-none font-sans font-medium"
-            placeholder="Search sections, rates, chapters, or jump to any tool (e.g. 'Sec 43B', 'RCM', 'Planner')..."
+            placeholder="Search MCQs, flashcards, chapters, sections, rates, or tools (e.g. 'Margin of Safety', 'Sec 43B', 'GST')..."
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
@@ -437,10 +483,11 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
           {[
             { id: 'all', label: 'All Fields' },
             { id: 'navigation', label: 'Quick Jump', icon: Compass },
+            { id: 'questions', label: 'Practice MCQs', icon: Target },
+            { id: 'flashcards', label: 'Flashcards', icon: Sparkles },
             { id: 'syllabus', label: 'Syllabus Chapters', icon: BookOpen },
             { id: 'sections', label: 'Statutory Sections', icon: Scale },
-            { id: 'limits', label: 'Rates & Limits', icon: Percent },
-            { id: 'questions', label: 'Practice MCQs', icon: Target }
+            { id: 'limits', label: 'Rates & Limits', icon: Percent }
           ].map(tab => {
             const Icon = tab.icon;
             const isActive = activeCategory === tab.id;
@@ -622,12 +669,14 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
                     item.category === 'syllabus' ? 'bg-amber-500/10 text-amber-500 border-amber-500/15' :
                     item.category === 'sections' ? 'bg-blue-500/10 text-blue-500 border-blue-500/15' :
                     item.category === 'limits' ? 'bg-pink-500/10 text-pink-500 border-pink-500/15' :
+                    item.category === 'flashcards' ? 'bg-violet-500/10 text-violet-400 border-violet-500/20' :
                     'bg-emerald-500/10 text-emerald-500 border-emerald-500/15'
                   }`}>
                     {item.category === 'navigation' && <Compass className="h-4 w-4" />}
                     {item.category === 'syllabus' && <BookOpen className="h-4 w-4" />}
                     {item.category === 'sections' && <Scale className="h-4 w-4" />}
                     {item.category === 'limits' && <Percent className="h-4 w-4" />}
+                    {item.category === 'flashcards' && <Sparkles className="h-4 w-4" />}
                     {item.category === 'questions' && <Target className="h-4 w-4" />}
                   </div>
 

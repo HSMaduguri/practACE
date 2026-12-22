@@ -4,7 +4,7 @@ import 'katex/dist/katex.min.css';
 import App from './App.tsx';
 import './index.css';
 
-// 1. Filter out harmless third-party library warnings & Firestore offline/iframe network logs
+// 1. Filter out harmless third-party library warnings & preview iframe socket noise
 if (typeof window !== 'undefined') {
   const originalConsoleWarn = console.warn;
   console.warn = function (...args: any[]) {
@@ -15,11 +15,6 @@ if (typeof window !== 'undefined') {
       (fullMsg.includes('width(') && fullMsg.includes('height(')) ||
       fullMsg.includes('chart should be greater than 0') ||
       fullMsg.includes('UNSAFE_componentWill') ||
-      fullMsg.includes('Firestore Permission Alert') ||
-      fullMsg.includes('Firestore Operation Offline') ||
-      fullMsg.includes('Firestore connection check') ||
-      fullMsg.includes('@firebase/firestore') ||
-      fullMsg.includes('unable to reach the Firebase backend') ||
       fullMsg.includes('performance.measure error')
     ) {
       return;
@@ -37,10 +32,6 @@ if (typeof window !== 'undefined') {
       fullMsg.includes('ws://') ||
       fullMsg.includes('[vite]') ||
       fullMsg.includes('server connection lost') ||
-      fullMsg.includes('WebChannel') ||
-      fullMsg.includes('@firebase/firestore') ||
-      fullMsg.includes('unable to reach the Firebase backend') ||
-      fullMsg.includes('Could not reach Cloud Firestore') ||
       fullMsg.includes('ERR_CONNECTION')
     ) {
       return;

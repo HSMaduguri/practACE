@@ -18,8 +18,8 @@ import {
   Plus
 } from 'lucide-react';
 import { SubjectId, FocusSession, RevisionCycleKey, CALevel } from '../types';
-import { auth, db } from '../lib/firebase';
-import { doc as firestoreDoc, deleteDoc, setDoc } from 'firebase/firestore';
+import { auth, db } from '../lib/supabase';
+import { doc as firestoreDoc, deleteDoc, setDoc } from '../lib/supabaseStore';
 import { SUBJECT_CHAPTERS, getCanonicalChapterKey } from './RevisionPlanner';
 import { ModalPortal } from './ModalPortal';
 import { formatRunningTime, formatStaticDuration } from '../utils/timeFormat';

@@ -4,8 +4,8 @@ import { SubjectId, GoogleTask } from '../types';
 import { ModalPortal } from './ModalPortal';
 import { AttractiveDatePicker } from './AttractiveDateTimePickers';
 import { getMilestoneSubjectChapters, UserCheckpoint } from './RoadmapDashboard';
-import { auth, db } from '../lib/firebase';
-import { doc as firestoreDoc, setDoc } from 'firebase/firestore';
+import { auth, db } from '../lib/supabase';
+import { doc as firestoreDoc, setDoc } from '../lib/supabaseStore';
 import {
   autoCompleteFinalExamMilestonesAfter5PM,
   isSubjectLockedAfterFinalExam

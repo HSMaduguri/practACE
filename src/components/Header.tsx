@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { Sun, Moon, BookOpen, BarChart3, Mail, LogOut, ShieldCheck } from 'lucide-react';
-import { User } from 'firebase/auth';
+import { User } from '../lib/supabase';
 import BrandMark from './BrandMark';
 
 interface HeaderProps {

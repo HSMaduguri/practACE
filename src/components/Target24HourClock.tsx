@@ -23,8 +23,8 @@ import {
   smartSplitSlotAroundBlockades,
   applySmartSlotSplitter
 } from '../utils/taskCompletionSync';
-import { auth, db } from '../lib/firebase';
-import { doc as firestoreDoc, setDoc } from 'firebase/firestore';
+import { auth, db } from '../lib/supabase';
+import { doc as firestoreDoc, setDoc } from '../lib/supabaseStore';
 import { SUBJECT_CHAPTERS, getCanonicalChapterKey } from './RevisionPlanner';
 import { ModalPortal } from './ModalPortal';
 import { AttractiveTimePicker } from './AttractiveDateTimePickers';

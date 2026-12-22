@@ -13,8 +13,8 @@ import {
   resolveLatestLogCompletionDate,
   getSubjectDynamicRevKeys
 } from '../components/RevisionPlanner';
-import { db, auth } from '../lib/firebase';
-import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
+import { db, auth } from '../lib/supabase';
+import { doc, getDoc, setDoc, deleteDoc } from '../lib/supabaseStore';
 import { resolveNextExamSprintInfo, isLmrModeCurrentlyOn } from '../components/LmrSprintBoard';
 import { reconcileAllTargetSystems } from './targetReconciliationEngine';
 import { getSelectedCALevel, getLevelForSubject } from '../data/curriculumLevels';

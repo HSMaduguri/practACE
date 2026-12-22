@@ -15,8 +15,8 @@ import {
   CheckSquare, Square, FileText, Utensils, Activity, Home, Zap, MoreHorizontal, Navigation, Layers, Edit3, Tv, PictureInPicture2, Share2
 } from 'lucide-react';
 import { SubjectId, FocusSession, FlowTargetItem, RevisionCycleKey, SUBJECT_COLORS, SUBJECT_NAMES, getSubjectShortLabel } from '../types';
-import { auth, db } from '../lib/firebase';
-import { doc as firestoreDoc, getDoc, setDoc, deleteDoc, collection, onSnapshot } from 'firebase/firestore';
+import { auth, db } from '../lib/supabase';
+import { doc as firestoreDoc, getDoc, setDoc, deleteDoc, collection, onSnapshot } from '../lib/supabaseStore';
 import { useCALevel, getLevelConfig, getLevelSubjectIds } from '../data/curriculumLevels';
 import { getLevelScopedKey, getClockSlotsStorageKey, getRevisionSubjectStorageKey, useCoursePreference } from '../utils/levelStorage';
 import {

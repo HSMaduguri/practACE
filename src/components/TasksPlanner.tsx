@@ -50,9 +50,13 @@ import {
   MoreVertical,
   Lock
 } from 'lucide-react';
-import { auth, googleProvider, signInWithPopup, db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { User, onAuthStateChanged, signOut } from 'firebase/auth';
-import { collection, doc as firestoreDoc, getDocs, setDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
+import { auth, googleProvider, signInWithPopup, db, handleFirestoreError, OperationType, User, onAuthStateChanged, signOut } from '../lib/supabase';
+import { collection, doc as firestoreDoc, getDocs, setDoc, deleteDoc, onSnapshot } from '../lib/supabaseStore';
+import {
+  getWeakChaptersForSubjects,
+  scheduleWeakChapterRevisionTask,
+  WeakChapterSignal
+} from '../utils/weakAreaEngine';
 import TasksSummaryBoard from './TasksSummaryBoard';
 import { SUBJECTS_METADATA } from '../data/syllabus';
 import { SubjectId, getSubjectShortLabel } from '../types';
@@ -613,6 +617,36 @@ export default function TasksPlanner({
   });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<'Synced' | 'Saving...' | 'Sync Error'>('Synced');
+  const [weakAreaSyncTick, setWeakAreaSyncTick] = useState<number>(0);
+  const [showWeakAreaDrawer, setShowWeakAreaDrawer] = useState<boolean>(true);
+  const [addedWeakKeys, setAddedWeakKeys] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const syncWeak = () => setWeakAreaSyncTick(t => t + 1);
+    window.addEventListener('practca_weak_areas_updated', syncWeak);
+    window.addEventListener('practca_practice_attempts_updated', syncWeak);
+    window.addEventListener('storage', syncWeak);
+    return () => {
+      window.removeEventListener('practca_weak_areas_updated', syncWeak);
+      window.removeEventListener('practca_practice_attempts_updated', syncWeak);
+      window.removeEventListener('storage', syncWeak);
+    };
+  }, []);
+
+  const weakChapterSignals = useMemo<WeakChapterSignal[]>(() => {
+    return getWeakChaptersForSubjects(levelSubjectIds, caLevel);
+  }, [levelSubjectIds, caLevel, weakAreaSyncTick]);
+
+  const handleAddWeakChapterToToday = (sig: WeakChapterSignal) => {
+    scheduleWeakChapterRevisionTask({
+      subjectId: sig.subjectId,
+      chapterName: sig.chapterName,
+      reason: sig.reason,
+      level: caLevel
+    });
+    const key = `${sig.subjectId}::${sig.chapterName}`;
+    setAddedWeakKeys(prev => ({ ...prev, [key]: true }));
+  };
 
   const triggerLocalSaveStatus = () => {
     setSyncStatus('Saving...');
@@ -8977,6 +9011,66 @@ export default function TasksPlanner({
           </div>
         </div>
       )}
+
+        {/* Auto-Flagged Weak Chapters Strip (Driven by Practice Arena MCQs & Low-Confidence Flashcards) */}
+        {weakChapterSignals.length > 0 && (
+          <div className="weak-area-banner px-4 py-3 rounded-xl bg-rose-950/25 border border-rose-500/35 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+                <span className="text-xs font-display font-bold text-rose-200">
+                  Auto-Flagged Weak Chapters ({weakChapterSignals.length})
+                </span>
+                <span className="text-[11px] text-slate-400 hidden sm:inline truncate">
+                  · Low MCQ accuracy, unresolved mistakes &amp; 1★–2★ flashcards
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWeakAreaDrawer(prev => !prev)}
+                className="text-[11px] font-mono font-bold text-slate-300 hover:text-white cursor-pointer"
+              >
+                {showWeakAreaDrawer ? 'Hide' : 'Show'}
+              </button>
+            </div>
+
+            {showWeakAreaDrawer && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                {weakChapterSignals.slice(0, 6).map((sig) => {
+                  const key = `${sig.subjectId}::${sig.chapterName}`;
+                  const isAdded = Boolean(addedWeakKeys[key]);
+                  return (
+                    <div
+                      key={key}
+                      className="px-3 py-2 rounded-lg bg-slate-950/75 border border-slate-800/90 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-100 truncate">
+                          <span className="font-mono text-amber-300 mr-1.5">{sig.subjectId}</span>
+                          {sig.chapterName}
+                        </div>
+                        <div className="text-[10px] font-mono text-rose-300/90 truncate">
+                          {sig.reason}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleAddWeakChapterToToday(sig)}
+                        className={`px-2.5 py-1.5 rounded-lg text-[10px] font-mono font-bold transition shrink-0 cursor-pointer ${
+                          isAdded
+                            ? 'bg-emerald-500/15 border border-emerald-500/35 text-emerald-300'
+                            : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                        }`}
+                      >
+                        {isAdded ? '✓ Added' : '+ Today'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className={viewFormat === 'roadmap' ? 'w-full flex flex-col' : 'space-y-3'}>
           {viewFormat === 'daily' ? (

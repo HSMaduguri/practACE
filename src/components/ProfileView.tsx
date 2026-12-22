@@ -41,10 +41,13 @@ import {
   checkUsernameAvailability,
   claimCustomUsername,
   releaseUsernameOnDelete,
-  auth
-} from '../lib/firebase';
-import { doc, setDoc, collection, getDocs, deleteDoc, onSnapshot } from 'firebase/firestore';
-import { deleteUser } from 'firebase/auth';
+  auth,
+  deleteUser,
+  updateSupabasePassword,
+  sendSupabasePasswordReset
+} from '../lib/supabase';
+import { doc, setDoc, collection, getDocs, deleteDoc, onSnapshot } from '../lib/supabaseStore';
+import AdminRolePanel from './AdminRolePanel';
 import {
   PracticeAttempt,
   BookmarkedSection,
@@ -841,25 +844,10 @@ export default function ProfileView({
     setReceivedCode(null);
     setShowReceivedCode(false);
     try {
-      const response = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: currentUser.email })
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to request reset code.');
-      }
-      setIsSmtpConfigured(!!data.isSmtpConfigured);
-      setReceivedCode(data.devCode || null);
-      if (data.isSmtpConfigured) {
-        setResetSuccess(`Reset code dispatched successfully to ${currentUser.email}! Please check your email inbox.`);
-      } else {
-        setResetSuccess(`Reset code generated! Since SMTP is not configured in this sandbox environment, you can use the secure 'Reveal Code' fallback below.`);
-      }
-      setResetMode('requested');
+      await sendSupabasePasswordReset(currentUser.email);
+      setResetSuccess(`Password reset link dispatched to ${currentUser.email}. Check your inbox to reset your password.`);
     } catch (err: any) {
-      setResetError(err.message);
+      setResetError(err?.message || 'Failed to send password reset email.');
     } finally {
       setResetSubmitting(false);
     }
@@ -868,30 +856,19 @@ export default function ProfileView({
   const handleDirectPasswordUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser || !currentUser.email) return;
-    if (!newPassword.trim()) {
-      setResetError('Please specify the new security password.');
+    if (!newPassword.trim() || newPassword.trim().length < 6) {
+      setResetError('Password must be at least 6 characters.');
       return;
     }
     setResetSubmitting(true);
     setResetError(null);
     setResetSuccess(null);
     try {
-      const response = await fetch('/api/auth/direct-update-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: currentUser.email,
-          newPassword: newPassword.trim()
-        })
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to change password.');
-      }
-      setResetSuccess('🎉 Your security password has been changed instantly and successfully!');
+      await updateSupabasePassword(newPassword.trim());
+      setResetSuccess('Your Supabase account password has been updated.');
       setNewPassword('');
     } catch (err: any) {
-      setResetError(err.message);
+      setResetError(err?.message || 'Failed to update password.');
     } finally {
       setResetSubmitting(false);
     }
@@ -1238,6 +1215,14 @@ export default function ProfileView({
                     </span>
                   </div>
                   <div className="flex justify-between items-center py-2.5 gap-3">
+                    <span className="text-slate-400 font-medium whitespace-nowrap">Role</span>
+                    <span className={`font-extrabold text-right uppercase tracking-wider font-mono ${
+                      currentUser?.role === 'admin' ? 'text-amber-400' : 'text-emerald-400'
+                    }`}>
+                      {currentUser?.role === 'admin' ? 'Admin' : 'Student'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center py-2.5 gap-3">
                     <span className="text-slate-400 font-medium whitespace-nowrap">Status</span>
                     <span className={`font-extrabold text-right truncate max-w-[190px] font-mono ${
                       studyStatus === 'In Focus Session' ? 'text-emerald-400' :
@@ -1295,7 +1280,7 @@ export default function ProfileView({
                   <span className={`font-bold text-right whitespace-nowrap ${
                     isSignedInUser && auth.currentUser ? 'text-emerald-400' : 'text-amber-400'
                   }`}>
-                    {isSignedInUser && auth.currentUser ? 'Firebase Connected' : 'Not Signed In'}
+                    {isSignedInUser && auth.currentUser ? 'Supabase Connected' : 'Local Guest Mode'}
                   </span>
                   {isSignedInUser && auth.currentUser ? (
                     <button
@@ -2424,6 +2409,11 @@ export default function ProfileView({
               </div>
             )}
           </div>
+
+          {/* Admin Role Management Console (Admin Role Only) */}
+          {isSignedInUser && currentUser?.role === 'admin' && (
+            <AdminRolePanel currentUserId={currentUser.uid} />
+          )}
         </div>
       </div>
     </div>

@@ -43,6 +43,7 @@ interface PracticeArenaViewProps {
   practiceAttemptsCount?: number;
   onClearHistory?: () => void;
   onNavigateStudyVault?: (targetTab: StudyVaultTabId, subjectId: SubjectId) => void;
+  initialTab?: 'quiz' | 'theory' | 'flashcards';
 }
 
 export default function PracticeArenaView({ 
@@ -51,14 +52,21 @@ export default function PracticeArenaView({
   onRecordPractice,
   practiceAttemptsCount = 0,
   onClearHistory,
-  onNavigateStudyVault
+  onNavigateStudyVault,
+  initialTab
 }: PracticeArenaViewProps) {
   const caLevel = useCALevel();
   const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
   const coursePreference = useCoursePreference(caLevel);
-  const [activeTab, setActiveTab] = useState<'quiz' | 'theory' | 'flashcards'>('quiz');
+  const [activeTab, setActiveTab] = useState<'quiz' | 'theory' | 'flashcards'>(initialTab || 'quiz');
   const [caseProgressMap, setCaseProgressMap] = useState<Record<string, any>>({});
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab, selectedSubjectId]);
 
   useEffect(() => {
     try {

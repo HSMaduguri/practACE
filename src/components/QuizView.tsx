@@ -16,6 +16,11 @@ import { QUIZ_QUESTIONS } from '../data/questions';
 import { CA_CURRICULUM_LEVELS, getSelectedCALevel } from '../data/curriculumLevels';
 import { getLevelScopedKey } from '../utils/levelStorage';
 import { formatRunningTime } from '../utils/timeFormat';
+import {
+  recordMcqOutcome,
+  getMistakeQuestionIds,
+  clearMistakesForSubject
+} from '../utils/weakAreaEngine';
 import IcaExamPalette, { PaletteItem, QuestionExamStatus } from './quiz/IcaExamPalette';
 import SplitCaseWorkspace from './quiz/SplitCaseWorkspace';
 import ExamResultScorecard, { EvaluatedQuestion } from './quiz/ExamResultScorecard';
@@ -282,9 +287,44 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
     };
   }, []);
 
+  const [mistakeIds, setMistakeIds] = useState<Set<string>>(() =>
+    getMistakeQuestionIds(subjectId, getSelectedCALevel())
+  );
+  const [mistakeOnlyMode, setMistakeOnlyMode] = useState(false);
+  const [mockChapter, setMockChapter] = useState<string>('All');
+  const [mockQuestionCount, setMockQuestionCount] = useState<number>(20);
+  const [resolvedMistakeNotice, setResolvedMistakeNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncMistakes = () => {
+      setMistakeIds(getMistakeQuestionIds(subjectId, getSelectedCALevel()));
+    };
+    syncMistakes();
+    window.addEventListener('practca_weak_areas_updated', syncMistakes);
+    window.addEventListener('practca_ca_level_changed', syncMistakes);
+    window.addEventListener('storage', syncMistakes);
+    return () => {
+      window.removeEventListener('practca_weak_areas_updated', syncMistakes);
+      window.removeEventListener('practca_ca_level_changed', syncMistakes);
+      window.removeEventListener('storage', syncMistakes);
+    };
+  }, [subjectId]);
+
   const recordPracticeAttemptAndSync = (attempt: PracticeAttempt) => {
     onRecordPractice(attempt);
     setPracticeAttemptsHistory(prev => [...prev, attempt]);
+    const outcome = recordMcqOutcome({
+      questionId: attempt.questionId,
+      subjectId: attempt.subjectId || subjectId,
+      chapterName: attempt.chapterName || 'General',
+      isCorrect: attempt.isCorrect,
+      level: getSelectedCALevel()
+    });
+    setMistakeIds(getMistakeQuestionIds(subjectId, getSelectedCALevel()));
+    if (outcome.resolvedFromQueue) {
+      setResolvedMistakeNotice(`Mistake resolved! ${outcome.remainingCount} remaining in ${subjectId} queue.`);
+      window.setTimeout(() => setResolvedMistakeNotice(null), 3500);
+    }
   };
 
   // Save General MCQ answers to localStorage helper
@@ -344,6 +384,8 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
     setGeneralAiExplanation(null);
     setSelectedChapter('All');
     setSearchTerm('');
+    setMistakeOnlyMode(false);
+    setMockChapter('All');
     setTestRunning(false);
     setTestSubmitted(false);
     setQuizMode(prev => (prev === 'test' ? 'lobby' : prev));
@@ -477,28 +519,46 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
     return result;
   }, [allCaseScenarios, selectedChapter, searchTerm]);
 
-  // Filtered General Questions
+  // Filtered General Questions (when Mistake Queue mode is on, also surfaces missed case sub-questions as standalone drill items)
   const filteredGeneralQuestions = useMemo(() => {
     const list: GeneralQuestion[] = [];
+    const seen = new Set<string>();
+    const matchesFilters = (qId: string, qText: string, chName: string) => {
+      if (mistakeOnlyMode && !mistakeIds.has(qId)) return false;
+      if (selectedChapter !== 'All' && chName !== selectedChapter) return false;
+      if (!searchTerm.trim()) return true;
+      const q = searchTerm.toLowerCase();
+      return qText.toLowerCase().includes(q) || chName.toLowerCase().includes(q);
+    };
+
     rawItems.forEach(item => {
       if (item.type === 'general') {
-        if (selectedChapter === 'All' || item.data.chapterName === selectedChapter) {
-          if (!searchTerm.trim()) {
+        if (matchesFilters(item.data.id, item.data.questionText, item.data.chapterName)) {
+          if (!seen.has(item.data.id)) {
+            seen.add(item.data.id);
             list.push(item.data);
-          } else {
-            const q = searchTerm.toLowerCase();
-            if (
-              item.data.questionText.toLowerCase().includes(q) ||
-              item.data.chapterName.toLowerCase().includes(q)
-            ) {
-              list.push(item.data);
-            }
           }
         }
+      } else if (mistakeOnlyMode) {
+        item.data.subQuestions.forEach(sq => {
+          const chName = sq.chapterName || item.data.chapterName || 'Case Scenario';
+          if (matchesFilters(sq.id, sq.questionText, chName) && !seen.has(sq.id)) {
+            seen.add(sq.id);
+            list.push({
+              id: sq.id,
+              subjectId: sq.subjectId || subjectId,
+              chapterName: chName,
+              questionText: sq.questionText,
+              options: sq.options,
+              correctOptionIndex: sq.correctOptionIndex,
+              explanation: sq.explanation
+            });
+          }
+        });
       }
     });
     return list;
-  }, [rawItems, selectedChapter, searchTerm]);
+  }, [rawItems, selectedChapter, searchTerm, mistakeOnlyMode, mistakeIds, subjectId]);
 
   // Active Case Scenario object
   const activeCaseScenario = useMemo(() => {
@@ -556,9 +616,14 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
   }, [activeCaseScenario, activeCaseProgressState, caseProgressMap]);
 
   // Init Practice Mode
-  const initPracticeMode = (type: 'case' | 'general' = hasCaseScenarios ? 'case' : 'general') => {
-    setPracticeType(hasCaseScenarios ? type : 'general');
-    setSelectedChapter('All');
+  const initPracticeMode = (
+    type: 'case' | 'general' = hasCaseScenarios ? 'case' : 'general',
+    options?: { mistakesOnly?: boolean; chapter?: string }
+  ) => {
+    const useMistakes = Boolean(options?.mistakesOnly);
+    setPracticeType(useMistakes ? 'general' : (hasCaseScenarios ? type : 'general'));
+    setMistakeOnlyMode(useMistakes);
+    setSelectedChapter(options?.chapter || 'All');
     setSearchTerm('');
     setActiveCaseId(null);
     setCurrentSubQIndex(0);
@@ -566,6 +631,16 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
     setSelectedGeneralOption(null);
     setGeneralAiExplanation(null);
     setGeneralMarkedReview(new Set());
+
+    // When launching Mistake Review Queue, clear cached wrong selections for queued items so the student can re-attempt cleanly
+    if (useMistakes && mistakeIds.size > 0) {
+      const unlocked = { ...generalAnswers };
+      mistakeIds.forEach(id => {
+        delete unlocked[id];
+      });
+      saveGeneralAnswers(unlocked);
+    }
+
     setQuizMode('practice');
   };
 
@@ -667,15 +742,50 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
     }
   }, [quizMode, currentTestFlatQuestion]);
 
-  // Init Test Mode — prioritizes Case Study Scenarios when available, or Objective MCQ pool (CMA / Standalone)
-  const initTestMode = (targetScenarioId?: string) => {
-    const caseItems = hasCaseScenarios
+  // Init Test Mode — supports Chapter-Wise Timed Mock Tests, Case Study Scenarios, or Objective MCQ pool
+  const initTestMode = (
+    targetScenarioId?: string,
+    chapterFilter?: string,
+    questionCountOverride?: number
+  ) => {
+    const isChapterMock = Boolean(chapterFilter !== undefined || questionCountOverride !== undefined);
+    const caseItems = !isChapterMock && hasCaseScenarios
       ? rawItems.filter(item => item.type === 'case' && item.data.subQuestions.length >= 3)
       : [];
 
     let selectedItems: QuizQuestionItem[] = [];
 
-    if (caseItems.length > 0) {
+    if (isChapterMock) {
+      const targetCh = chapterFilter || 'All';
+      const targetCount = questionCountOverride || 20;
+      const flatPool: QuizQuestionItem[] = [];
+      rawItems.forEach(item => {
+        if (item.type === 'general') {
+          if (targetCh === 'All' || item.data.chapterName === targetCh) {
+            flatPool.push(item);
+          }
+        } else {
+          item.data.subQuestions.forEach(sq => {
+            const chName = sq.chapterName || item.data.chapterName || 'General';
+            if (targetCh === 'All' || chName === targetCh) {
+              flatPool.push({
+                type: 'general',
+                data: {
+                  id: sq.id,
+                  subjectId: sq.subjectId || subjectId,
+                  chapterName: chName,
+                  questionText: sq.questionText,
+                  options: sq.options,
+                  correctOptionIndex: sq.correctOptionIndex,
+                  explanation: sq.explanation
+                }
+              });
+            }
+          });
+        }
+      });
+      selectedItems = shuffleArray(flatPool).slice(0, Math.min(targetCount, flatPool.length));
+    } else if (caseItems.length > 0) {
       if (targetScenarioId) {
         const targetItem = caseItems.find(item => item.type === 'case' && item.data.id === targetScenarioId);
         const remaining = shuffleArray(caseItems.filter(item => !(item.type === 'case' && item.data.id === targetScenarioId)));
@@ -692,6 +802,8 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
       selectedItems = shuffleArray([...pool]).slice(0, Math.min(25, pool.length));
     }
 
+    if (selectedItems.length === 0) return;
+
     setTestQuestions(selectedItems);
     setCurrentTestItemIndex(0);
     setTestAnswers({});
@@ -700,9 +812,9 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
     setTestSubmitted(false);
     setTestEvaluatedList([]);
     const duration =
-      caseItems.length > 0
+      !isChapterMock && caseItems.length > 0
         ? 30 * 60
-        : Math.max(10, Math.min(30, Math.ceil(selectedItems.length * 1.5))) * 60;
+        : Math.max(5, Math.min(45, Math.ceil(selectedItems.length * 1.5))) * 60;
     setTestTimeLeft(duration);
     setTestTotalDuration(duration);
     setTestRunning(true);
@@ -1373,6 +1485,127 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
               </div>
             </div>
           )}
+
+          {/* Chapter-Wise Timed Mock Test & Mistake Review Queue Strip (Universal for CA & CMA) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Chapter-Wise Timed Mock Test Launcher */}
+            <div className="lg:col-span-7 p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
+                    <Target className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-display font-bold text-sm sm:text-base text-white">
+                      Chapter-Wise Timed Mock Test
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Drill any single chapter or mixed syllabus under exam timer
+                    </p>
+                  </div>
+                </div>
+                <span className="text-xs font-mono text-amber-300 font-bold">
+                  {Math.max(5, Math.min(45, Math.ceil(Math.min(mockQuestionCount, mockChapter === 'All' ? totalAllMcqs : (chapterMcqCounts[mockChapter] || totalAllMcqs)) * 1.5)))} mins
+                </span>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <select
+                  value={mockChapter}
+                  onChange={(e) => setMockChapter(e.target.value)}
+                  className="flex-1 bg-slate-900 border border-slate-700/80 text-slate-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-amber-400 cursor-pointer font-mono"
+                >
+                  <option value="All">All Chapters ({totalAllMcqs} MCQs)</option>
+                  {allChapters.map((ch, idx) => (
+                    <option key={`mock-ch-${ch}-${idx}`} value={ch}>
+                      {ch} ({chapterMcqCounts[ch] || 0} MCQs)
+                    </option>
+                  ))}
+                </select>
+
+                <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-1 shrink-0">
+                  {[10, 20, 25].map((cnt) => (
+                    <button
+                      key={`mock-cnt-${cnt}`}
+                      type="button"
+                      onClick={() => setMockQuestionCount(cnt)}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition cursor-pointer ${
+                        mockQuestionCount === cnt
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {cnt}Q
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => initTestMode(undefined, mockChapter, mockQuestionCount)}
+                  disabled={totalAllMcqs === 0}
+                  className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 font-mono font-extrabold text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  Start Mock
+                </button>
+              </div>
+            </div>
+
+            {/* Mistake Review Queue Launcher */}
+            <div className="lg:col-span-5 p-5 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col justify-between gap-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                    mistakeIds.size > 0
+                      ? 'bg-rose-500/15 border-rose-500/35 text-rose-400'
+                      : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400'
+                  }`}>
+                    {mistakeIds.size > 0 ? <RotateCcw className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+                  </div>
+                  <div>
+                    <h3 className="font-display font-bold text-sm sm:text-base text-white">
+                      Mistake Review Queue
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      {mistakeIds.size > 0
+                        ? `${mistakeIds.size} missed MCQ${mistakeIds.size > 1 ? 's' : ''} queued · Answer right to clear`
+                        : 'No unresolved mistakes — wrong MCQs auto-queue here'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+                <button
+                  type="button"
+                  disabled={mistakeIds.size === 0}
+                  onClick={() => initPracticeMode('general', { mistakesOnly: true })}
+                  className={`flex-1 px-3.5 py-2 rounded-xl text-xs font-mono font-bold transition flex items-center justify-center gap-1.5 ${
+                    mistakeIds.size > 0
+                      ? 'bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 cursor-pointer'
+                      : 'bg-slate-900 border border-slate-800 text-slate-500 cursor-not-allowed'
+                  }`}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  {mistakeIds.size > 0 ? `Drill ${mistakeIds.size} Mistake${mistakeIds.size > 1 ? 's' : ''}` : 'Queue Clear'}
+                </button>
+                {mistakeIds.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearMistakesForSubject(subjectId, getSelectedCALevel());
+                      setMistakeIds(new Set());
+                    }}
+                    className="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] font-mono text-slate-400 hover:text-slate-200 transition cursor-pointer"
+                    title="Clear resolved/pending mistakes for this subject"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1451,8 +1684,36 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
               </select>
             </div>
 
-            {/* Telemetry Toggle & Exit Practice Button */}
-            <div className="flex items-center gap-2 shrink-0">
+            {/* Mistake Queue Toggle, Telemetry Toggle & Exit Practice Button */}
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !mistakeOnlyMode;
+                  setMistakeOnlyMode(next);
+                  if (next) {
+                    setPracticeType('general');
+                    setActiveCaseId(null);
+                    const unlocked = { ...generalAnswers };
+                    mistakeIds.forEach(id => { delete unlocked[id]; });
+                    saveGeneralAnswers(unlocked);
+                  }
+                  setCurrentGeneralIndex(0);
+                  setSelectedGeneralOption(null);
+                  setGeneralAiExplanation(null);
+                }}
+                className={`px-3 py-2 rounded-xl border text-xs font-mono font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                  mistakeOnlyMode
+                    ? 'bg-rose-500/20 text-rose-200 border-rose-500/45'
+                    : mistakeIds.size > 0
+                      ? 'bg-slate-900 border-rose-500/35 text-rose-300 hover:bg-rose-500/10'
+                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                }`}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Mistakes ({mistakeIds.size})</span>
+              </button>
+
               <button
                 onClick={() => setShowPracticeTelemetry(prev => !prev)}
                 className={`px-3 py-2 rounded-xl border text-xs font-mono font-bold transition cursor-pointer flex items-center gap-1.5 ${
@@ -1468,6 +1729,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
               <button
                 onClick={() => {
                   setActiveCaseId(null);
+                  setMistakeOnlyMode(false);
                   setQuizMode('lobby');
                 }}
                 className="px-3.5 py-2 border border-slate-800 hover:bg-slate-900 text-slate-300 hover:text-white rounded-xl text-xs font-mono font-bold transition cursor-pointer shrink-0"
@@ -1476,6 +1738,13 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
               </button>
             </div>
           </div>
+
+          {resolvedMistakeNotice && (
+            <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-200 text-xs font-mono font-bold flex items-center gap-2 animate-fadeIn">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>{resolvedMistakeNotice}</span>
+            </div>
+          )}
 
           {/* Live Practice Mode Telemetry Drawer inside Practice Mode */}
           {showPracticeTelemetry && (
@@ -1868,8 +2137,29 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
             <div className="space-y-5">
               {filteredGeneralQuestions.length === 0 ? (
                 <div className="p-8 rounded-2xl border border-slate-800 bg-slate-950 text-center space-y-3">
-                  <AlertTriangle className="h-8 w-8 text-amber-400 mx-auto" />
-                  <h4 className="font-display font-bold text-white text-sm">No Standalone Questions found</h4>
+                  {mistakeOnlyMode ? (
+                    <>
+                      <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto" />
+                      <h4 className="font-display font-bold text-white text-sm">
+                        Mistake Review Queue Cleared
+                      </h4>
+                      <p className="text-xs text-slate-400">
+                        No unresolved missed MCQs match your current filter.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setMistakeOnlyMode(false)}
+                        className="px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-300 text-xs font-mono font-bold transition cursor-pointer"
+                      >
+                        Return to All MCQs
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <AlertTriangle className="h-8 w-8 text-amber-400 mx-auto" />
+                      <h4 className="font-display font-bold text-white text-sm">No Standalone Questions found</h4>
+                    </>
+                  )}
                 </div>
               ) : (
                 (() => {

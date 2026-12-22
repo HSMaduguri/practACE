@@ -4486,4 +4486,76 @@ html:not(.dark) .attractive-picker-popover .text-cyan-300 {
   color: #0e7490 !important;
 }
 
+/* Mobile Bottom Navigation Bar — Crisp Frosted Daylight Bar (Light Mode) */
+html:not(.dark) .mobile-bottom-nav {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(241, 247, 255, 0.96) 100%) !important;
+  border-top-color: rgba(148, 197, 253, 0.65) !important;
+  box-shadow: 0 -8px 24px -6px rgba(15, 23, 42, 0.12) !important;
+}
 
+html:not(.dark) .mobile-bottom-nav button {
+  color: #475569 !important;
+}
+
+html:not(.dark) .mobile-bottom-nav button svg {
+  color: #475569 !important;
+}
+
+html:not(.dark) .mobile-bottom-nav button[class*="bg-amber-400/15"] {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+  color: #b45309 !important;
+}
+
+html:not(.dark) .mobile-bottom-nav button[class*="bg-amber-400/15"] svg {
+  color: #b45309 !important;
+}
+
+/* Auto-Flagged Weak Chapters Banner — High-Contrast Daylight Rose Surface (Light Mode) */
+html:not(.dark) .weak-area-banner {
+  background: linear-gradient(135deg, rgba(255, 241, 242, 0.94) 0%, rgba(255, 228, 230, 0.78) 100%) !important;
+  border-color: rgba(244, 63, 94, 0.45) !important;
+  color: #0f172a !important;
+}
+
+html:not(.dark) .weak-area-banner .text-rose-200,
+html:not(.dark) .weak-area-banner .text-rose-300,
+html:not(.dark) .weak-area-banner .text-rose-300\/90 {
+  color: #9f1239 !important;
+}
+
+html:not(.dark) .weak-area-banner .text-amber-300 {
+  color: #b45309 !important;
+}
+
+html:not(.dark) .weak-area-banner .text-slate-100,
+html:not(.dark) .weak-area-banner .text-slate-300 {
+  color: #0f172a !important;
+}
+
+html:not(.dark) .weak-area-banner .text-slate-400 {
+  color: #475569 !important;
+}
+
+/* Universal Search Command Modal — Crisp Daylight Reading Hierarchy (Light Mode) */
+html:not(.dark) .universal-search-modal {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 248, 255, 0.94) 100%) !important;
+  border-color: rgba(148, 197, 253, 0.75) !important;
+  color: #0f172a !important;
+}
+
+html:not(.dark) .universal-search-modal input {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: #0f172a !important;
+}
+
+html:not(.dark) .universal-search-modal .text-slate-100,
+html:not(.dark) .universal-search-modal .text-slate-200 {
+  color: #0f172a !important;
+}
+
+html:not(.dark) .universal-search-modal .text-slate-400,
+html:not(.dark) .universal-search-modal .text-slate-500 {
+  color: #475569 !important;
+}

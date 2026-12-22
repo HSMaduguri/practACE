@@ -6,8 +6,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { SubjectId, FlashcardRating, ConfidenceRatingValue } from '../types';
 import { HIGH_YIELD_FLASHCARDS, Flashcard } from '../data/flashcards';
-import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { doc, setDoc, onSnapshot, collection } from 'firebase/firestore';
+import { auth, db, handleFirestoreError, OperationType } from '../lib/supabase';
+import { doc, setDoc, onSnapshot, collection } from '../lib/supabaseStore';
 import { 
   CheckCircle2, 
   RotateCcw, 
@@ -333,6 +333,7 @@ export default function FlashcardsView({ subjectId, subjectName }: FlashcardsVie
       const updated = { ...prev, [cleanId]: newRatingObj };
       try {
         localStorage.setItem('practca_flashcard_ratings', JSON.stringify(updated));
+        window.dispatchEvent(new Event('practca_weak_areas_updated'));
       } catch (err) {}
       return updated;
     });

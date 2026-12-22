@@ -39,6 +39,8 @@ interface HomeViewProps {
   isSigningOut?: boolean;
   darkMode?: boolean;
   onToggleDarkMode?: () => void;
+  hasCourseLevelSelected?: boolean;
+  onOpenCourseLevelModal?: () => void;
 }
 
 const SESSION_KEY_WELCOME_PLAYED = 'practca_welcome_intro_played_v3';
@@ -70,7 +72,9 @@ export default function HomeView({
   onTriggerSignOut,
   isSigningOut = false,
   darkMode = true,
-  onToggleDarkMode
+  onToggleDarkMode,
+  hasCourseLevelSelected = true,
+  onOpenCourseLevelModal
 }: HomeViewProps) {
   const [activeFilter, setActiveFilter] = useState<'all' | 'core' | 'syllabus'>('all');
   const [introPhase, setIntroPhase] = useState<'center' | 'docking' | 'reveal'>(() =>
@@ -481,7 +485,7 @@ export default function HomeView({
 
                   <motion.button
                     type="button"
-                    onClick={() => onNavigate('subjects')}
+                    onClick={() => onNavigate('practice')}
                     animate={{ backgroundColor: cardSurfaceBg, color: secondaryBtnText }}
                     whileHover={{ scale: 1.02, backgroundColor: cardSurfaceHoverBg, color: secondaryBtnHoverText }}
                     whileTap={{ scale: 0.98 }}
@@ -490,13 +494,39 @@ export default function HomeView({
                       darkMode ? 'border-white/[0.06]' : 'backdrop-blur-2xl backdrop-saturate-[1.85] border-white/85 shadow-[inset_0_1.5px_0_rgba(255,255,255,0.96),0_8px_22px_-8px_rgba(15,35,66,0.12)]'
                     }`}
                   >
-                    <span className="material-symbols-outlined text-[19px] text-[#7bd0ff]">menu_book</span>
-                    <span>Explore Knowledge Hub</span>
+                    <span className="material-symbols-outlined text-[19px] text-[#7bd0ff]">quiz</span>
+                    <span>Open Practice Arena</span>
                     <span className="material-symbols-outlined text-[17px] text-[#7bd0ff] group-hover:translate-x-1 transition-transform">
                       arrow_forward
                     </span>
                   </motion.button>
                 </div>
+
+                {!hasCourseLevelSelected && onOpenCourseLevelModal && (
+                  <div
+                    className={`mt-1 px-4 py-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                      darkMode
+                        ? 'bg-[#0b1f33]/90 border-amber-400/35 text-slate-200'
+                        : 'bg-amber-50/90 border-amber-300 text-slate-800 shadow-xs'
+                    }`}
+                  >
+                    <div className="text-xs leading-relaxed">
+                      <span className={`font-bold ${darkMode ? 'text-amber-300' : 'text-amber-800'}`}>
+                        Personalize your syllabus in 10 seconds:
+                      </span>{' '}
+                      <span className={darkMode ? 'text-slate-300' : 'text-slate-700'}>
+                        Pick CA (ICAI) or CMA (ICMAI) and your level to unlock tailored subjects, MCQs &amp; flashcards.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onOpenCourseLevelModal}
+                      className="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs whitespace-nowrap cursor-pointer transition-colors shrink-0"
+                    >
+                      Select CA / CMA Track
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* 3 Aligned Key Pillars */}
@@ -637,8 +667,8 @@ export default function HomeView({
                 }`}>
                   <BrandMark size="sm" showIcon />
                   <div className="text-right shrink-0">
-                    <span className="text-[11px] text-[#f59e0b] font-bold block">
-                      CA All Levels · CMA Soon
+                    <span className="text-[11px] text-[#56e5a9] font-bold block">
+                      CA (ICAI) &amp; CMA (ICMAI) Live
                     </span>
                     <span className="text-xs text-[#d8c3ad] font-medium block">
                       Foundation · Intermediate · Final
@@ -658,7 +688,7 @@ export default function HomeView({
                 Supported Professional Streams
               </span>
               <span className="text-xs text-[#94a3b8]">
-                Open for All CA Students · CMA Launching Soon
+                Live for CA (ICAI) &amp; CMA (ICMAI) Aspirants Across All Levels
               </span>
             </div>
 

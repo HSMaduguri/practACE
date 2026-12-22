@@ -99,9 +99,26 @@ import { CALevel, CourseStream, CA_CURRICULUM_LEVELS, LEVEL_STORAGE_KEY, getSele
 import { ALL_CA_LEVELS, getLevelScopedKey, getFirestoreSubcollectionName, getLevelFirestoreDocId, getUserDocExamDateField, getUserDocDailyGoalField, getAttemptsForLevel, getSelectedCoursePreference, setSelectedCoursePreference, getShortGroupLabelForLevel, normalizeCoursePreferenceForLevel, switchWorkspaceCALevel } from './utils/levelStorage';
 import { hydrateAllUserDataFromFirestore, migrateAllLevelsLocalDataToFirestore, registerAutoCloudSyncListeners, syncAllUserDataToFirestore } from './utils/userDataCloudSync';
 import { playPowerNapAlarm, stopPowerNapAlarm, testPowerNapAlarmSound } from './utils/audioAlarm';
-import { User, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
-import { collection, doc, setDoc, deleteDoc, onSnapshot, getDocs, getDoc, query, where } from 'firebase/firestore';
-import { auth, googleProvider, signInWithPopup, db, handleFirestoreError, OperationType, getSimpleUsername, getOrCreateGuestUsername, clearGuestIdentityCache, ensureDefaultUsernameRegistered } from './lib/firebase';
+import {
+  User,
+  onAuthStateChanged,
+  signOut,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  auth,
+  googleProvider,
+  signInWithPopup,
+  db,
+  handleFirestoreError,
+  OperationType,
+  getSimpleUsername,
+  getOrCreateGuestUsername,
+  clearGuestIdentityCache,
+  ensureDefaultUsernameRegistered,
+  isSupabaseConfigured,
+  sendSupabasePasswordReset
+} from './lib/supabase';
+import { collection, doc, setDoc, deleteDoc, onSnapshot, getDocs, getDoc, query, where } from './lib/supabaseStore';
 
 const calculateTimeLeft = (targetDateStr: string) => {
   if (!targetDateStr) return null;
@@ -1854,6 +1871,7 @@ export default function App() {
   // Universal Search and deep linking Subject Active Tab active states
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [subjectActiveTab, setSubjectActiveTab] = useState<'blueprint' | 'references' | 'sections' | 'limits' | 'formulas' | 'standards' | 'quick_review'>('blueprint');
+  const [practiceInitialTab, setPracticeInitialTab] = useState<'quiz' | 'theory' | 'flashcards'>('quiz');
   const mainScrollRef = React.useRef<HTMLElement | null>(null);
   const levelMenuRef = React.useRef<HTMLDivElement | null>(null);
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
@@ -1948,6 +1966,7 @@ export default function App() {
           email: user.email || '',
           displayName: user.displayName || user.email?.split('@')[0] || 'Student',
           emailVerified: true,
+          role: (user.role === 'admin' ? 'admin' : 'student') as 'student' | 'admin',
           emote: '👨‍🎓',
           caLevel: getSelectedCALevel() as CALevel,
           coursePreference: 'Both Groups',
@@ -1996,6 +2015,7 @@ export default function App() {
             }
             mergedUser = {
               ...mergedUser,
+              role: d.role === 'admin' || user.role === 'admin' ? 'admin' : 'student',
               displayName: d.displayName || mergedUser.displayName,
               emote: d.emote || mergedUser.emote,
               caLevel: isValidCALevelValue(d.caLevel) ? d.caLevel : mergedUser.caLevel,
@@ -2021,6 +2041,7 @@ export default function App() {
             userNeedsOnboarding = true;
             mergedUser = {
               ...mergedUser,
+              role: user.role || 'student',
               courseLevelSelected: false,
             };
           }
@@ -3616,96 +3637,83 @@ export default function App() {
     setAuthError(null);
     setAuthSuccessMessage(null);
     try {
-      try {
-        await signOut(auth);
-      } catch (sqErr) {
-        console.warn("Silent ignore auth signout failure:", sqErr);
-      }
-      
-      // A. Register in Firebase Auth first to get a real Firebase Auth UID
-      let firebaseUid: string | null = null;
-      try {
-        const credential = await createUserWithEmailAndPassword(auth, email, pword);
-        firebaseUid = credential.user.uid;
-      } catch (fbErr: any) {
-        if (fbErr.code === 'auth/operation-not-allowed') {
-          throw new Error('Email/Password sign-up is disabled on Firebase. Click "Sign in with Google" above to authorize your cloud-synced account.');
-        } else if (fbErr.code === 'auth/email-already-in-use') {
-          try {
-            const credential = await signInWithEmailAndPassword(auth, email, pword);
-            firebaseUid = credential.user.uid;
-          } catch (signInErr) {
-            throw new Error(`Email already registered in system. Please try logging in instead.`);
-          }
-        } else {
-          throw fbErr;
-        }
+      // Register directly in Supabase Auth
+      const credential = await createUserWithEmailAndPassword(auth, email, pword, name);
+      if (credential.requiresEmailConfirmation) {
+        setAuthSuccessMessage(
+          `Account created for ${email}. Please check your inbox and click the confirmation link from Supabase, then sign in.`
+        );
+        setAuthModalMode('signin');
+        return;
       }
 
-      // B. Register in Node.js custom DB with matching UID
-      const response = await fetch('/api/auth/signup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password: pword, uid: firebaseUid })
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to sign up');
-      }
-      const resolvedUid = firebaseUid || data.uid;
+      const sbUser = credential.user;
+      const resolvedUid = sbUser.uid;
+      const defaultHandle = await ensureDefaultUsernameRegistered(
+        resolvedUid,
+        getSimpleUsername({
+          uid: resolvedUid,
+          displayName: name || sbUser.displayName || undefined,
+          email: sbUser.email || email,
+        }),
+        name || sbUser.displayName || undefined
+      );
+
       let isExistingUserWithCourse = false;
-      if (auth.currentUser && resolvedUid) {
-        try {
-          const userDocRef = doc(db, 'users', resolvedUid);
-          const existingSnap = await getDoc(userDocRef);
-          const existingData = existingSnap.exists() ? existingSnap.data() : null;
-          isExistingUserWithCourse = Boolean(
-            existingSnap.exists() &&
-            existingData &&
-            isValidCALevelValue(existingData.caLevel) &&
-            existingData.courseLevelSelected !== false
+      try {
+        const userDocRef = doc(db, 'users', resolvedUid);
+        const existingSnap = await getDoc(userDocRef);
+        const existingData = existingSnap.exists() ? existingSnap.data() : null;
+        isExistingUserWithCourse = Boolean(
+          existingSnap.exists() &&
+          existingData &&
+          isValidCALevelValue(existingData.caLevel) &&
+          existingData.courseLevelSelected !== false
+        );
+        if (!isExistingUserWithCourse) {
+          awaitingAuthOnboardingRef.current = true;
+          await setDoc(
+            userDocRef,
+            {
+              uid: resolvedUid,
+              email: sbUser.email || email,
+              displayName: name || sbUser.displayName || email.split('@')[0],
+              studentHandle: defaultHandle,
+              displayHandle: defaultHandle,
+              darkMode,
+              hydrationSoundEnabled,
+              courseLevelSelected: false,
+              updatedAt: new Date().toISOString(),
+            },
+            { merge: true }
           );
-          if (!isExistingUserWithCourse) {
-            awaitingAuthOnboardingRef.current = true;
-            await setDoc(
-              userDocRef,
-              {
-                uid: resolvedUid,
-                email: data.email || email,
-                displayName: data.name || name,
-                darkMode,
-                hydrationSoundEnabled,
-                courseLevelSelected: false,
-                updatedAt: new Date().toISOString(),
-              },
-              { merge: true }
-            );
-          } else if (existingData && isValidCALevelValue(existingData.caLevel)) {
-            awaitingAuthOnboardingRef.current = false;
-            setCaLevel(existingData.caLevel);
-            setSelectedCALevel(existingData.caLevel);
-            const resolvedPref = normalizeCoursePreferenceForLevel(existingData.coursePreference, existingData.caLevel);
-            setCoursePreference(resolvedPref);
-            setSelectedCoursePreference(resolvedPref, existingData.caLevel);
-            try {
-              localStorage.setItem(GUEST_COURSE_LEVEL_CONFIRMED_KEY, 'true');
-            } catch {}
-          }
-        } catch (fsErr) {
-          console.warn('Could not check Firestore profile on sign-up:', fsErr);
+        } else if (existingData && isValidCALevelValue(existingData.caLevel)) {
+          awaitingAuthOnboardingRef.current = false;
+          setCaLevel(existingData.caLevel);
+          setSelectedCALevel(existingData.caLevel);
+          const resolvedPref = normalizeCoursePreferenceForLevel(existingData.coursePreference, existingData.caLevel);
+          setCoursePreference(resolvedPref);
+          setSelectedCoursePreference(resolvedPref, existingData.caLevel);
+          try {
+            localStorage.setItem(GUEST_COURSE_LEVEL_CONFIRMED_KEY, 'true');
+          } catch {}
         }
-      } else {
-        awaitingAuthOnboardingRef.current = true;
+      } catch (fsErr) {
+        console.warn('Could not sync Supabase profile on sign-up:', fsErr);
       }
 
       const activeUser = {
         uid: resolvedUid,
-        email: data.email,
-        displayName: data.name,
-        emailVerified: true,
+        email: sbUser.email || email,
+        displayName: name || sbUser.displayName || email.split('@')[0],
+        emailVerified: sbUser.emailVerified,
+        role: sbUser.role || 'student',
+        studentHandle: defaultHandle,
+        displayHandle: defaultHandle,
         courseLevelSelected: isExistingUserWithCourse,
       };
       localStorage.setItem('practca_custom_user', JSON.stringify(activeUser));
+      localStorage.setItem('practca_use_local_mode', 'false');
       setCurrentUser(activeUser);
       setIsAuthModalOpen(false);
       setAuthSuccessMessage(null);
@@ -3715,7 +3723,7 @@ export default function App() {
         setShowCourseLevelOnboarding(true);
       }
     } catch (err: any) {
-      setAuthError(err.message);
+      setAuthError(err?.message || 'Failed to create account.');
     } finally {
       setAuthSubmitting(false);
     }
@@ -3812,6 +3820,7 @@ export default function App() {
         email: fbUser.email || '',
         displayName: existingData?.displayName || fbUser.displayName || fbUser.email?.split('@')[0] || 'Student',
         emailVerified: fbUser.emailVerified ?? true,
+        role: existingData?.role === 'admin' || fbUser.role === 'admin' ? 'admin' : 'student',
         studentHandle: existingData?.studentHandle || defaultHandle,
         displayHandle: existingData?.displayHandle || defaultHandle,
         caLevel: resolvedLevel,
@@ -3868,81 +3877,56 @@ export default function App() {
     setAuthError(null);
     setAuthSuccessMessage(null);
     try {
-      try {
-        await signOut(auth);
-      } catch (sqErr) {
-        console.warn("Silent ignore auth signout failure:", sqErr);
-      }
-      
-      // A. Login to Node.js backend
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password: pword })
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to sign in');
-      }
+      const cred = await signInWithEmailAndPassword(auth, email, pword);
+      const sbUser = cred.user;
+      const resolvedUid = sbUser.uid;
 
-      // B. Authenticate in Firebase client-side Auth with same credentials
-      let firebaseUser: User | null = null;
-      try {
-        const cred = await signInWithEmailAndPassword(auth, email, pword);
-        firebaseUser = cred.user;
-      } catch (fbErr: any) {
-        if (fbErr.code === 'auth/operation-not-allowed') {
-          throw new Error('Email/Password sign-in is disabled on Firebase. Use "Sign in with Google" above to sign in with full Firestore cloud sync.');
-        }
-        if (fbErr.code === 'auth/user-not-found' || fbErr.code === 'auth/invalid-credential' || fbErr.code === 'auth/wrong-password') {
-          try {
-            const cred = await createUserWithEmailAndPassword(auth, email, pword);
-            firebaseUser = cred.user;
-          } catch (createErr: any) {
-            if (createErr?.code === 'auth/operation-not-allowed') {
-              throw new Error('Email/Password sign-in is disabled on Firebase. Use "Sign in with Google" above to sign in with full Firestore cloud sync.');
-            }
-            console.error("Failed to automatically recreate Firebase user:", createErr);
-          }
-        }
-      }
+      const defaultHandle = await ensureDefaultUsernameRegistered(
+        resolvedUid,
+        getSimpleUsername({
+          uid: resolvedUid,
+          displayName: sbUser.displayName || undefined,
+          email: sbUser.email || email,
+        }),
+        sbUser.displayName || undefined
+      );
 
-      const resolvedUid = firebaseUser?.uid || data.uid;
       let isExistingUserWithCourse = false;
       let existingData: Record<string, any> | null = null;
-      if (firebaseUser && resolvedUid) {
-        try {
-          const existingSnap = await getDoc(doc(db, 'users', resolvedUid));
-          existingData = existingSnap.exists() ? existingSnap.data() : null;
-          isExistingUserWithCourse = Boolean(
-            existingSnap.exists() &&
-            existingData &&
-            isValidCALevelValue(existingData.caLevel) &&
-            existingData.courseLevelSelected !== false
-          );
-          if (isExistingUserWithCourse && existingData && isValidCALevelValue(existingData.caLevel)) {
-            awaitingAuthOnboardingRef.current = false;
-            setCaLevel(existingData.caLevel);
-            setSelectedCALevel(existingData.caLevel);
-            const resolvedPref = normalizeCoursePreferenceForLevel(existingData.coursePreference, existingData.caLevel);
-            setCoursePreference(resolvedPref);
-            setSelectedCoursePreference(resolvedPref, existingData.caLevel);
-            try {
-              localStorage.setItem(GUEST_COURSE_LEVEL_CONFIRMED_KEY, 'true');
-            } catch {}
-          } else {
-            awaitingAuthOnboardingRef.current = true;
-          }
-        } catch (fsErr) {
-          console.warn('Could not check existing Firestore user on login:', fsErr);
+      try {
+        const existingSnap = await getDoc(doc(db, 'users', resolvedUid));
+        existingData = existingSnap.exists() ? existingSnap.data() : null;
+        isExistingUserWithCourse = Boolean(
+          existingSnap.exists() &&
+          existingData &&
+          isValidCALevelValue(existingData.caLevel) &&
+          existingData.courseLevelSelected !== false
+        );
+        if (isExistingUserWithCourse && existingData && isValidCALevelValue(existingData.caLevel)) {
+          awaitingAuthOnboardingRef.current = false;
+          setCaLevel(existingData.caLevel);
+          setSelectedCALevel(existingData.caLevel);
+          const resolvedPref = normalizeCoursePreferenceForLevel(existingData.coursePreference, existingData.caLevel);
+          setCoursePreference(resolvedPref);
+          setSelectedCoursePreference(resolvedPref, existingData.caLevel);
+          try {
+            localStorage.setItem(GUEST_COURSE_LEVEL_CONFIRMED_KEY, 'true');
+          } catch {}
+        } else {
+          awaitingAuthOnboardingRef.current = true;
         }
+      } catch (fsErr) {
+        console.warn('Could not read existing Supabase profile on login:', fsErr);
       }
 
       const activeUser = {
         uid: resolvedUid,
-        email: firebaseUser?.email || data.email,
-        displayName: existingData?.displayName || firebaseUser?.displayName || data.name,
-        emailVerified: true,
+        email: sbUser.email || email,
+        displayName: existingData?.displayName || sbUser.displayName || email.split('@')[0],
+        emailVerified: sbUser.emailVerified,
+        role: existingData?.role === 'admin' || sbUser.role === 'admin' ? 'admin' : 'student',
+        studentHandle: existingData?.studentHandle || defaultHandle,
+        displayHandle: existingData?.displayHandle || defaultHandle,
         caLevel:
           isExistingUserWithCourse && existingData && isValidCALevelValue(existingData.caLevel)
             ? existingData.caLevel
@@ -3954,12 +3938,12 @@ export default function App() {
       setCurrentUser(activeUser);
       setIsAuthModalOpen(false);
 
-      if (firebaseUser && !isExistingUserWithCourse) {
+      if (!isExistingUserWithCourse) {
         setOnboardingFirstTimeUser(true);
         setShowCourseLevelOnboarding(true);
       }
     } catch (err: any) {
-      setAuthError(err.message);
+      setAuthError(err?.message || 'Failed to sign in.');
     } finally {
       setAuthSubmitting(false);
     }
@@ -3970,18 +3954,10 @@ export default function App() {
     setAuthError(null);
     setAuthSuccessMessage(null);
     try {
-      const response = await fetch('/api/auth/resend-code', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: pendingVerifyEmail })
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to resend code');
-      }
-      setAuthSuccessMessage(`New verification checkcode requested successfully for ${pendingVerifyEmail}!`);
+      await sendSupabasePasswordReset(pendingVerifyEmail || authEmailInput);
+      setAuthSuccessMessage(`Verification email dispatched to ${pendingVerifyEmail || authEmailInput}.`);
     } catch (err: any) {
-      setAuthError(err.message);
+      setAuthError(err?.message || 'Failed to send email.');
     } finally {
       setAuthSubmitting(false);
     }
@@ -3994,26 +3970,12 @@ export default function App() {
     setAuthDevCode(null);
     setShowAuthDevCode(false);
     try {
-      const response = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to request reset');
-      }
+      await sendSupabasePasswordReset(email);
       setPendingVerifyEmail(email);
-      setIsAuthSmtpConfigured(!!data.isSmtpConfigured);
-      setAuthDevCode(data.devCode || null);
-      if (data.isSmtpConfigured) {
-        setAuthSuccessMessage(`Password reset code dispatched successfully to ${email}! Please check your email inbox.`);
-      } else {
-        setAuthSuccessMessage(`Password reset code generated! Since SMTP is not configured in this sandbox environment, you can use the secure 'Reveal Code' fallback below.`);
-      }
-      setAuthModalMode('reset');
+      setAuthSuccessMessage(`Password reset link sent to ${email}. Check your inbox and follow the link to set a new password.`);
+      setAuthModalMode('signin');
     } catch (err: any) {
-      setAuthError(err.message);
+      setAuthError(err?.message || 'Failed to send password reset email.');
     } finally {
       setAuthSubmitting(false);
     }
@@ -4225,6 +4187,7 @@ export default function App() {
     view: 'home' | 'dashboard' | 'subjects' | 'tasks' | 'revision' | 'pastpapers' | 'practice' | 'wellbeing' | 'profile' | 'peers' | 'pomodora' | 'references'; 
     subjectId: SubjectId | null; 
     activeTab?: 'blueprint' | 'sections' | 'limits';
+    practiceTab?: 'quiz' | 'theory' | 'flashcards';
   }) => {
     setView(params.view);
     if (
@@ -4237,6 +4200,9 @@ export default function App() {
       if (params.view === 'subjects' && params.activeTab) {
         setSubjectActiveTab(params.activeTab);
       }
+      if (params.view === 'practice') {
+        setPracticeInitialTab(params.practiceTab || 'quiz');
+      }
     }
   };
 
@@ -4246,7 +4212,7 @@ export default function App() {
         <BrandMark size="xl" showIcon align="center" />
         <div className="flex flex-col items-center gap-1.5 mt-2">
           <span className="text-[11px] text-amber-300/90 font-mono tracking-widest animate-pulse uppercase">
-            Loading CA Final Materials...
+            Loading CA &amp; CMA Study Workspace...
           </span>
         </div>
       </div>
@@ -5033,7 +4999,7 @@ export default function App() {
               setShowScrollTop(false);
             }
           }}
-          className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden bg-cav-bg transition-colors relative flex flex-col justify-between"
+          className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden bg-cav-bg transition-colors relative flex flex-col justify-between pb-20 md:pb-0"
         >
           <div className="flex-1 min-w-0 w-full max-w-full">
           {currentView === 'home' ? (
@@ -5057,6 +5023,8 @@ export default function App() {
                 isSigningOut={isSigningOut}
                 darkMode={darkMode}
                 onToggleDarkMode={handleToggleDarkMode}
+                hasCourseLevelSelected={hasCourseLevelSelected}
+                onOpenCourseLevelModal={() => setShowCourseLevelOnboarding(true)}
               />
             </div>
           ) : (
@@ -5071,6 +5039,20 @@ export default function App() {
             }`}
             className="w-full max-w-7xl mx-auto min-w-0 px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-12 space-y-3 view-faded-slide"
           >
+            {!hasCourseLevelSelected && currentView !== 'profile' && (
+              <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-400/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <span className="text-slate-200">
+                  <strong className="text-amber-300">Track not selected yet</strong> · Choose CA (ICAI) or CMA (ICMAI) and your level to tailor papers, MCQs &amp; flashcards.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowCourseLevelOnboarding(true)}
+                  className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs cursor-pointer transition-colors shrink-0 self-start sm:self-center"
+                >
+                  Choose CA / CMA Track
+                </button>
+              </div>
+            )}
             {currentView === 'dashboard' ? (
               <Dashboard 
                 practiceAttempts={practiceAttempts} 
@@ -5184,6 +5166,7 @@ export default function App() {
                     onRecordPractice={handleRecordPractice}
                     practiceAttemptsCount={practiceAttempts.length}
                     onClearHistory={handleClearHistory}
+                    initialTab={practiceInitialTab}
                   />
                 ) : (
                   <PastPapersView
@@ -5485,7 +5468,7 @@ export default function App() {
                 onClick={() => {
                   mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="fixed bottom-6 right-6 z-40 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0d1c2d]/95 hover:bg-[#16293f] border border-cav-accent/40 hover:border-cav-accent text-cav-accent hover:text-white shadow-xl backdrop-blur-md text-[11px] font-mono font-extrabold uppercase tracking-wider cursor-pointer transition-colors print:hidden"
+                className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-40 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0d1c2d]/95 hover:bg-[#16293f] border border-cav-accent/40 hover:border-cav-accent text-cav-accent hover:text-white shadow-xl backdrop-blur-md text-[11px] font-mono font-extrabold uppercase tracking-wider cursor-pointer transition-colors print:hidden"
                 title="Scroll back to top"
               >
                 <ArrowUp className="h-3.5 w-3.5" />
@@ -5494,6 +5477,53 @@ export default function App() {
             )}
           </AnimatePresence>
         </main>
+
+        {/* Mobile Bottom Navigation Bar (Streamlined Thumb-Reach Navigation for Small Screens) */}
+        <nav
+          aria-label="Mobile quick navigation"
+          className="mobile-bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#071525]/96 border-t border-slate-800/90 backdrop-blur-xl px-1.5 py-1.5 shadow-[0_-8px_28px_rgba(2,8,20,0.55)] print:hidden"
+        >
+          <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
+            {[
+              { id: 'home' as const, label: 'Home', icon: Home },
+              { id: 'dashboard' as const, label: 'Dashboard', icon: BarChart3 },
+              { id: 'practice' as const, label: 'Practice', icon: Target },
+              { id: 'tasks' as const, label: 'Planner', icon: ListTodo },
+              { id: 'menu' as const, label: 'More', icon: Menu },
+            ].map((item) => {
+              const Icon = item.icon;
+              const isMenu = item.id === 'menu';
+              const isActive = isMenu ? isNavOverlayOpen : currentView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (isMenu) {
+                      if (currentView === 'home') {
+                        setView('dashboard');
+                        setIsNavOverlayOpen(true);
+                      } else {
+                        setIsNavOverlayOpen((prev) => !prev);
+                      }
+                    } else {
+                      setIsNavOverlayOpen(false);
+                      setView(item.id);
+                    }
+                  }}
+                  className={`min-h-[46px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-amber-400/15 text-amber-300'
+                      : 'text-slate-400 hover:text-slate-100'
+                  }`}
+                >
+                  <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-amber-300' : 'text-slate-400'}`} />
+                  <span className="truncate leading-none">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       </div>
 
       <UniversalSearch 
@@ -5730,9 +5760,20 @@ export default function App() {
               </button>
             </div>
 
+            {/* Supabase Configuration Notice (non-blocking — Guest mode always remains available) */}
+            {!isSupabaseConfigured && (
+              <div className="p-3 bg-amber-950/35 border border-amber-500/30 text-amber-200 text-[10.5px] rounded-xl space-y-1 text-left">
+                <p className="font-bold text-amber-300">Supabase credentials not connected yet</p>
+                <p className="text-slate-300 leading-relaxed">
+                  Add <code className="font-mono text-amber-200">VITE_SUPABASE_URL</code> and{' '}
+                  <code className="font-mono text-amber-200">VITE_SUPABASE_ANON_KEY</code> in Settings → Secrets to enable cloud sync &amp; sign-in. You can continue using Guest mode locally right now.
+                </p>
+              </div>
+            )}
+
             {/* Error or Success banners */}
             {authError && (
-              <div className="p-3 bg-red-950/40 border border-red-500/20 text-red-400 text-[10px] font-bold rounded-xl flex items-start gap-2 animate-pulse">
+              <div className="p-3 bg-red-950/40 border border-red-500/20 text-red-400 text-[10px] font-bold rounded-xl flex items-start gap-2">
                 <span>⚠️</span>
                 <span>{authError}</span>
               </div>
@@ -6109,6 +6150,24 @@ export default function App() {
                 </div>
 
                 {/* Code verification UI block completed */}
+              </div>
+            )}
+
+            {/* Explicit Guest Mode Continuation */}
+            {(authModalMode === 'signup' || authModalMode === 'signin') && (
+              <div className="pt-2 border-t border-slate-800/80 text-center">
+                <button
+                  type="button"
+                  disabled={authSubmitting}
+                  onClick={() => {
+                    setIsAuthModalOpen(false);
+                    setAuthError(null);
+                    setAuthSuccessMessage(null);
+                  }}
+                  className="w-full py-2 px-3 rounded-xl border border-slate-800 hover:border-slate-700 bg-slate-950/70 hover:bg-slate-900 text-[11px] font-semibold text-slate-300 hover:text-white transition cursor-pointer"
+                >
+                  Continue as Guest (Local Device Storage)
+                </button>
               </div>
             )}
           </div>

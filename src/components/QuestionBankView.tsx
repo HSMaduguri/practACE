@@ -10,8 +10,8 @@ import {
   Bookmark,
   Lock,
 } from 'lucide-react';
-import { doc, setDoc, deleteDoc, collection, onSnapshot } from 'firebase/firestore';
-import { auth, db } from '../lib/firebase';
+import { doc, setDoc, deleteDoc, collection, onSnapshot } from '../lib/supabaseStore';
+import { auth, db } from '../lib/supabase';
 import { BookmarkedQuestion, SubjectId, getSubjectShortLabel } from '../types';
 import { isSubjectLockedAfterFinalExam } from '../utils/taskCompletionSync';
 import { StudyVaultTabId } from './StudyVaultInterconnectBar';

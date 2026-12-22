@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { auth, db } from '../lib/firebase';
-import { collection, doc as firestoreDoc, getDoc, getDocs, setDoc } from 'firebase/firestore';
+import { auth, db } from '../lib/supabase';
+import { collection, doc as firestoreDoc, getDoc, getDocs, setDoc } from '../lib/supabaseStore';
 import { GoogleTask, SubjectId } from '../types';
 import { SUBJECT_CHAPTERS } from '../components/RevisionPlanner';
 import {
