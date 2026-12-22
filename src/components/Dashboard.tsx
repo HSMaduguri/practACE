@@ -3090,7 +3090,7 @@ export default function Dashboard({
               </div>
 
               {/* Time-of-Day Productivity Strip */}
-              <div className="grid grid-cols-4 gap-2 text-left font-mono">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-left font-mono">
                 {timeOfDayChartData.map((w) => (
                   <div key={w.window} className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80">
                     <span className="text-[10px] text-slate-400 block truncate">{w.window}</span>

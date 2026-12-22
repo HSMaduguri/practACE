@@ -3745,13 +3745,14 @@ export default function RoadmapDashboard({
         </div>
 
         {/* 7-Column Frosted Glass Calendar Grid Container */}
-        <div className="relative z-10 flex-1 min-h-0 flex flex-col bg-white dark:bg-white/[0.025] backdrop-blur-2xl border border-slate-300 dark:border-white/[0.12] shadow-xs dark:shadow-[0_12px_40px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.12)] rounded-2xl overflow-hidden">
+        <div className="relative z-10 flex-1 min-h-0 flex flex-col bg-white dark:bg-white/[0.025] backdrop-blur-2xl border border-slate-300 dark:border-white/[0.12] shadow-xs dark:shadow-[0_12px_40px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.12)] rounded-2xl overflow-x-auto overflow-y-hidden">
+          <div className="min-w-[540px] sm:min-w-0 flex-1 min-h-0 flex flex-col">
           {/* Weekday Header Row */}
           <div className="grid grid-cols-7 bg-slate-50 dark:bg-white/[0.04] backdrop-blur-xl border-b border-slate-300 dark:border-white/[0.12] shrink-0 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((dayName, idx) => (
               <div
                 key={dayName}
-                className={`py-2 px-2.5 text-center ${idx < 6 ? 'border-r border-slate-300 dark:border-white/[0.10]' : ''} ${
+                className={`py-2 px-1.5 sm:px-2.5 text-center ${idx < 6 ? 'border-r border-slate-300 dark:border-white/[0.10]' : ''} ${
                   idx === 0 ? 'text-rose-600 dark:text-rose-300/90' : ''
                 }`}
               >
@@ -4054,6 +4055,7 @@ export default function RoadmapDashboard({
               );
             })}
           </div>
+          </div>
         </div>
 
         {/* Bottom Roadmap Summary Strip for Currently Viewed Month — Frosted Glass */}
@@ -4112,7 +4114,7 @@ export default function RoadmapDashboard({
     <div
       className={`w-full flex flex-col relative select-none bg-[#060916]/90 backdrop-blur-2xl text-white font-sans ${
         activeWorkspaceTab === 'route_map'
-          ? 'h-[calc(100vh-118px)] min-h-[560px] overflow-hidden rounded-2xl border border-white/[0.12] ring-1 ring-white/[0.06] shadow-[0_24px_64px_rgba(0,0,0,0.65)]'
+          ? 'min-h-[460px] h-[min(78dvh,760px)] md:h-[calc(100dvh-118px)] md:min-h-[560px] overflow-hidden rounded-2xl border border-white/[0.12] ring-1 ring-white/[0.06] shadow-[0_24px_64px_rgba(0,0,0,0.65)]'
           : 'rounded-t-2xl rounded-b-none border-t border-x border-b-0 border-white/[0.12]'
       }`}
     >

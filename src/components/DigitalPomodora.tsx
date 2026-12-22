@@ -16071,7 +16071,7 @@ export default function DigitalPomodora({
             </div>
 
             {/* Giant Clock Numbers Framed by Boundary Line */}
-            <div className={`relative p-8 sm:p-12 rounded-[36px] border shadow-[0_0_60px_rgba(0,0,0,0.8)] overflow-hidden min-w-[320px] sm:min-w-[620px] transition-colors duration-500 ${
+            <div className={`relative w-full max-w-[660px] p-5 sm:p-10 md:p-12 rounded-[28px] sm:rounded-[36px] border shadow-[0_0_60px_rgba(0,0,0,0.8)] overflow-hidden transition-colors duration-500 ${
               activeMode === 'study'
                 ? focusIntensityMode === 'deep_work'
                   ? 'bg-[#100419]/90 border-rose-500/35'
@@ -16339,23 +16339,23 @@ export default function DigitalPomodora({
             </div>
 
             {/* Huge Ticking Clock Display */}
-            <div className="bg-slate-900/60 border border-slate-800 p-12 sm:p-16 rounded-[40px] shadow-[0_0_60px_rgba(0,0,0,0.6)] backdrop-blur-lg relative overflow-hidden min-w-[320px] sm:min-w-[480px]">
+            <div className="w-full max-w-[540px] bg-slate-900/60 border border-slate-800 p-6 sm:p-12 md:p-16 rounded-[28px] sm:rounded-[40px] shadow-[0_0_60px_rgba(0,0,0,0.6)] backdrop-blur-lg relative overflow-hidden">
               {/* Corner accents */}
-              <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-amber-500/30 rounded-tl-[36px]"></div>
-              <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-amber-500/30 rounded-tr-[36px]"></div>
-              <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-amber-500/30 rounded-bl-[36px]"></div>
-              <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-amber-500/30 rounded-br-[36px]"></div>
+              <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-amber-500/30 rounded-tl-[28px] sm:rounded-tl-[36px]"></div>
+              <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-amber-500/30 rounded-tr-[28px] sm:rounded-tr-[36px]"></div>
+              <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-amber-500/30 rounded-bl-[28px] sm:rounded-bl-[36px]"></div>
+              <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-amber-500/30 rounded-br-[28px] sm:rounded-br-[36px]"></div>
 
-              <div className="space-y-5">
+              <div className="space-y-4 sm:space-y-5">
                 <div className="flex items-center justify-center">
-                  <span className="text-sm font-medium tracking-wide text-slate-300 leading-none tabular-nums">
+                  <span className="text-xs sm:text-sm font-medium tracking-wide text-slate-300 leading-none tabular-nums">
                     {`${wallTime.toLocaleDateString('en-US', { weekday: 'long' })} - ${wallTime.toLocaleDateString('en-US', { month: 'short' })} ${String(wallTime.getDate()).padStart(2, '0')}`}
                   </span>
                 </div>
                 <p className="text-[10px] font-mono font-black uppercase tracking-widest text-slate-500">
                   Master Clock (Continuous)
                 </p>
-                <h1 className="text-6xl sm:text-8xl md:text-9xl font-mono font-black text-white tracking-tighter tabular-nums drop-shadow-[0_0_45px_rgba(255,255,255,0.08)]">
+                <h1 className="text-4xl sm:text-7xl md:text-9xl font-mono font-black text-white tracking-tighter tabular-nums drop-shadow-[0_0_45px_rgba(255,255,255,0.08)]">
                   {formatWallClock(wallTime)}
                 </h1>
 

@@ -272,7 +272,7 @@ export default function HomeView({
     <div
       className={`relative flex flex-col w-full font-sans antialiased selection:bg-[#f59e0b] selection:text-[#472a00] overflow-x-hidden ${
         darkMode ? 'bg-[#051424] text-[#d4e4fa]' : 'bg-transparent text-[#0f172a]'
-      } ${!isRevealPhase ? 'min-h-screen max-h-screen overflow-y-hidden' : 'min-h-screen'}`}
+      } ${!isRevealPhase ? 'app-min-dvh app-max-dvh overflow-y-hidden' : 'app-min-dvh'}`}
     >
       {/* Full-Screen Intro Curtain (Shown Automatically on First Open) */}
       <div
@@ -282,7 +282,7 @@ export default function HomeView({
         }`}
         aria-hidden="true"
       >
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[36rem] h-[36rem] rounded-full bg-[#EAC15A]/[0.06] blur-3xl pointer-events-none" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(36rem,92vw)] h-[min(36rem,92vw)] rounded-full bg-[#EAC15A]/[0.06] blur-3xl pointer-events-none" />
         {!isRevealPhase && (
           <button
             type="button"
@@ -290,7 +290,7 @@ export default function HomeView({
               e.stopPropagation();
               handleSkipIntro();
             }}
-            className="welcome-skip-btn absolute bottom-8 right-8 px-4 py-2 text-xs font-medium text-[#94a3b8] hover:text-[#f8fafc] bg-[#0d1c2d]/90 hover:bg-[#122131] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="welcome-skip-btn absolute bottom-[max(1.25rem,env(safe-area-inset-bottom,0px))] right-[max(1.25rem,env(safe-area-inset-right,0px))] sm:bottom-8 sm:right-8 px-4 py-2.5 text-xs font-medium text-[#94a3b8] hover:text-[#f8fafc] bg-[#0d1c2d]/90 hover:bg-[#122131] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             Skip Intro
           </button>
@@ -300,14 +300,14 @@ export default function HomeView({
       {/* Top BrandMark Showcase + Theme Switcher & "Enter Platform" Button */}
       <div
         onClick={!isRevealPhase ? handleSkipIntro : undefined}
-        className={`relative z-[100] w-full pt-8 pb-4 px-6 flex flex-col items-center justify-center transition-colors duration-500 ${
+        className={`relative z-[100] w-full pt-[max(1.25rem,env(safe-area-inset-top,0px))] sm:pt-8 pb-3 sm:pb-4 safe-x-pad sm:px-6 flex flex-col items-center justify-center transition-colors duration-500 ${
           isRevealPhase ? 'bg-transparent' : 'welcome-intro-playing bg-transparent cursor-pointer'
         }`}
       >
-        <div className="w-full max-w-7xl mx-auto relative flex flex-col sm:flex-row items-center justify-center gap-4">
+        <div className="w-full max-w-7xl mx-auto relative flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
           <div
             className={`flex flex-col items-center justify-center transition-transform duration-[750ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              isCenterPhase ? 'translate-y-[26vh]' : 'translate-y-0'
+              isCenterPhase ? 'translate-y-[18dvh] sm:translate-y-[26dvh]' : 'translate-y-0'
             }`}
           >
             <div
@@ -443,8 +443,8 @@ export default function HomeView({
         }`}
       >
         {/* SECTION 1: Hero Proposition & Closed-Loop Workflow */}
-        <section className="relative w-full px-6 pt-6 pb-12 overflow-hidden">
-          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+        <section className="relative w-full safe-x-pad sm:px-6 pt-4 sm:pt-6 pb-10 sm:pb-12 overflow-hidden">
+          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-stretch">
             {/* Left Column: Value Proposition */}
             <div className="lg:col-span-7 flex flex-col justify-between gap-6">
               <div className="flex flex-col gap-4">

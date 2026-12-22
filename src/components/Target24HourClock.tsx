@@ -2667,10 +2667,10 @@ export default function Target24HourClock({
         <div className="flex-1 w-full flex items-center justify-center min-h-0">
           <div className={`relative ${
             isCompareView 
-              ? 'w-[260px] h-[260px] sm:w-[276px] sm:h-[276px]' 
+              ? 'w-[min(260px,calc(100vw-3rem))] h-[min(260px,calc(100vw-3rem))] sm:w-[276px] sm:h-[276px]' 
               : isModalView 
-                ? 'w-[300px] h-[300px] sm:w-[356px] sm:h-[356px]' 
-                : 'w-[260px] h-[260px] sm:w-[276px] sm:h-[276px]'
+                ? 'w-[min(300px,calc(100vw-3rem))] h-[min(300px,calc(100vw-3rem))] sm:w-[356px] sm:h-[356px]' 
+                : 'w-[min(260px,calc(100vw-3rem))] h-[min(260px,calc(100vw-3rem))] sm:w-[276px] sm:h-[276px]'
           } flex items-center justify-center select-none shrink-0`}>
             <svg className="w-full h-full" viewBox="0 0 100 100">
               {/* Base Dial Track */}

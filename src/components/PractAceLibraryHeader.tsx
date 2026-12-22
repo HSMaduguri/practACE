@@ -122,13 +122,18 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
   const paperCount = activeSpecs.length;
   const gridColsClass =
     paperCount <= 3
-      ? 'grid-cols-2 md:grid-cols-4'
+      ? 'grid-cols-2 sm:grid-cols-4'
       : paperCount === 4
-      ? 'grid-cols-2 md:grid-cols-5'
+      ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
       : paperCount >= 8
-      ? 'grid-cols-3 md:grid-cols-9'
-      : 'grid-cols-3 md:grid-cols-7';
-  const allPapersColSpan = paperCount <= 4 ? 'col-span-2 md:col-span-1' : 'col-span-3 md:col-span-1';
+      ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-9'
+      : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-7';
+  const allPapersColSpan =
+    paperCount <= 3
+      ? 'col-span-2 sm:col-span-1'
+      : paperCount === 4
+      ? 'col-span-2 sm:col-span-3 lg:col-span-1'
+      : 'col-span-2 sm:col-span-4 lg:col-span-1';
   const firstPaper = activeSpecs[0]?.paper || 'P1';
   const lastPaper = activeSpecs[activeSpecs.length - 1]?.paper || 'P6';
   const paperRangeLabel = `${firstPaper}–${lastPaper}`;
@@ -149,7 +154,7 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
 
   return (
     <div className="locked-internal-header">
-      <div className="locked-internal-header-card rounded-2xl bg-gradient-to-r from-[#0d2238] via-[#132b47] to-[#182942] border border-amber-400/55 ring-1 ring-white/[0.06] px-5 py-5 sm:px-7 sm:py-6 space-y-4 text-left overflow-hidden relative">
+      <div className="locked-internal-header-card rounded-2xl bg-gradient-to-r from-[#0d2238] via-[#132b47] to-[#182942] border border-amber-400/55 ring-1 ring-white/[0.06] px-3.5 py-3.5 sm:px-7 sm:py-6 space-y-3 sm:space-y-4 text-left overflow-hidden relative">
         {/* Row 1: Title Heading + Contextual Quick Action */}
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 min-w-0">
           <div className="space-y-1.5 min-w-0">

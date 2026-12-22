@@ -436,7 +436,7 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
 
   return (
     <ModalPortal>
-    <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[8vh] px-4 sm:px-6">
+    <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[max(1rem,env(safe-area-inset-top,0px))] sm:pt-[8dvh] px-3 sm:px-6 pb-3">
       {/* Backdrop */}
       <div 
         className="fixed inset-0 bg-slate-950/80 backdrop-blur-md transition-opacity cursor-pointer animate-fadeIn"
@@ -444,7 +444,7 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
       />
 
       {/* Search Dialogue card */}
-      <div className="universal-search-modal relative w-full max-w-2xl bg-[#0c0f1c] border border-slate-800 rounded-2xl shadow-2xl flex flex-col max-h-[80vh] overflow-hidden animate-slideUp z-10">
+      <div className="universal-search-modal relative w-full max-w-2xl bg-[#0c0f1c] border border-slate-800 rounded-2xl shadow-2xl flex flex-col max-h-[86dvh] overflow-hidden animate-slideUp z-10">
         
         {/* Input box */}
         <div className="relative flex items-center border-b border-slate-800 p-4 shrink-0">

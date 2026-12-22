@@ -150,7 +150,7 @@ export const CourseLevelOnboardingModal: React.FC<CourseLevelOnboardingModalProp
 
   return (
     <ModalPortal priorityOffset={180} triggerKey="course-level-onboarding">
-      <div className="fixed inset-0 z-[190] flex items-center justify-center p-4 overflow-y-auto">
+      <div className="fixed inset-0 z-[190] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div
           className="fixed inset-0 bg-slate-950/80 backdrop-blur-md animate-fadeIn"
           onClick={() => {
@@ -161,7 +161,7 @@ export const CourseLevelOnboardingModal: React.FC<CourseLevelOnboardingModalProp
           role="dialog"
           aria-modal="true"
           aria-labelledby="course-level-onboarding-title"
-          className={`relative w-full max-w-xl border rounded-3xl p-6 sm:p-7 space-y-6 animate-slideUp z-10 my-auto ${surfaceCls}`}
+          className={`relative w-full max-w-xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto border rounded-2xl sm:rounded-3xl p-4 sm:p-7 space-y-5 sm:space-y-6 animate-slideUp z-10 my-auto ${surfaceCls}`}
         >
           {/* Header */}
           <div className={`flex items-start justify-between gap-4 border-b pb-4 ${darkMode ? 'border-slate-800/80' : 'border-slate-200'}`}>

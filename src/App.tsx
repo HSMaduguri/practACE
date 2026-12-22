@@ -4208,7 +4208,7 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen w-screen bg-[#051424] flex flex-col items-center justify-center gap-6 text-cav-text font-sans select-none p-6">
+      <div className="app-min-dvh w-full bg-[#051424] flex flex-col items-center justify-center gap-6 text-cav-text font-sans select-none p-6">
         <BrandMark size="xl" showIcon align="center" />
         <div className="flex flex-col items-center gap-1.5 mt-2">
           <span className="text-[11px] text-amber-300/90 font-mono tracking-widest animate-pulse uppercase">
@@ -4222,7 +4222,7 @@ export default function App() {
   return (
     <div 
       id="app-container" 
-      className="flex h-screen w-full max-w-[100vw] transition-colors duration-300 bg-cav-bg text-cav-text font-sans overflow-hidden"
+      className="flex app-shell-dvh w-full max-w-full transition-colors duration-300 bg-cav-bg text-cav-text font-sans overflow-hidden"
     >
       <ConfettiOverlay isDashboardView={currentView === 'dashboard'} />
       {/* 1. LINKEDIN-STYLE FLOATING NAVIGATION OVERLAY (Anchored Under Top-Left Logo, Zero Workspace Reflow) */}
@@ -4237,7 +4237,7 @@ export default function App() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18 }}
               onClick={() => setIsNavOverlayOpen(false)}
-              className="fixed inset-0 top-16 z-40 bg-slate-950/45 backdrop-blur-[2px]"
+              className="fixed inset-0 top-14 sm:top-16 z-40 bg-slate-950/45 backdrop-blur-[2px]"
             />
 
             {/* Floating Navigation Drawer Card Anchored Beneath Top-Left Logo */}
@@ -4248,7 +4248,7 @@ export default function App() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -10, scale: 0.98 }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="fixed top-[80px] left-3 sm:left-5 z-50 w-[288px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-96px)] flex flex-col rounded-2xl bg-[#081728]/98 border border-sky-400/35 text-cav-sidebar-text shadow-[0_24px_64px_rgba(2,8,20,0.88)] backdrop-blur-xl overflow-hidden"
+              className="fixed top-[62px] sm:top-[76px] md:top-[82px] left-2 sm:left-5 z-50 w-[288px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-74px)] sm:max-h-[calc(100dvh-94px)] flex flex-col rounded-2xl bg-[#081728]/98 border border-sky-400/35 text-cav-sidebar-text shadow-[0_24px_64px_rgba(2,8,20,0.88)] backdrop-blur-xl overflow-hidden"
             >
               {/* Top Section: Executive Home Action + Close Button */}
               <div className="px-3.5 py-4 border-b border-cav-border flex items-center justify-between gap-2.5 relative z-10 bg-[#051424]/70">
@@ -4553,22 +4553,25 @@ export default function App() {
       </AnimatePresence>
 
       {/* 2. MAIN COGNITIVE WORKSPACE (100% Full Viewport Width) */}
-      <div className="flex-1 w-full min-w-0 flex flex-col h-screen overflow-hidden">
+      <div className="flex-1 w-full min-w-0 flex flex-col app-shell-dvh overflow-hidden">
         
         {/* Sleek Minimal Header Bar with Top-Left Logo Navigation Overlay Trigger (Hidden on Homepage Display Board) */}
         {currentView !== 'home' && (
-        <header className={`sticky top-0 z-45 flex-shrink-0 w-full overflow-hidden rounded-b-2xl border border-slate-600/60 ring-1 ring-white/[0.06] ${isHeaderScrolled ? 'min-h-[68px] py-2.5' : 'min-h-[80px] sm:min-h-[86px] py-3 sm:py-3.5'} bg-gradient-to-r from-[#0a192c]/95 via-[#102540]/95 to-[#0b1b30]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_30px_-8px_rgba(2,8,20,0.85)] backdrop-blur-xl transition-all duration-200 flex items-center`}>
-          <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+        <header
+          id="app-workspace-header"
+          className={`sticky top-0 z-45 flex-shrink-0 w-full overflow-hidden rounded-b-xl sm:rounded-b-2xl border-b sm:border border-slate-600/60 ring-1 ring-white/[0.06] safe-top-pad ${isHeaderScrolled ? 'min-h-[54px] sm:min-h-[64px] py-1.5 sm:py-2' : 'min-h-[58px] sm:min-h-[72px] md:min-h-[82px] py-1.5 sm:py-2.5 md:py-3'} bg-gradient-to-r from-[#0a192c]/95 via-[#102540]/95 to-[#0b1b30]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_30px_-8px_rgba(2,8,20,0.85)] backdrop-blur-xl transition-all duration-200 flex items-center`}
+        >
+          <div className="relative z-10 w-full max-w-7xl mx-auto safe-x-pad sm:px-6 lg:px-8 flex items-center justify-between gap-1.5 sm:gap-2.5">
           
           {/* Left Zone: Top-Left practACE Logo Launcher (Toggles Floating Navigation Overlay) + Context Breadcrumb + Universal Search */}
-          <div className="flex flex-1 items-center justify-between gap-3 min-w-0 pr-2 lg:pr-5">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="flex flex-1 items-center justify-between gap-2 sm:gap-3 min-w-0 pr-1 lg:pr-5">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               {/* Top-Left Logo Button: Toggles LinkedIn-style Floating Navigation Overlay */}
               <button
                 type="button"
                 onClick={() => setIsNavOverlayOpen(prev => !prev)}
                 aria-expanded={isNavOverlayOpen}
-                className={`relative flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border transition-all cursor-pointer select-none shrink-0 group ${
+                className={`relative flex items-center gap-1.5 sm:gap-2.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2.5 rounded-xl border transition-all cursor-pointer select-none shrink-0 group min-h-[40px] ${
                   isNavOverlayOpen
                     ? 'bg-[#12263d] border-amber-400/70 shadow-[0_0_16px_rgba(245,158,11,0.2)]'
                     : 'bg-[#0b1929]/90 hover:bg-[#12263d] border-cav-border hover:border-amber-400/45'
@@ -4579,10 +4582,10 @@ export default function App() {
                   size="xs"
                   showIcon
                   align="left"
-                  svgClassName="h-8 sm:h-9 w-auto"
+                  svgClassName="h-6 sm:h-8 md:h-9 w-auto"
                 />
                 <ChevronDown
-                  className={`h-4 w-4 text-amber-400 transition-transform duration-200 shrink-0 ${
+                  className={`h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-400 transition-transform duration-200 shrink-0 ${
                     isNavOverlayOpen ? 'rotate-180' : ''
                   }`}
                 />
@@ -4599,23 +4602,23 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="hidden md:flex items-center justify-between gap-2.5 h-11 w-44 lg:w-52 xl:w-60 px-3.5 bg-[#0d1c2d] hover:bg-[#14263b] border border-cav-accent/35 hover:border-cav-accent/70 rounded-xl text-slate-200 hover:text-white transition-all duration-200 text-xs font-medium cursor-pointer group shrink-0 shadow-xs mr-1 lg:mr-3"
+              className="hidden md:flex items-center justify-between gap-2 h-10 lg:h-11 w-36 lg:w-52 xl:w-60 px-3 lg:px-3.5 bg-[#0d1c2d] hover:bg-[#14263b] border border-cav-accent/35 hover:border-cav-accent/70 rounded-xl text-slate-200 hover:text-white transition-all duration-200 text-xs font-medium cursor-pointer group shrink-0 shadow-xs mr-1 lg:mr-3"
               title="Search anything (Syllabus, Sections, Rates, MCQs) — Ctrl+K / ⌘K"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <Search className="h-4 w-4 text-cav-accent group-hover:scale-110 transition duration-200 shrink-0" />
                 <span className="truncate text-slate-200 group-hover:text-white font-semibold">
-                  Search Syllabus...
+                  Search...
                 </span>
               </div>
-              <kbd className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-bold text-cav-accent bg-[#051424] border border-cav-border rounded-md shrink-0">
+              <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-bold text-cav-accent bg-[#051424] border border-cav-border rounded-md shrink-0">
                 ⌘K
               </kbd>
             </button>
           </div>
 
           {/* Center Zone: Centered Target Meter (or Next Exam in Active Milestone order, or No Scheduled Exam post-cycle) */}
-          <div className="hidden md:flex items-center justify-center shrink-0">
+          <div className="hidden lg:flex items-center justify-center shrink-0">
             {!examScheduleInfo.hasScheduledExam ? (
               <button
                 onClick={() => setShowExamModal(true)}
@@ -4716,28 +4719,29 @@ export default function App() {
           </div>
 
           {/* Right Quick Action Bar (Right Zone) */}
-          <div className="flex md:flex-1 items-center justify-end gap-1.5 sm:gap-2.5 min-w-0 sm:min-w-[150px] lg:min-w-[190px] pl-1.5 sm:pl-3 lg:pl-6 shrink-0">
+          <div className="flex lg:flex-1 items-center justify-end gap-1 sm:gap-2 min-w-0 pl-1 sm:pl-2 lg:pl-5 shrink-0">
             {/* Mobile-only compact search button */}
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="flex md:hidden items-center justify-center h-11 w-11 bg-[#0d1c2d] border border-cav-accent/35 rounded-xl text-slate-200 hover:text-white transition text-xs font-semibold cursor-pointer shrink-0"
+              aria-label="Search Syllabus"
+              className="flex md:hidden items-center justify-center h-10 w-10 bg-[#0d1c2d] border border-cav-accent/35 rounded-xl text-slate-200 hover:text-white transition text-xs font-semibold cursor-pointer shrink-0"
               title="Search Syllabus (⌘K / Ctrl+K)"
             >
               <Search className="h-4 w-4 text-cav-accent" />
             </button>
 
-            {/* Mobile-only compact Target / Countdown button */}
+            {/* Mobile & Tablet compact Target / Countdown button */}
             <button
               type="button"
               onClick={() => setShowExamModal(true)}
-              className="flex md:hidden items-center gap-1.5 h-11 px-3.5 bg-[#0d1c2d] border border-cav-border rounded-xl text-[11px] font-mono font-bold text-cav-accent shrink-0 cursor-pointer"
+              className="flex lg:hidden items-center gap-1.5 h-10 sm:h-11 px-2.5 sm:px-3 bg-[#0d1c2d] border border-cav-border rounded-xl text-[11px] font-mono font-bold text-cav-accent shrink-0 cursor-pointer"
               title={!examScheduleInfo.hasScheduledExam ? 'No Scheduled Exam — Select Next Attempt' : 'Configure Exam Target Date'}
             >
-              <Calendar className="h-4 w-4 text-cav-accent shrink-0" />
-              <span className="text-white tabular-nums">
+              <Calendar className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-cav-accent shrink-0" />
+              <span className="text-white tabular-nums max-w-[68px] truncate">
                 {!examScheduleInfo.hasScheduledExam
-                  ? 'No Exam'
+                  ? 'Exam'
                   : examScheduleInfo.areExamsStarted
                   ? examScheduleInfo.nextExam.subjectId
                   : timeLeft && !timeLeft.completed
@@ -4751,7 +4755,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setView('pomodora')}
-                className="hidden lg:flex items-center gap-2 h-11 px-3.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/35 text-xs font-bold text-amber-300 transition cursor-pointer max-w-[190px] shrink-0"
+                className="hidden xl:flex items-center gap-2 h-11 px-3.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/35 text-xs font-bold text-amber-300 transition cursor-pointer max-w-[190px] shrink-0"
                 title={`Active Target: [${activeFocusTask.subjectCode}] ${activeFocusTask.title} — Click to open Focus Timer`}
               >
                 <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
@@ -4768,22 +4772,22 @@ export default function App() {
             {currentUser && pendingPeersCount > 0 && (
               <button
                 onClick={() => setView('peers')}
-                className="relative flex items-center justify-center h-11 px-3.5 rounded-xl border bg-rose-500/10 border-rose-500/30 text-rose-400 hover:bg-rose-500/20 shadow-[0_0_12px_rgba(239,68,68,0.2)] transition cursor-pointer group"
+                className="relative flex items-center justify-center h-10 sm:h-11 px-2.5 sm:px-3.5 rounded-xl border bg-rose-500/10 border-rose-500/30 text-rose-400 hover:bg-rose-500/20 shadow-[0_0_12px_rgba(239,68,68,0.2)] transition cursor-pointer group shrink-0"
                 title={`${pendingPeersCount} Pending Peer Request${pendingPeersCount === 1 ? '' : 's'} received! Click to open Peer Lounge.`}
               >
                 <Users className="h-4 w-4 text-rose-400" />
-                <span className="ml-1.5 font-mono text-[10px] font-bold text-rose-300 tabular-nums">
+                <span className="ml-1 font-mono text-[10px] font-bold text-rose-300 tabular-nums">
                   {pendingPeersCount}
                 </span>
               </button>
             )}
 
             {/* 🎓 Read-Only CA Curriculum Level Badge + Profile Quick-Access Icon */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setView('profile')}
-                className="flex items-center gap-2 h-11 px-3 sm:px-4 rounded-xl bg-[#0d1c2d] border border-cav-border hover:border-amber-500/40 text-xs font-bold text-slate-200 transition cursor-pointer whitespace-nowrap shrink-0"
+                className="hidden sm:flex items-center gap-1.5 sm:gap-2 h-10 sm:h-11 px-2.5 sm:px-3.5 rounded-xl bg-[#0d1c2d] border border-cav-border hover:border-amber-500/40 text-xs font-bold text-slate-200 transition cursor-pointer whitespace-nowrap shrink-0"
                 title={
                   hasCourseLevelSelected
                     ? 'Active Course, Level & Group — Click to manage in Profile'
@@ -4794,7 +4798,7 @@ export default function App() {
                 <span className={`font-display text-xs font-extrabold ${hasCourseLevelSelected ? 'text-amber-400' : 'text-slate-300'}`}>
                   {hasCourseLevelSelected
                     ? (CA_CURRICULUM_LEVELS[caLevel]?.shortName || 'CA Final')
-                    : 'Not Selected'}
+                    : 'Select Track'}
                 </span>
                 {hasCourseLevelSelected && !isFoundationLevel(caLevel) && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 font-mono hidden xl:inline">
@@ -4807,7 +4811,7 @@ export default function App() {
                 type="button"
                 onClick={handleToggleDarkMode}
                 aria-label={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                className="relative flex items-center justify-center h-11 w-11 rounded-xl border bg-[#0d1c2d] border-cav-border hover:border-amber-400/50 hover:bg-[#14263b] text-slate-200 hover:text-amber-300 transition-all duration-200 cursor-pointer shrink-0 group"
+                className="relative flex items-center justify-center h-10 w-10 sm:h-11 sm:w-11 rounded-xl border bg-[#0d1c2d] border-cav-border hover:border-amber-400/50 hover:bg-[#14263b] text-slate-200 hover:text-amber-300 transition-all duration-200 cursor-pointer shrink-0 group"
                 title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               >
                 {darkMode ? (
@@ -4822,7 +4826,7 @@ export default function App() {
                 onClick={() => setView('profile')}
                 aria-label="Open Student Profile"
                 aria-current={currentView === 'profile' ? 'page' : undefined}
-                className={`relative flex items-center justify-center h-11 w-11 rounded-xl border transition-all duration-200 cursor-pointer shrink-0 group ${
+                className={`relative flex items-center justify-center h-10 w-10 sm:h-11 sm:w-11 rounded-xl border transition-all duration-200 cursor-pointer shrink-0 group ${
                   currentView === 'profile'
                     ? 'bg-amber-500/20 border-amber-400/75 text-amber-300 shadow-[0_0_16px_rgba(245,158,11,0.28)]'
                     : 'bg-[#0d1c2d] border-cav-border hover:border-amber-400/50 hover:bg-[#14263b] text-slate-200 hover:text-amber-300'
@@ -4849,7 +4853,7 @@ export default function App() {
                   disabled={isSigningOut}
                   onClick={() => { void handleSignOut(); }}
                   aria-label="Sign Out"
-                  className="relative flex items-center justify-center gap-1.5 h-11 px-3 rounded-xl border bg-[#0d1c2d] border-cav-border hover:border-rose-500/45 hover:bg-rose-500/15 text-rose-300 hover:text-rose-200 transition-all duration-200 cursor-pointer shrink-0 whitespace-nowrap disabled:opacity-50"
+                  className="relative hidden sm:flex items-center justify-center gap-1.5 h-10 sm:h-11 px-2.5 sm:px-3 rounded-xl border bg-[#0d1c2d] border-cav-border hover:border-rose-500/45 hover:bg-rose-500/15 text-rose-300 hover:text-rose-200 transition-all duration-200 cursor-pointer shrink-0 whitespace-nowrap disabled:opacity-50"
                   title="Sign Out"
                 >
                   <LogOut className="h-4 w-4 shrink-0" />
@@ -4862,7 +4866,7 @@ export default function App() {
                   type="button"
                   onClick={handleSignIn}
                   aria-label="Sign In"
-                  className="relative hidden sm:flex items-center justify-center gap-1.5 h-11 px-3.5 rounded-xl border bg-amber-500/15 border-amber-400/45 hover:bg-amber-500/25 text-amber-300 transition-all duration-200 cursor-pointer shrink-0 whitespace-nowrap text-xs font-bold"
+                  className="relative hidden sm:flex items-center justify-center gap-1.5 h-10 sm:h-11 px-3 sm:px-3.5 rounded-xl border bg-amber-500/15 border-amber-400/45 hover:bg-amber-500/25 text-amber-300 transition-all duration-200 cursor-pointer shrink-0 whitespace-nowrap text-xs font-bold"
                   title="Sign In to sync study data"
                 >
                   <span>Sign In</span>
@@ -4882,7 +4886,7 @@ export default function App() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.95 }}
               transition={{ duration: 0.25 }}
-              className="fixed top-20 right-6 z-50 max-w-md p-3.5 rounded-2xl bg-slate-950/95 border border-emerald-500/40 text-slate-100 shadow-2xl backdrop-blur-md flex items-start gap-3"
+              className="fixed top-16 sm:top-20 right-3 sm:right-6 left-3 sm:left-auto z-50 sm:max-w-md p-3.5 rounded-2xl bg-slate-950/95 border border-emerald-500/40 text-slate-100 shadow-2xl backdrop-blur-md flex items-start gap-3"
             >
               <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0 mt-0.5">
                 <CheckCheck className="h-4 w-4" />
@@ -4984,6 +4988,7 @@ export default function App() {
 
         {/* Scrollable Main Content Port */}
         <main
+          id="app-main-viewport"
           ref={mainScrollRef}
           data-header-scrolled={isHeaderScrolled ? 'true' : 'false'}
           onScroll={(e) => {
@@ -5037,7 +5042,7 @@ export default function App() {
                 ? 'practace-library'
                 : currentView
             }`}
-            className="w-full max-w-7xl mx-auto min-w-0 px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-12 space-y-3 view-faded-slide"
+            className="w-full max-w-7xl mx-auto min-w-0 safe-x-pad sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-8 sm:pb-12 space-y-3 view-faded-slide"
           >
             {!hasCourseLevelSelected && currentView !== 'profile' && (
               <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-400/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
@@ -5468,7 +5473,7 @@ export default function App() {
                 onClick={() => {
                   mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-40 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0d1c2d]/95 hover:bg-[#16293f] border border-cav-accent/40 hover:border-cav-accent text-cav-accent hover:text-white shadow-xl backdrop-blur-md text-[11px] font-mono font-extrabold uppercase tracking-wider cursor-pointer transition-colors print:hidden"
+                className="mobile-scroll-top-btn fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-3 sm:right-4 md:right-6 z-40 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0d1c2d]/95 hover:bg-[#16293f] border border-cav-accent/40 hover:border-cav-accent text-cav-accent hover:text-white shadow-xl backdrop-blur-md text-[11px] font-mono font-extrabold uppercase tracking-wider cursor-pointer transition-colors print:hidden"
                 title="Scroll back to top"
               >
                 <ArrowUp className="h-3.5 w-3.5" />
@@ -5481,9 +5486,9 @@ export default function App() {
         {/* Mobile Bottom Navigation Bar (Streamlined Thumb-Reach Navigation for Small Screens) */}
         <nav
           aria-label="Mobile quick navigation"
-          className="mobile-bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#071525]/96 border-t border-slate-800/90 backdrop-blur-xl px-1.5 py-1.5 shadow-[0_-8px_28px_rgba(2,8,20,0.55)] print:hidden"
+          className="mobile-bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#071525]/96 border-t border-slate-800/90 backdrop-blur-xl pt-1.5 shadow-[0_-8px_28px_rgba(2,8,20,0.55)] print:hidden"
         >
-          <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
+          <div className="grid grid-cols-5 gap-1 max-w-lg mx-auto">
             {[
               { id: 'home' as const, label: 'Home', icon: Home },
               { id: 'dashboard' as const, label: 'Dashboard', icon: BarChart3 },
@@ -5535,9 +5540,9 @@ export default function App() {
       {/* EXAM COUNTDOWN SELECTOR MODAL */}
       {showExamModal && (
         <ModalPortal>
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
           <div className="fixed inset-0 bg-[#051424]/80 backdrop-blur-md animate-fadeIn" onClick={() => { setShowExamModal(false); setExamModalError(null); }} />
-          <div className="relative w-full max-w-sm bg-[#0d1c2d] border border-cav-border rounded-2xl p-6 shadow-2xl space-y-5 animate-slideUp z-10 select-none">
+          <div className="relative w-full max-w-sm max-h-[calc(100dvh-1.5rem)] overflow-y-auto my-auto bg-[#0d1c2d] border border-cav-border rounded-2xl p-4 sm:p-6 shadow-2xl space-y-4 sm:space-y-5 animate-slideUp z-10 select-none">
             <div className="flex items-center justify-between border-b border-cav-border pb-3">
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-cav-accent" />
@@ -5741,9 +5746,9 @@ export default function App() {
       {/* 🔐 PREMIUM STUDENT PORTAL AUTH MODAL & VERIFICATION FLOW */}
       {isAuthModalOpen && (
         <ModalPortal>
-        <div className="fixed inset-0 z-[160] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[160] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
           <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md animate-fadeIn" onClick={() => { if (!authSubmitting) setIsAuthModalOpen(false); }} />
-          <div className="relative w-full max-w-md bg-[#0c0f1c] border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 animate-slideUp z-10 selection:bg-amber-500/30 selection:text-white">
+          <div className="relative w-full max-w-md max-h-[calc(100dvh-1.5rem)] overflow-y-auto my-auto bg-[#0c0f1c] border border-slate-800 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl space-y-5 sm:space-y-6 animate-slideUp z-10 selection:bg-amber-500/30 selection:text-white">
             <div className="flex items-center justify-between border-b border-slate-850 pb-4">
               <div className="flex items-center gap-2.5">
                 <BrandMark size="xs" showIcon />
