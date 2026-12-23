@@ -830,82 +830,16 @@ export default function DigitalPomodora({
   // Show Goal sliders
   const [showGoalSlider, setShowGoalSlider] = useState(false);
 
-  // Full Screen Master Clock State
+  // Full Screen Master Clock State (pure in-app edge-to-edge overlay without native browser fullscreen shifts)
   const [isClockFullscreen, setIsClockFullscreen] = useState(false);
 
-  // Monitor browser fullscreenchange events to keep isClockFullscreen in sync
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      const isCurrentlyFullscreen = !!(
-        document.fullscreenElement ||
-        (document as any).webkitFullscreenElement ||
-        (document as any).msFullscreenElement
-      );
-      if (!isCurrentlyFullscreen && isClockFullscreen) {
-        setIsClockFullscreen(false);
-      }
-    };
-
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
-    document.addEventListener('msfullscreenchange', handleFullscreenChange);
-
-    return () => {
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
-      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
-      document.removeEventListener('msfullscreenchange', handleFullscreenChange);
-    };
-  }, [isClockFullscreen]);
-
   const handleEnterFullscreen = async () => {
-    try {
-      const elem = document.documentElement;
-      if (elem.requestFullscreen) {
-        await elem.requestFullscreen();
-      } else if ((elem as any).webkitRequestFullscreen) {
-        await (elem as any).webkitRequestFullscreen();
-      } else if ((elem as any).msRequestFullscreen) {
-        await (elem as any).msRequestFullscreen();
-      }
-    } catch (err) {
-      console.warn("Fullscreen request failed (probably in iframe):", err);
-    }
-    // Set state regardless of success to provide fallback fixed fullscreen experience
     setIsClockFullscreen(true);
   };
 
   const handleExitFullscreen = async () => {
-    try {
-      const isCurrentlyFullscreen = !!(
-        document.fullscreenElement ||
-        (document as any).webkitFullscreenElement ||
-        (document as any).msFullscreenElement
-      );
-      if (isCurrentlyFullscreen) {
-        if (document.exitFullscreen) {
-          await document.exitFullscreen();
-        } else if ((document as any).webkitExitFullscreen) {
-          await (document as any).webkitExitFullscreen();
-        } else if ((document as any).msExitFullscreen) {
-          await (document as any).msExitFullscreen();
-        }
-      }
-    } catch (err) {
-      console.warn("Fullscreen exit failed:", err);
-    }
     setIsClockFullscreen(false);
   };
-
-  useEffect(() => {
-    if (!isClockFullscreen) return;
-    const handleEscapeKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        handleExitFullscreen();
-      }
-    };
-    window.addEventListener('keydown', handleEscapeKey);
-    return () => window.removeEventListener('keydown', handleEscapeKey);
-  }, [isClockFullscreen]);
 
   // Custom Study configs
   const [selectedSubject, setSelectedSubject] = useState<SubjectId>(() => {
@@ -1320,6 +1254,31 @@ export default function DigitalPomodora({
   const [showTaskPopup, setShowTaskPopup] = useState(false);
   const prevActiveFocusTaskTitleRef = useRef<string | null>(activeFocusTask?.title || null);
   const [showSubjectSelectModal, setShowSubjectSelectModal] = useState(false);
+
+  // Lock background page scroll and support Esc dismissal while Master Clock Fullscreen is open
+  useEffect(() => {
+    if (!isClockFullscreen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    const handleEscapeKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showSubjectSelectModal) {
+          setShowSubjectSelectModal(false);
+          return;
+        }
+        handleExitFullscreen();
+      }
+    };
+    window.addEventListener('keydown', handleEscapeKey);
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      window.removeEventListener('keydown', handleEscapeKey);
+    };
+  }, [isClockFullscreen, showSubjectSelectModal]);
   const [tempSubject, setTempSubject] = useState<SubjectId | ''>('');
   const [tempChapter, setTempChapter] = useState<string>('');
   const [tempRelevance, setTempRelevance] = useState<'General' | 'Revision' | 'Final Revision'>('General');
@@ -13150,7 +13109,7 @@ export default function DigitalPomodora({
       <AnimatePresence>
         {showTaskPopup && activeFocusTask && (
           <ModalPortal triggerKey={activeFocusTask.title}>
-          <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[120] flex items-center justify-center p-4">
             <motion.div 
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -13284,7 +13243,7 @@ export default function DigitalPomodora({
       <AnimatePresence>
         {showSubjectSelectModal && (
           <ModalPortal>
-          <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-4">
+          <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[120] flex items-center justify-center p-3 sm:p-4">
             <motion.div 
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -15944,15 +15903,17 @@ export default function DigitalPomodora({
       )}
     </AnimatePresence>
 
-    {/* Master Clock Fullscreen Overlay */}
+    {/* Master Clock Fullscreen Overlay — Exact Edge-to-Edge Device Fit (Zero Scroll / Zero Zoom) */}
     <AnimatePresence>
       {isClockFullscreen && (
         <ModalPortal>
         <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className={`fixed inset-0 z-[9999] backdrop-blur-xl flex flex-col items-center justify-between p-6 sm:p-10 select-none text-white overflow-y-auto transition-colors duration-500 ${
+          initial={{ opacity: 0, scale: 0.99 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.99 }}
+          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          data-mode={activeMode}
+          className={`master-clock-fullscreen-overlay fixed inset-0 z-[90] w-[100dvw] h-[100dvh] overflow-hidden flex flex-col items-center justify-between gap-2 sm:gap-4 select-none text-white transition-colors duration-300 ${
             activeMode === 'study'
               ? focusIntensityMode === 'deep_work'
                 ? 'bg-gradient-to-br from-[#0d0415] via-[#07030d] to-[#030106]'
@@ -15966,35 +15927,23 @@ export default function DigitalPomodora({
               : 'bg-gradient-to-br from-[#080d1a] via-[#040810] to-[#020306]'
           }`}
         >
-          {/* Subtle Ambient flows */}
-          <div className="absolute inset-0 overflow-hidden pointer-events-none">
-            <div className={`absolute -top-48 -left-48 h-96 w-96 rounded-full blur-3xl opacity-20 transition-all duration-1000 ${
-              activeMode === 'study' ? (focusIntensityMode === 'deep_work' ? 'bg-rose-500/25' : 'bg-teal-400/25') : 
-              activeMode === 'break' ? 'bg-emerald-500/20' :
-              activeMode === 'routine' ? 'bg-indigo-500/20' :
-              activeMode === 'sleep' ? 'bg-amber-500/20' : 'bg-slate-500/10'
-            }`}></div>
-            <div className={`absolute -bottom-48 -right-48 h-96 w-96 rounded-full blur-3xl opacity-20 transition-all duration-1000 ${
-              activeMode === 'study' ? (focusIntensityMode === 'deep_work' ? 'bg-amber-500/25' : 'bg-cyan-400/25') : 
-              activeMode === 'break' ? 'bg-teal-500/20' :
-              activeMode === 'routine' ? 'bg-purple-500/20' :
-              activeMode === 'sleep' ? 'bg-orange-500/20' : 'bg-slate-500/10'
-            }`}></div>
-          </div>
-
-          {/* Header Row */}
-          <div className="w-full max-w-7xl flex items-center justify-between z-10 shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-slate-900 border border-slate-800 rounded-xl">
-                <Clock className="h-4.5 w-4.5 text-[#00f3ff]" />
+          {/* Compact Top Header Row */}
+          <div className="w-full max-w-6xl flex items-center justify-between gap-2 z-10 shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="master-clock-fs-btn h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-center shrink-0">
+                <Clock className="h-4 w-4 text-cyan-400" />
               </div>
-              <div className="text-left">
-                <p className="text-[9px] font-mono font-extrabold uppercase tracking-widest text-slate-500">CA Final Focus Timer</p>
-                <h2 className="text-xs font-black uppercase text-white font-mono tracking-wider">Master Flow Clock</h2>
+              <div className="text-left min-w-0">
+                <h2 className="text-xs sm:text-sm font-black uppercase text-white font-mono tracking-wider truncate leading-tight">
+                  Master Flow Clock
+                </h2>
+                <p className="master-clock-fs-date text-[10px] font-mono text-slate-400 truncate leading-tight">
+                  Focus Timer
+                </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               {activeMode === 'study' && (
                 <button
                   type="button"
@@ -16006,136 +15955,145 @@ export default function DigitalPomodora({
                     }
                     window.dispatchEvent(new Event('practca_trigger_pip_popout'));
                   }}
-                  className="p-2.5 bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/40 hover:border-cyan-400 text-cyan-300 hover:text-white rounded-xl transition-all duration-300 shadow-lg cursor-pointer flex items-center gap-1.5 text-[10px] font-bold font-mono tracking-wider uppercase"
+                  className="master-clock-fs-btn h-10 px-3 bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 hover:text-white rounded-xl transition cursor-pointer inline-flex items-center justify-center gap-1.5 text-[11px] font-bold font-mono tracking-wider uppercase whitespace-nowrap shrink-0"
                   title="Pop out Always-on-Top Picture-in-Picture Timer Window"
                 >
-                  <PictureInPicture2 className="h-3.5 w-3.5 text-cyan-400" />
+                  <PictureInPicture2 className="h-3.5 w-3.5 shrink-0" />
                   <span className="hidden sm:inline">PiP Timer</span>
                 </button>
               )}
-              
+
               <button
+                type="button"
                 onClick={handleExitFullscreen}
-                className="p-2.5 bg-slate-900/95 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-white rounded-xl transition-all duration-300 shadow-lg cursor-pointer flex items-center gap-2 text-[10px] font-bold font-mono tracking-wider uppercase"
-                title="Minimize [Esc]"
+                className="master-clock-fs-btn h-10 px-3 sm:px-4 bg-slate-900/95 hover:bg-slate-800 border border-slate-700/80 text-slate-200 hover:text-white rounded-xl transition cursor-pointer inline-flex items-center justify-center gap-1.5 text-[11px] font-bold font-mono tracking-wider uppercase whitespace-nowrap shrink-0"
+                title="Exit Fullscreen (Esc)"
               >
-                <Minimize2 className="h-3.5 w-3.5" />
-                <span>Exit Fullscreen</span>
+                <Minimize2 className="h-3.5 w-3.5 shrink-0" />
+                <span>Exit</span>
               </button>
             </div>
           </div>
 
-          {/* Main Huge Display Container */}
-          <div className="flex-1 flex flex-col items-center justify-center text-center space-y-6 sm:space-y-8 z-10 w-full max-w-5xl px-4 py-8">
-            {/* Active Mode Capsule Banner */}
-            <div className="flex flex-col items-center gap-3 w-full">
-              <div className={`px-8 py-3.5 sm:px-12 sm:py-4.5 rounded-2xl border-2 flex flex-col sm:flex-row items-center justify-center gap-4 backdrop-blur-xl transition-all duration-500 shadow-[0_15px_40px_rgba(0,0,0,0.6)] ${
-                activeMode === 'study' ? 'bg-[#00f3ff]/15 border-[#00f3ff]/45 text-[#00f3ff] shadow-[#00f3ff]/5' :
-                activeMode === 'break' ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-400 shadow-emerald-500/5' :
-                activeMode === 'routine' ? 'bg-indigo-500/15 border-indigo-500/45 text-indigo-400 shadow-indigo-500/5' :
-                activeMode === 'sleep' ? 'bg-amber-500/15 border-amber-500/45 text-amber-400 shadow-amber-500/5' :
-                'bg-slate-900/60 border-slate-800 text-slate-400'
-              }`}>
-                <div className="flex items-center gap-3">
-                  <span className="relative flex h-4.5 w-4.5 shrink-0">
-                    <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                      activeMode === 'study' ? 'bg-[#00f3ff]' :
-                      activeMode === 'break' ? 'bg-emerald-400' :
-                      activeMode === 'routine' ? 'bg-indigo-400' :
-                      activeMode === 'sleep' ? 'bg-amber-400' : 'bg-slate-400'
-                    }`}></span>
-                    <span className={`relative inline-flex rounded-full h-4.5 w-4.5 border-2 border-slate-950/85 ${
-                      activeMode === 'study' ? 'bg-[#00f3ff]' :
-                      activeMode === 'break' ? 'bg-emerald-500' :
-                      activeMode === 'routine' ? 'bg-indigo-500' :
-                      activeMode === 'sleep' ? 'bg-amber-500' : 'bg-slate-500'
-                    }`}></span>
-                  </span>
-                  
-                  <span className="text-lg sm:text-xl md:text-2xl font-black uppercase tracking-widest font-mono">
-                    {activeMode === 'idle' ? 'STATUS: IDLE' : activeMode === 'routine' && activeRoutineName ? `${activeRoutineName.toUpperCase()} ROUTINE` : MODE_META[activeMode].label}
-                  </span>
-                </div>
+          {/* Fluid Viewport-Fitted Center Stage (Never Overflows or Scrolls) */}
+          <div className="master-clock-fs-stage flex-1 min-h-0 w-full max-w-5xl flex flex-col items-center justify-center text-center gap-3 sm:gap-5 z-10 overflow-hidden px-1">
+            {/* Unboxed Live Mode Status Line */}
+            <div className="flex items-center justify-center gap-2 text-xs sm:text-sm font-mono font-bold max-w-full px-2 shrink-0">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                {activeMode !== 'idle' && (
+                  <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                    activeMode === 'study' ? 'bg-cyan-400' :
+                    activeMode === 'break' ? 'bg-emerald-400' :
+                    activeMode === 'routine' ? 'bg-indigo-400' :
+                    'bg-amber-400'
+                  }`} />
+                )}
+                <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                  activeMode === 'idle' && pausedSessionState ? 'bg-amber-500' :
+                  activeMode === 'study' ? 'bg-cyan-500' :
+                  activeMode === 'break' ? 'bg-emerald-500' :
+                  activeMode === 'routine' ? 'bg-indigo-500' :
+                  activeMode === 'sleep' ? 'bg-amber-500' : 'bg-slate-400'
+                }`} />
+              </span>
 
-                {activeMode === 'study' && (
-                  <div className="text-[11px] sm:text-xs md:text-sm font-black text-white bg-slate-950/90 px-4 py-1.5 rounded-xl border border-slate-800 shadow-md">
+              <span className={`uppercase tracking-wider whitespace-nowrap ${
+                activeMode === 'idle' && pausedSessionState ? 'text-amber-500' :
+                activeMode === 'study' ? 'text-cyan-500 dark:text-cyan-300' :
+                activeMode === 'break' ? 'text-emerald-600 dark:text-emerald-400' :
+                activeMode === 'routine' ? 'text-indigo-600 dark:text-indigo-400' :
+                activeMode === 'sleep' ? 'text-amber-600 dark:text-amber-400' :
+                'master-clock-fs-date text-slate-400'
+              }`}>
+                {activeMode === 'idle' && pausedSessionState
+                  ? `Paused · ${MODE_META[pausedSessionState.mode || 'study'].label}`
+                  : activeMode === 'idle'
+                  ? 'Idle'
+                  : activeMode === 'routine' && activeRoutineName
+                  ? `${activeRoutineName} Routine`
+                  : activeMode === 'sleep' && isPowerNapping
+                  ? `Power Nap (${powerNapTargetMins}m)`
+                  : MODE_META[activeMode].label}
+              </span>
+
+              {activeMode === 'study' && (
+                <>
+                  <span aria-hidden="true" className="text-slate-400">·</span>
+                  <span className="master-clock-fs-date text-slate-300 truncate max-w-[52vw] sm:max-w-md font-semibold">
                     {selectedSubject} — {SUBJECT_NAMES[selectedSubject]}
-                  </div>
-                )}
-                {activeMode === 'routine' && activeRoutineName && (
-                  <div className="text-[11px] sm:text-xs md:text-sm font-black text-indigo-300 bg-slate-950/90 px-4 py-1.5 rounded-xl border border-indigo-500/30 shadow-md flex items-center gap-2 font-mono">
-                    <span>{activeRoutineName} ({activeRoutineTargetMinutes}m)</span>
-                  </div>
-                )}
-              </div>
+                  </span>
+                </>
+              )}
+
+              {activeMode === 'routine' && activeRoutineName && (
+                <>
+                  <span aria-hidden="true" className="text-slate-400">·</span>
+                  <span className="master-clock-fs-date text-slate-300 whitespace-nowrap font-semibold">
+                    {activeRoutineTargetMinutes}m target
+                  </span>
+                </>
+              )}
             </div>
 
-            {/* Giant Clock Numbers Framed by Boundary Line */}
-            <div className={`relative w-full max-w-[660px] p-5 sm:p-10 md:p-12 rounded-[28px] sm:rounded-[36px] border shadow-[0_0_60px_rgba(0,0,0,0.8)] overflow-hidden transition-colors duration-500 ${
+            {/* Framed Digital Wall Clock — Coupled to Both Viewport Width & Height */}
+            <div className={`master-clock-fs-card relative w-full max-w-[min(94vw,860px)] px-4 py-5 sm:px-10 sm:py-8 md:py-10 rounded-3xl border shadow-2xl overflow-hidden shrink-0 transition-colors duration-300 ${
               activeMode === 'study'
                 ? focusIntensityMode === 'deep_work'
-                  ? 'bg-[#100419]/90 border-rose-500/35'
-                  : 'bg-[#04151a]/90 border-teal-500/35'
+                  ? 'bg-[#100419]/95 border-rose-500/35'
+                  : 'bg-[#04151a]/95 border-teal-500/35'
                 : activeMode === 'break'
-                ? 'bg-[#051c14]/90 border-emerald-500/35'
+                ? 'bg-[#051c14]/95 border-emerald-500/35'
                 : activeMode === 'routine'
-                ? 'bg-[#180e04]/90 border-amber-500/35'
+                ? 'bg-[#180e04]/95 border-amber-500/35'
                 : activeMode === 'sleep'
-                ? 'bg-[#0d0a20]/90 border-indigo-500/35'
-                : 'bg-slate-900/90 border-slate-800'
+                ? 'bg-[#0d0a20]/95 border-indigo-500/35'
+                : 'bg-slate-900/95 border-slate-800'
             }`}>
               {(() => {
                 const daySecs = wallTime.getHours() * 3600 + wallTime.getMinutes() * 60 + wallTime.getSeconds();
                 const dayProgressRatio = Math.min(1, Math.max(0, daySecs / 86400));
                 return (
                   <>
-                    <svg 
-                      className="absolute inset-0 w-full h-full pointer-events-none rounded-[36px] overflow-hidden" 
-                      viewBox="0 0 1000 400" 
+                    <svg
+                      className="absolute inset-0 w-full h-full pointer-events-none"
+                      viewBox="0 0 1000 400"
                       preserveAspectRatio="none"
                     >
                       <defs>
                         <linearGradient id="wallClock24hGlowFS" x1="0%" y1="0%" x2="100%" y2="100%">
-                          <stop offset="0%" stopColor={activeMode === 'study' ? (focusIntensityMode === 'deep_work' ? '#f43f5e' : '#2dd4bf') : activeMode === 'break' ? '#10b981' : activeMode === 'routine' ? '#f59e0b' : activeMode === 'sleep' ? '#6366f1' : '#00f3ff'} />
-                          <stop offset="35%" stopColor={activeMode === 'study' ? (focusIntensityMode === 'deep_work' ? '#f59e0b' : '#00f3ff') : activeMode === 'break' ? '#34d399' : activeMode === 'routine' ? '#fbbf24' : activeMode === 'sleep' ? '#818cf8' : '#38bdf8'} />
-                          <stop offset="70%" stopColor={activeMode === 'study' ? (focusIntensityMode === 'deep_work' ? '#c084fc' : '#34d399') : activeMode === 'break' ? '#059669' : activeMode === 'routine' ? '#d97706' : activeMode === 'sleep' ? '#4f46e5' : '#818cf8'} />
-                          <stop offset="100%" stopColor={activeMode === 'study' ? (focusIntensityMode === 'deep_work' ? '#f43f5e' : '#2dd4bf') : activeMode === 'break' ? '#10b981' : activeMode === 'routine' ? '#f59e0b' : activeMode === 'sleep' ? '#6366f1' : '#00f3ff'} />
+                          <stop offset="0%" stopColor={activeMode === 'study' ? (focusIntensityMode === 'deep_work' ? '#f43f5e' : '#0284c7') : activeMode === 'break' ? '#10b981' : activeMode === 'routine' ? '#6366f1' : activeMode === 'sleep' ? '#f59e0b' : '#0ea5e9'} />
+                          <stop offset="50%" stopColor={activeMode === 'study' ? (focusIntensityMode === 'deep_work' ? '#f59e0b' : '#06b6d4') : activeMode === 'break' ? '#34d399' : activeMode === 'routine' ? '#818cf8' : activeMode === 'sleep' ? '#fbbf24' : '#38bdf8'} />
+                          <stop offset="100%" stopColor={activeMode === 'study' ? (focusIntensityMode === 'deep_work' ? '#c084fc' : '#14b8a6') : activeMode === 'break' ? '#059669' : activeMode === 'routine' ? '#4f46e5' : activeMode === 'sleep' ? '#d97706' : '#6366f1'} />
                         </linearGradient>
-                        <filter id="wallClockNeonFilterFS" x="-20%" y="-20%" width="140%" height="140%">
-                          <feGaussianBlur stdDeviation="4" result="blur" />
-                          <feMerge>
-                            <feMergeNode in="blur" />
-                            <feMergeNode in="SourceGraphic" />
-                          </feMerge>
-                        </filter>
                       </defs>
                       <path
-                        d="M 500,4 L 970,4 A 26,26 0 0 1 996,30 L 996,370 A 26,26 0 0 1 970,396 L 500,396 L 30,396 A 26,26 0 0 1 4,370 L 4,30 A 26,26 0 0 1 30,4 L 500,4 Z"
+                        d="M 500,4 L 972,4 A 24,24 0 0 1 996,28 L 996,372 A 24,24 0 0 1 972,396 L 500,396 L 28,396 A 24,24 0 0 1 4,372 L 4,28 A 24,24 0 0 1 28,4 L 500,4 Z"
                         fill="none"
                         stroke="rgba(255, 255, 255, 0.08)"
                         strokeWidth="4"
+                        className="master-clock-fs-track"
                       />
                       <path
-                        d="M 500,4 L 970,4 A 26,26 0 0 1 996,30 L 996,370 A 26,26 0 0 1 970,396 L 500,396 L 30,396 A 26,26 0 0 1 4,370 L 4,30 A 26,26 0 0 1 30,4 L 500,4 Z"
+                        d="M 500,4 L 972,4 A 24,24 0 0 1 996,28 L 996,372 A 24,24 0 0 1 972,396 L 500,396 L 28,396 A 24,24 0 0 1 4,372 L 4,28 A 24,24 0 0 1 28,4 L 500,4 Z"
                         fill="none"
                         stroke="url(#wallClock24hGlowFS)"
-                        strokeWidth="6"
+                        strokeWidth="5.5"
                         strokeLinecap="round"
                         pathLength="1000"
                         strokeDasharray="1000"
                         strokeDashoffset={1000 * (1 - dayProgressRatio)}
-                        filter="url(#wallClockNeonFilterFS)"
                         style={{ transition: 'stroke-dashoffset 0.8s ease-out' }}
                       />
                     </svg>
 
-                    <div className="text-center space-y-3 relative z-10">
-                      <div className="inline-flex items-center justify-center px-5 py-1.5 rounded-2xl bg-slate-950/85 border border-slate-800">
-                        <span className="text-xs sm:text-sm font-mono font-black tracking-widest text-[#00f3ff] leading-none tabular-nums">
-                          {`${wallTime.toLocaleDateString('en-US', { weekday: 'long' })} - ${wallTime.toLocaleDateString('en-US', { month: 'short' })} ${String(wallTime.getDate()).padStart(2, '0')}`}
-                        </span>
-                      </div>
-                      <h1 className="text-6xl sm:text-8xl md:text-9xl lg:text-[11rem] font-mono font-black tracking-tight select-none cursor-default text-white drop-shadow-[0_0_55px_rgba(0,243,255,0.25)] tabular-nums">
+                    <div className="relative z-10 flex flex-col items-center justify-center gap-1.5 sm:gap-2.5">
+                      <p className="master-clock-fs-date text-xs sm:text-sm font-mono font-semibold tracking-wider text-slate-300 tabular-nums whitespace-nowrap">
+                        {`${wallTime.toLocaleDateString('en-US', { weekday: 'long' })} · ${wallTime.toLocaleDateString('en-US', { month: 'short' })} ${String(wallTime.getDate()).padStart(2, '0')}`}
+                      </p>
+                      <h1
+                        className="master-clock-fs-digits font-mono font-black tracking-tight tabular-nums whitespace-nowrap leading-none text-white drop-shadow-[0_0_40px_rgba(0,243,255,0.22)]"
+                        style={{ fontSize: 'clamp(2.05rem, min(10.2vw, 13.5dvh), 6.5rem)' }}
+                      >
                         {formatWallClock(wallTime)}
                       </h1>
                     </div>
@@ -16144,168 +16102,148 @@ export default function DigitalPomodora({
               })()}
             </div>
 
-            {/* Elapsed Timer in Fullscreen */}
-            <AnimatePresence mode="wait">
-              {activeMode !== 'idle' ? (
-                <motion.div 
-                  initial={{ opacity: 0, scale: 0.92 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.92 }}
-                  className="flex flex-col items-center gap-3.5 w-full"
-                >
-                  <span className="text-[10px] sm:text-[11px] font-mono uppercase tracking-widest text-slate-400 font-black flex items-center gap-2 bg-slate-900/60 border border-slate-850 px-4 py-1.5 rounded-full select-none">
-                    <span className="relative flex h-2 w-2 shrink-0">
-                      <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                        activeMode === 'study' ? 'bg-[#00f3ff]' :
-                        activeMode === 'break' ? 'bg-emerald-400' :
-                        activeMode === 'routine' ? 'bg-indigo-400' :
-                        activeMode === 'sleep' ? 'bg-amber-400' : 'bg-slate-450'
-                      }`} />
-                      <span className={`relative inline-flex rounded-full h-2 w-2 ${
-                        activeMode === 'study' ? 'bg-[#00f3ff]' :
-                        activeMode === 'break' ? 'bg-emerald-500' :
-                        activeMode === 'routine' ? 'bg-indigo-500' :
-                        activeMode === 'sleep' ? 'bg-amber-500' : 'bg-slate-500'
-                      }`} />
-                    </span>
-                    Active Channel Elapsed Time
+            {/* Compact Live Elapsed Timer & Controls (Only when a channel is active or paused) */}
+            {(activeMode !== 'idle' || pausedSessionState) && (
+              <div className={`master-clock-fs-elapsed inline-flex flex-wrap items-center justify-center gap-3 sm:gap-5 px-4 sm:px-6 py-2.5 sm:py-3 rounded-2xl border bg-slate-900/90 shrink-0 max-w-[94vw] transition-colors duration-300 ${
+                activeMode === 'idle' && pausedSessionState ? 'border-amber-500/45' :
+                activeMode === 'study' ? 'border-cyan-500/35' :
+                activeMode === 'break' ? 'border-emerald-500/35' :
+                activeMode === 'routine' ? 'border-indigo-500/35' :
+                'border-amber-500/35'
+              }`}>
+                <div className="flex items-baseline gap-2.5">
+                  <span className="master-clock-fs-date text-[10px] sm:text-xs font-mono uppercase tracking-wider font-bold text-slate-400 whitespace-nowrap">
+                    {activeMode === 'idle' && pausedSessionState ? 'Paused' : 'Elapsed'}
                   </span>
-                  
-                  <div className={`flex items-center justify-center px-10 py-5 sm:py-6 bg-slate-900/90 border-2 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-md transition-all duration-500 ${
-                    activeMode === 'study' ? 'border-[#00f3ff]/35 shadow-[#00f3ff]/5' :
-                    activeMode === 'break' ? 'border-emerald-500/35 shadow-emerald-500/5' :
-                    activeMode === 'routine' ? 'border-indigo-500/35 shadow-indigo-500/5' :
-                    activeMode === 'sleep' ? 'border-amber-500/35 shadow-amber-500/5' :
-                    'border-slate-850 shadow-transparent'
-                  }`}>
-                    <span className={`text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black font-mono tracking-tight tabular-nums transition-colors duration-500 ${
-                      activeMode === 'study' ? 'text-[#00f3ff] drop-shadow-[0_0_20px_rgba(0,243,255,0.4)]' :
-                      activeMode === 'break' ? 'text-emerald-400 drop-shadow-[0_0_20px_rgba(52,211,153,0.4)]' :
-                      activeMode === 'routine' ? 'text-indigo-400 drop-shadow-[0_0_20px_rgba(129,140,248,0.4)]' :
-                      activeMode === 'sleep' ? 'text-amber-400 drop-shadow-[0_0_20px_rgba(251,191,36,0.4)]' :
-                      'text-white'
-                    }`}>
-                      {formatElapsed(modeSeconds)}
-                    </span>
-                  </div>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
+                  <span
+                    className={`font-black font-mono tracking-tight tabular-nums whitespace-nowrap leading-none ${
+                      activeMode === 'idle' && pausedSessionState ? 'text-amber-500' :
+                      activeMode === 'study' ? 'text-cyan-600 dark:text-cyan-300' :
+                      activeMode === 'break' ? 'text-emerald-600 dark:text-emerald-400' :
+                      activeMode === 'routine' ? 'text-indigo-600 dark:text-indigo-400' :
+                      'text-amber-600 dark:text-amber-400'
+                    }`}
+                    style={{ fontSize: 'clamp(1.25rem, min(6vw, 6.2dvh), 2.75rem)' }}
+                  >
+                    {activeMode === 'sleep' && isPowerNapping
+                      ? `${formatElapsed(powerNapTimeLeftSeconds)} left`
+                      : formatElapsed(modeSeconds)}
+                  </span>
+                </div>
+
+                {(activeMode !== 'idle' && activeMode !== 'sleep') || pausedSessionState ? (
+                  <button
+                    type="button"
+                    onClick={handleToggleMainClockPauseResume}
+                    className={`h-9 px-3.5 rounded-xl text-[11px] font-mono font-bold uppercase tracking-wider border transition inline-flex items-center justify-center cursor-pointer whitespace-nowrap shrink-0 ${
+                      pausedSessionState
+                        ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-700 dark:text-emerald-300 border-emerald-500/45'
+                        : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border-amber-500/40'
+                    }`}
+                  >
+                    {pausedSessionState ? 'Resume' : 'Pause'}
+                  </button>
+                ) : null}
+
+                {activeMode === 'routine' && (
+                  <button
+                    type="button"
+                    onClick={handleMoveToStudyFromRoutine}
+                    className="h-9 px-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] font-mono uppercase tracking-wider rounded-xl transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                    <span>Finish & Study</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Interactive Footer Controls / Channel Switcher */}
-          <div className="w-full max-w-4xl z-10 flex flex-col items-center gap-5 mt-auto shrink-0">
-            {/* Direct Routine to Study quick CTA in Fullscreen */}
-            {activeMode === 'routine' && (
-              <motion.div 
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="w-full flex items-center justify-between p-3.5 bg-indigo-950/60 border border-indigo-500/40 rounded-2xl backdrop-blur-md shadow-xl"
+          {/* Compact Single-Row Bottom Channel Switcher */}
+          <div className="w-full max-w-3xl z-10 shrink-0">
+            <div className="master-clock-fs-dock grid grid-cols-5 gap-1.5 sm:gap-2 bg-slate-900/70 border border-slate-800 p-1.5 rounded-2xl">
+              {/* Study */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeMode === 'study') {
+                    handleModeSelection('study');
+                  } else {
+                    setTempSubject('');
+                    setSelectedTaskIdForModal('');
+                    setShowSubjectSelectModal(true);
+                  }
+                }}
+                className={`min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-xl text-[10px] sm:text-xs font-bold font-mono tracking-wide uppercase transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap ${
+                  activeMode === 'study'
+                    ? 'master-clock-fs-btn-active-study bg-cyan-500/20 border border-cyan-400/45 text-cyan-300 font-black'
+                    : 'master-clock-fs-btn bg-slate-950/75 border border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800'
+                }`}
               >
-                <div className="flex items-center gap-2.5 text-left">
-                  <ClipboardList className="h-5 w-5 text-indigo-400 animate-pulse" />
-                  <div>
-                    <p className="text-xs font-bold text-white font-mono uppercase tracking-wider">Routine Block In Progress</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleMoveToStudyFromRoutine}
-                  className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs font-mono uppercase tracking-wider rounded-xl transition shadow-lg shadow-amber-500/20 flex items-center gap-2 cursor-pointer"
-                >
-                  <BookOpen className="h-4 w-4 fill-slate-950" />
-                  <span>Finish Routine & Study ⚡</span>
-                </button>
-              </motion.div>
-            )}
+                <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                <span>Study</span>
+              </button>
 
-            {/* Quick Channel Toggles */}
-            <div className="w-full space-y-2.5">
-              <p className="text-[9px] font-mono uppercase tracking-widest text-slate-500 font-bold text-center">Immersive Channel Switcher</p>
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-3 bg-slate-900/40 border border-slate-850 p-2 rounded-[20px] backdrop-blur-md">
-                {/* Study Focus */}
-                <button
-                  onClick={() => {
-                    if (activeMode === 'study') {
-                      handleModeSelection('study');
-                    } else {
-                      setTempSubject('');
-                      setSelectedTaskIdForModal('');
-                      setShowSubjectSelectModal(true);
-                    }
-                  }}
-                  className={`px-4 py-3 rounded-xl text-[10px] font-bold font-mono tracking-wider uppercase transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer ${
-                    activeMode === 'study'
-                      ? 'bg-[#00f3ff]/20 border border-[#00f3ff]/30 text-[#00f3ff] shadow-[0_0_15px_rgba(0,243,255,0.15)] font-black'
-                      : 'bg-slate-950/60 border border-slate-900/80 hover:border-slate-800 text-slate-400 hover:text-white hover:bg-slate-900'
-                  }`}
-                >
-                  <BookOpen className="h-3.5 w-3.5" />
-                  <span>Study</span>
-                </button>
+              {/* Break */}
+              <button
+                type="button"
+                onClick={() => handleModeSelection('break')}
+                className={`min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-xl text-[10px] sm:text-xs font-bold font-mono tracking-wide uppercase transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap ${
+                  activeMode === 'break'
+                    ? 'master-clock-fs-btn-active-break bg-emerald-500/20 border border-emerald-400/45 text-emerald-300 font-black'
+                    : 'master-clock-fs-btn bg-slate-950/75 border border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800'
+                }`}
+              >
+                <Coffee className="h-3.5 w-3.5 shrink-0" />
+                <span>Break</span>
+              </button>
 
-                {/* Break Rest */}
-                <button
-                  onClick={() => handleModeSelection('break')}
-                  className={`px-4 py-3 rounded-xl text-[10px] font-bold font-mono tracking-wider uppercase transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer ${
-                    activeMode === 'break'
-                      ? 'bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.15)] font-black'
-                      : 'bg-slate-950/60 border border-slate-900/80 hover:border-slate-800 text-slate-400 hover:text-white hover:bg-slate-900'
-                  }`}
-                >
-                  <Coffee className="h-3.5 w-3.5" />
-                  <span>Break</span>
-                </button>
+              {/* Routine */}
+              <button
+                type="button"
+                onClick={() => handleModeSelection('routine')}
+                className={`min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-xl text-[10px] sm:text-xs font-bold font-mono tracking-wide uppercase transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap ${
+                  activeMode === 'routine'
+                    ? 'master-clock-fs-btn-active-routine bg-indigo-500/20 border border-indigo-400/45 text-indigo-300 font-black'
+                    : 'master-clock-fs-btn bg-slate-950/75 border border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800'
+                }`}
+              >
+                <ClipboardList className="h-3.5 w-3.5 shrink-0" />
+                <span>Routine</span>
+              </button>
 
-                {/* Routine */}
-                <button
-                  onClick={() => handleModeSelection('routine')}
-                  className={`px-4 py-3 rounded-xl text-[10px] font-bold font-mono tracking-wider uppercase transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer ${
-                    activeMode === 'routine'
-                      ? 'bg-indigo-500/20 border border-indigo-500/30 text-indigo-400 shadow-[0_0_15px_rgba(99,102,241,0.15)] font-black'
-                      : 'bg-slate-950/60 border border-slate-900/80 hover:border-slate-800 text-slate-400 hover:text-white hover:bg-slate-900'
-                  }`}
-                >
-                  <ClipboardList className="h-3.5 w-3.5" />
-                  <span>Routine</span>
-                </button>
+              {/* Sleep */}
+              <button
+                type="button"
+                onClick={() => handleModeSelection('sleep')}
+                className={`min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-xl text-[10px] sm:text-xs font-bold font-mono tracking-wide uppercase transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap ${
+                  activeMode === 'sleep'
+                    ? 'master-clock-fs-btn-active-sleep bg-amber-500/20 border border-amber-400/45 text-amber-300 font-black'
+                    : 'master-clock-fs-btn bg-slate-950/75 border border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800'
+                }`}
+              >
+                <Moon className="h-3.5 w-3.5 shrink-0" />
+                <span>Sleep</span>
+              </button>
 
-                {/* Sleep */}
-                <button
-                  onClick={() => handleModeSelection('sleep')}
-                  className={`px-4 py-3 rounded-xl text-[10px] font-bold font-mono tracking-wider uppercase transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer ${
-                    activeMode === 'sleep'
-                      ? 'bg-amber-500/20 border border-amber-500/30 text-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.15)] font-black'
-                      : 'bg-slate-950/60 border border-slate-900/80 hover:border-slate-800 text-slate-400 hover:text-white hover:bg-slate-900'
-                  }`}
-                >
-                  <Moon className="h-3.5 w-3.5" />
-                  <span>Sleep</span>
-                </button>
-
-                {/* Stop / Idle */}
-                <button
-                  onClick={() => {
-                    if (activeMode !== 'idle') {
-                      handleModeSelection(activeMode);
-                    }
-                  }}
-                  disabled={activeMode === 'idle'}
-                  className={`col-span-2 md:col-span-1 px-4 py-3 rounded-xl text-[10px] font-bold font-mono tracking-wider uppercase transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer ${
-                    activeMode === 'idle'
-                      ? 'bg-slate-950/30 border border-slate-900/40 text-slate-650 cursor-not-allowed'
-                      : 'bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 hover:border-rose-500/40 text-rose-400'
-                  }`}
-                >
-                  <X className="h-3.5 w-3.5" />
-                  <span>Stop Flow</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Master Clock Status Text Footer */}
-            <div className="flex flex-wrap items-center justify-center gap-4 text-slate-600 text-[9.5px] font-mono pb-2">
-              <p>Esc to Minimize</p>
+              {/* Stop */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeMode !== 'idle') {
+                    handleModeSelection(activeMode);
+                  }
+                }}
+                disabled={activeMode === 'idle'}
+                className={`min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-xl text-[10px] sm:text-xs font-bold font-mono tracking-wide uppercase transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${
+                  activeMode === 'idle'
+                    ? 'master-clock-fs-btn bg-slate-950/35 border border-slate-800/50 text-slate-500 opacity-50 cursor-not-allowed'
+                    : 'bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-600 dark:text-rose-300 cursor-pointer'
+                }`}
+              >
+                <X className="h-3.5 w-3.5 shrink-0" />
+                <span>Stop</span>
+              </button>
             </div>
           </div>
         </motion.div>
@@ -17899,7 +17837,7 @@ export default function DigitalPomodora({
     <AnimatePresence>
       {revisionConfirmModal && revisionConfirmModal.isOpen && (
         <ModalPortal triggerKey={revisionConfirmModal.taskTitle}>
-        <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[120] flex items-center justify-center p-4 overflow-y-auto">
           <motion.div 
             initial={{ scale: 0.95, opacity: 0, y: 15 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
@@ -20344,23 +20282,28 @@ export default function DigitalPomodora({
       {/* ================= DAILY STUDY HOURS DISTRIBUTION EXPANDED MODAL ================= */}
       {showStudyHoursExpandedModal && (
         <ModalPortal>
-        <div className="fixed inset-0 bg-slate-955/85 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto select-none">
+        <div
+          className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto select-none"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowStudyHoursExpandedModal(false);
+          }}
+        >
           <motion.div
             initial={{ scale: 0.98, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.98, opacity: 0 }}
-            className="bg-[#0c0f1c] border border-cyan-500/40 rounded-none max-w-lg w-full p-5 sm:p-6 shadow-2xl relative space-y-4 text-left my-auto"
+            className="study-hours-distribution-modal bg-[#0c0f1c] border border-cyan-500/40 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl relative space-y-4 text-left my-auto max-h-[calc(100dvh-2rem)] overflow-y-auto"
           >
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-none bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-3.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 flex items-center justify-center shrink-0">
                   <Clock className="h-4 w-4" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-black text-white uppercase tracking-wider font-mono">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-white uppercase tracking-wider font-mono leading-snug">
                     ⏱️ Study Hours Distribution
                   </h3>
-                  <p className="text-[10px] text-slate-400 font-mono">
+                  <p className="text-[11px] text-slate-400 font-mono mt-0.5">
                     All-time: <strong className="text-amber-300">{totalStudyHoursAllTimeFormatted}</strong> ({totalStudyHoursAllTime}h) • Today: <strong className="text-cyan-300">{totalStudyHoursToday} hrs</strong>
                   </p>
                 </div>
@@ -20368,9 +20311,10 @@ export default function DigitalPomodora({
               <button
                 type="button"
                 onClick={() => setShowStudyHoursExpandedModal(false)}
-                className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer rounded-none"
+                className="study-hours-close-btn h-8 w-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800 transition cursor-pointer shrink-0"
+                title="Close Study Hours Distribution"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
@@ -20383,25 +20327,36 @@ export default function DigitalPomodora({
                   : 0;
                 
                 return (
-                  <div key={subId} className="space-y-1">
-                    <div className="flex items-center justify-between text-[10.5px] font-mono">
+                  <div key={subId} className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className={`text-[9px] font-mono font-black border px-1.5 py-0.5 rounded-none shrink-0 ${colors.text} ${colors.bg} ${colors.border}`}>
+                        <span
+                          className="study-hours-subject-chip inline-flex items-center gap-1.5 min-w-[46px] text-[10px] font-mono font-black border px-1.5 py-0.5 rounded-md shrink-0 tracking-tight"
+                          style={{
+                            borderColor: `${colors.colorCode}66`,
+                            backgroundColor: `${colors.colorCode}1a`,
+                            color: colors.colorCode,
+                          }}
+                        >
+                          <span
+                            className="w-1.5 h-1.5 rounded-full shrink-0"
+                            style={{ backgroundColor: colors.colorCode }}
+                          />
                           {getSubjectShortLabel(subId)}
                         </span>
-                        <span className="text-slate-400 text-[10px] truncate max-w-[170px] sm:max-w-xs">{SUBJECT_NAMES[subId]}</span>
+                        <span className="text-slate-300 text-[11px] font-medium truncate max-w-[170px] sm:max-w-xs">{SUBJECT_NAMES[subId]}</span>
                       </div>
-                      <div className="flex items-center gap-1.5 text-slate-200 font-bold shrink-0">
+                      <div className="flex items-center gap-1.5 text-slate-100 font-bold tabular-nums shrink-0">
                         <span>{hours.toFixed(2)} hrs</span>
-                        {percent > 0 && <span className="text-slate-500 text-[9px]">({percent}%)</span>}
+                        {percent > 0 && <span className="text-slate-400 text-[10px]">({percent}%)</span>}
                       </div>
                     </div>
-                    <div className="h-2 w-full bg-slate-950 rounded-none overflow-hidden border border-slate-900">
+                    <div className="study-hours-progress-track h-2 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-800/80">
                       <motion.div 
                         initial={{ width: 0 }}
                         animate={{ width: `${percent}%` }}
                         transition={{ duration: 0.6, ease: "easeOut" }}
-                        className="h-full rounded-none"
+                        className="h-full rounded-full"
                         style={{ backgroundColor: colors.colorCode }}
                       />
                     </div>
@@ -20411,16 +20366,16 @@ export default function DigitalPomodora({
             </div>
 
             {totalStudyMinutesToday === 0 && (
-              <div className="text-[10.5px] text-slate-400 italic text-center py-2.5 bg-slate-950/40 border border-slate-850 rounded-none font-mono">
+              <div className="study-hours-empty-banner text-[11px] text-slate-400 italic text-center py-2.5 px-3 bg-slate-950/60 border border-slate-800 rounded-xl font-mono">
                 No hours logged today.
               </div>
             )}
 
-            <div className="flex justify-end pt-2 border-t border-slate-800">
+            <div className="flex justify-end pt-2.5 border-t border-slate-800">
               <button
                 type="button"
                 onClick={() => setShowStudyHoursExpandedModal(false)}
-                className="px-4 py-1.5 bg-slate-900 hover:bg-slate-850 text-slate-300 font-mono text-xs font-bold rounded-none border border-slate-800 cursor-pointer"
+                className="study-hours-close-btn px-4 py-2 bg-slate-900 hover:bg-slate-800 text-slate-200 font-mono text-xs font-bold rounded-xl border border-slate-700/80 transition cursor-pointer"
               >
                 Close
               </button>

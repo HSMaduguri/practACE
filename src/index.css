@@ -2308,14 +2308,194 @@ html:not(.dark) [class*="rounded-full"][class*="h-3"][class*="bg-[#0"] {
   box-shadow: inset 0 1px 2px rgba(30, 64, 125, 0.08) !important;
 }
 
-/* Keep full-screen modal backdrops translucent slate so dialogs stand out (excluding the opaque Welcome Intro Curtain) */
-html:not(.dark) .fixed.inset-0[class*="bg-slate-950"]:not(.welcome-intro-curtain),
-html:not(.dark) .fixed.inset-0[class*="bg-slate-900"]:not(.welcome-intro-curtain),
-html:not(.dark) .fixed.inset-0[class*="bg-black"]:not(.welcome-intro-curtain),
-html:not(.dark) .fixed.inset-0[class*="bg-[#0"]:not(.welcome-intro-curtain) {
+/* Keep full-screen modal backdrops translucent slate so dialogs stand out (excluding the opaque Welcome Intro Curtain & Master Clock Fullscreen) */
+html:not(.dark) .fixed.inset-0[class*="bg-slate-955"]:not(.welcome-intro-curtain):not(.master-clock-fullscreen-overlay),
+html:not(.dark) .fixed.inset-0[class*="bg-slate-950"]:not(.welcome-intro-curtain):not(.master-clock-fullscreen-overlay),
+html:not(.dark) .fixed.inset-0[class*="bg-slate-900"]:not(.welcome-intro-curtain):not(.master-clock-fullscreen-overlay),
+html:not(.dark) .fixed.inset-0[class*="bg-black"]:not(.welcome-intro-curtain):not(.master-clock-fullscreen-overlay),
+html:not(.dark) .fixed.inset-0[class*="bg-[#0"]:not(.welcome-intro-curtain):not(.master-clock-fullscreen-overlay) {
   background-color: rgba(15, 23, 42, 0.34) !important;
   backdrop-filter: blur(8px) saturate(1.2);
 }
+
+/* Master Clock Edge-to-Edge Fullscreen Overlay — Exact Device Fit & Dual-Theme Parity */
+.master-clock-fullscreen-overlay {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(0.875rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.875rem, env(safe-area-inset-right, 0px));
+}
+
+@media (min-width: 640px) {
+  .master-clock-fullscreen-overlay {
+    padding-top: max(1.25rem, env(safe-area-inset-top, 0px));
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+    padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+/* Compact landscape phones / short viewports: keep zero scroll & full visibility */
+@media (max-height: 520px) {
+  .master-clock-fullscreen-overlay {
+    padding-top: max(0.45rem, env(safe-area-inset-top, 0px));
+    padding-bottom: max(0.45rem, env(safe-area-inset-bottom, 0px));
+  }
+  .master-clock-fullscreen-overlay .master-clock-fs-stage {
+    gap: 0.5rem !important;
+  }
+  .master-clock-fullscreen-overlay .master-clock-fs-card {
+    padding-top: 0.75rem !important;
+    padding-bottom: 0.75rem !important;
+  }
+  .master-clock-fullscreen-overlay .master-clock-fs-elapsed {
+    padding-top: 0.375rem !important;
+    padding-bottom: 0.375rem !important;
+  }
+}
+
+/* Light Mode crisp opaque daylight chronometer surface (no translucent bleed-through) */
+html:not(.dark) div.master-clock-fullscreen-overlay.fixed.inset-0 {
+  background-color: #f8fafc !important;
+  background-image: radial-gradient(circle at 18% 15%, rgba(14, 165, 233, 0.11), transparent 48%),
+                    radial-gradient(circle at 82% 85%, rgba(99, 102, 241, 0.08), transparent 50%),
+                    linear-gradient(160deg, #f8fafc 0%, #f1f5f9 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  color: #0f172a !important;
+}
+
+html:not(.dark) div.master-clock-fullscreen-overlay.fixed.inset-0[data-mode="study"] {
+  background-image: radial-gradient(circle at 20% 15%, rgba(6, 182, 212, 0.14), transparent 50%),
+                    radial-gradient(circle at 80% 85%, rgba(14, 165, 233, 0.10), transparent 50%),
+                    linear-gradient(160deg, #f0f9ff 0%, #f8fafc 100%) !important;
+}
+
+html:not(.dark) div.master-clock-fullscreen-overlay.fixed.inset-0[data-mode="break"] {
+  background-image: radial-gradient(circle at 20% 15%, rgba(16, 185, 129, 0.14), transparent 50%),
+                    linear-gradient(160deg, #ecfdf5 0%, #f8fafc 100%) !important;
+}
+
+html:not(.dark) div.master-clock-fullscreen-overlay.fixed.inset-0[data-mode="routine"] {
+  background-image: radial-gradient(circle at 20% 15%, rgba(99, 102, 241, 0.13), transparent 50%),
+                    linear-gradient(160deg, #eef2ff 0%, #f8fafc 100%) !important;
+}
+
+html:not(.dark) div.master-clock-fullscreen-overlay.fixed.inset-0[data-mode="sleep"] {
+  background-image: radial-gradient(circle at 20% 15%, rgba(245, 158, 11, 0.13), transparent 50%),
+                    linear-gradient(160deg, #fffbeb 0%, #f8fafc 100%) !important;
+}
+
+html:not(.dark) .master-clock-fullscreen-overlay .master-clock-fs-card {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 20px 44px -16px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.05) !important;
+}
+
+html:not(.dark) .master-clock-fullscreen-overlay .master-clock-fs-digits {
+  color: #0f172a !important;
+  filter: none !important;
+}
+
+html:not(.dark) .master-clock-fullscreen-overlay .master-clock-fs-date {
+  color: #475569 !important;
+}
+
+html:not(.dark) .master-clock-fullscreen-overlay .master-clock-fs-track {
+  stroke: rgba(15, 23, 42, 0.10) !important;
+}
+
+html:not(.dark) .master-clock-fullscreen-overlay .master-clock-fs-elapsed {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 8px 22px -8px rgba(15, 23, 42, 0.10) !important;
+}
+
+html:not(.dark) .master-clock-fullscreen-overlay .master-clock-fs-dock {
+  background-color: rgba(226, 232, 240, 0.78) !important;
+  background-image: none !important;
+  border-color: #cbd5e1 !important;
+}
+
+html:not(.dark) .master-clock-fullscreen-overlay .master-clock-fs-btn {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+html:not(.dark) .master-clock-fullscreen-overlay .master-clock-fs-btn:hover {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+html:not(.dark) .master-clock-fullscreen-overlay .master-clock-fs-btn-active-study {
+  background-color: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+}
+
+html:not(.dark) .master-clock-fullscreen-overlay .master-clock-fs-btn-active-break {
+  background-color: #d1fae5 !important;
+  border-color: #059669 !important;
+  color: #047857 !important;
+}
+
+html:not(.dark) .master-clock-fullscreen-overlay .master-clock-fs-btn-active-routine {
+  background-color: #e0e7ff !important;
+  border-color: #4f46e5 !important;
+  color: #4338ca !important;
+}
+
+html:not(.dark) .master-clock-fullscreen-overlay .master-clock-fs-btn-active-sleep {
+  background-color: #fef3c7 !important;
+  border-color: #d97706 !important;
+  color: #b45309 !important;
+}
+
+/* Crisp opaque daylight surface for Study Hours Distribution modal (eliminates muddy backdrop bleed-through) */
+html:not(.dark) .study-hours-distribution-modal {
+  background-color: #ffffff !important;
+  background-image: linear-gradient(160deg, #ffffff 0%, #f8fbff 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: rgba(14, 165, 233, 0.34) !important;
+  box-shadow:
+    0 24px 56px -14px rgba(15, 23, 42, 0.22),
+    0 4px 14px -2px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(148, 163, 184, 0.22) !important;
+}
+
+html:not(.dark) .study-hours-distribution-modal .study-hours-progress-track {
+  background-color: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+}
+
+html:not(.dark) .study-hours-distribution-modal .study-hours-empty-banner {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+}
+
+html:not(.dark) .study-hours-distribution-modal .study-hours-subject-chip {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+html:not(.dark) .study-hours-distribution-modal .study-hours-close-btn {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+html:not(.dark) .study-hours-distribution-modal .study-hours-close-btn:hover {
+  background-color: #e2e8f0 !important;
+}
+
 
 /* Preserve full-screen Welcome Intro Curtain and animated wordmark contrast in both Dark and Light Modes */
 .welcome-intro-curtain,

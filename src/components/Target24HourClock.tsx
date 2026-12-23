@@ -403,6 +403,74 @@ export default function Target24HourClock({
 
   const isStudyRunning = activeMode === 'study';
 
+  // Reactive Dark/Light theme awareness for inline SVG dial attributes
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const syncTheme = () => setIsDarkMode(document.documentElement.classList.contains('dark'));
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
+  const dialTheme = useMemo(() => (
+    isDarkMode
+      ? {
+          trackStroke: '#13192b',
+          balanceFill: '#060814',
+          guideStroke: '#1e293b',
+          majorTick: '#475569',
+          minorTick: '#1e293b',
+          balCardinalTick: '#64748b',
+          balMajorTick: '#475569',
+          balMinorTick: '#334155',
+          hourLabelFill: '#94a3b8',
+          dividerStroke: '#070913',
+          centerFill: '#070a14',
+          centerStroke: '#1e293b',
+          centerSublabelFill: '#94a3b8',
+          centerValueFill: '#ffffff',
+          centerUnitFill: '#64748b',
+          calloutBg: '#0b0f1e',
+          calloutLiveBg: '#041724',
+          liveAccent: '#00f3ff',
+          sleepStroke: '#6366f1',
+          sleepOpacity: 0.18,
+          mealStroke: '#10b981',
+          routineStroke: '#14b8a6',
+          routineOpacity: 0.28,
+        }
+      : {
+          trackStroke: '#e2e8f0',
+          balanceFill: '#f8fafc',
+          guideStroke: '#cbd5e1',
+          majorTick: '#64748b',
+          minorTick: '#cbd5e1',
+          balCardinalTick: '#475569',
+          balMajorTick: '#94a3b8',
+          balMinorTick: '#cbd5e1',
+          hourLabelFill: '#475569',
+          dividerStroke: '#ffffff',
+          centerFill: '#ffffff',
+          centerStroke: '#cbd5e1',
+          centerSublabelFill: '#64748b',
+          centerValueFill: '#0f172a',
+          centerUnitFill: '#64748b',
+          calloutBg: '#ffffff',
+          calloutLiveBg: '#ecfeff',
+          liveAccent: '#0284c7',
+          sleepStroke: '#6366f1',
+          sleepOpacity: 0.26,
+          mealStroke: '#10b981',
+          routineStroke: '#0d9488',
+          routineOpacity: 0.36,
+        }
+  ), [isDarkMode]);
+
   const isSlotMatchingActiveFocusTask = useCallback((s: any): boolean => {
     if (!activeFocusTask || !activeFocusTask.title) return false;
     const aftTitle = (activeFocusTask.title || '').trim().toLowerCase();
@@ -2678,13 +2746,13 @@ export default function Target24HourClock({
                 cx="50"
                 cy="50"
                 r="38"
-                stroke="#13192b"
+                stroke={dialTheme.trackStroke}
                 strokeWidth="12"
-                fill="#060814"
+                fill={dialTheme.balanceFill}
               />
               {/* Guide circle borders */}
-              <circle cx="50" cy="50" r="32" fill="none" stroke="#1e293b" strokeWidth="0.6" />
-              <circle cx="50" cy="50" r="44" fill="none" stroke="#1e293b" strokeWidth="0.6" />
+              <circle cx="50" cy="50" r="32" fill="none" stroke={dialTheme.guideStroke} strokeWidth="0.7" />
+              <circle cx="50" cy="50" r="44" fill="none" stroke={dialTheme.guideStroke} strokeWidth="0.7" />
 
               {/* Hour tick marks */}
               {Array.from({ length: 24 }).map((_, hour) => {
@@ -2700,16 +2768,16 @@ export default function Target24HourClock({
                     cx={x}
                     cy={y}
                     r={isCardinal ? 0.9 : isMajor ? 0.6 : 0.4}
-                    fill={isCardinal ? '#64748b' : isMajor ? '#475569' : '#334155'}
+                    fill={isCardinal ? dialTheme.balCardinalTick : isMajor ? dialTheme.balMajorTick : dialTheme.balMinorTick}
                   />
                 );
               })}
 
               {/* Cardinal Hour Labels (12A, 6A, 12P, 6P) */}
-              <text x="50" y="24" textAnchor="middle" dominantBaseline="central" className="text-[4.5px] font-mono font-bold fill-slate-400 select-none">12A</text>
-              <text x="76" y="50" textAnchor="middle" dominantBaseline="central" className="text-[4.5px] font-mono font-bold fill-slate-400 select-none">6A</text>
-              <text x="50" y="76" textAnchor="middle" dominantBaseline="central" className="text-[4.5px] font-mono font-bold fill-slate-400 select-none">12P</text>
-              <text x="24" y="50" textAnchor="middle" dominantBaseline="central" className="text-[4.5px] font-mono font-bold fill-slate-400 select-none">6P</text>
+              <text x="50" y="24" textAnchor="middle" dominantBaseline="central" fill={dialTheme.hourLabelFill} className="text-[4.5px] font-mono font-bold select-none">12A</text>
+              <text x="76" y="50" textAnchor="middle" dominantBaseline="central" fill={dialTheme.hourLabelFill} className="text-[4.5px] font-mono font-bold select-none">6A</text>
+              <text x="50" y="76" textAnchor="middle" dominantBaseline="central" fill={dialTheme.hourLabelFill} className="text-[4.5px] font-mono font-bold select-none">12P</text>
+              <text x="24" y="50" textAnchor="middle" dominantBaseline="central" fill={dialTheme.hourLabelFill} className="text-[4.5px] font-mono font-bold select-none">6P</text>
 
               {/* Dynamic Arcs based on completed session segments */}
               {clockSegments.map((seg, segIdx) => {
@@ -2763,31 +2831,40 @@ export default function Target24HourClock({
                 y1="50"
                 x2={px2}
                 y2={py2}
-                stroke="#00f3ff"
+                stroke={dialTheme.liveAccent}
                 strokeWidth="1.1"
                 strokeLinecap="round"
                 opacity="0.9"
-                className="drop-shadow-[0_0_6px_rgba(0,243,255,0.8)]"
+                className={isDarkMode ? 'drop-shadow-[0_0_6px_rgba(0,243,255,0.8)]' : 'drop-shadow-[0_0_4px_rgba(2,132,199,0.45)]'}
               />
               <circle
                 cx={50 + 38 * Math.cos(pointerAngle)}
                 cy={50 + 38 * Math.sin(pointerAngle)}
                 r="1.8"
-                fill="#00f3ff"
-                className="drop-shadow-[0_0_6px_rgba(0,243,255,0.9)] animate-pulse"
+                fill={dialTheme.liveAccent}
+                className={isDarkMode ? 'drop-shadow-[0_0_6px_rgba(0,243,255,0.9)] animate-pulse' : 'drop-shadow-[0_0_4px_rgba(2,132,199,0.55)] animate-pulse'}
               />
-              <circle cx="50" cy="50" r="1.5" fill="#00f3ff" />
+              <circle cx="50" cy="50" r="1.5" fill={dialTheme.liveAccent} />
             </svg>
 
             {/* Clock Center Core Dial Indicator */}
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-              <span className="text-[7.5px] sm:text-[8.5px] font-mono font-black text-slate-400 uppercase tracking-widest">
+              <span
+                className="text-[7.5px] sm:text-[8.5px] font-mono font-black uppercase tracking-widest"
+                style={{ color: dialTheme.centerSublabelFill }}
+              >
                 Actual Study
               </span>
-              <p className="text-sm sm:text-base md:text-lg font-mono font-black text-white mt-0.5">
+              <p
+                className="text-sm sm:text-base md:text-lg font-mono font-black mt-0.5"
+                style={{ color: dialTheme.centerValueFill }}
+              >
                 {totalStudyHours > 0 ? `${totalStudyHours}h ${totalStudyRemainingMins}m` : `${totalStudyRemainingMins}m`}
               </p>
-              <span className="text-[7.5px] text-amber-400 font-bold font-mono mt-0.5">
+              <span
+                className="text-[7.5px] font-bold font-mono mt-0.5"
+                style={{ color: isDarkMode ? '#fbbf24' : '#b45309' }}
+              >
                 {selectedDate}
               </span>
             </div>
@@ -2800,7 +2877,7 @@ export default function Target24HourClock({
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0 }}
                   style={{ left: hoveredBalanceSegment.x, top: hoveredBalanceSegment.y }}
-                  className="absolute z-50 bg-slate-950 border border-slate-800 p-2 rounded-none shadow-xl pointer-events-none text-left max-w-[160px] -translate-x-1/2 -translate-y-full font-mono"
+                  className="absolute z-50 bg-slate-950 border border-slate-800 p-2 rounded-xl shadow-xl pointer-events-none text-left max-w-[160px] -translate-x-1/2 -translate-y-full font-mono"
                 >
                   <div className="flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: hoveredBalanceSegment.color }} />
@@ -2833,7 +2910,7 @@ export default function Target24HourClock({
             <span className="text-slate-300">Routine</span>
           </div>
           <div className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#475569] shrink-0" />
+            <span className="w-2 h-2 rounded-full bg-[#94a3b8] shrink-0" />
             <span className="text-slate-400">Idle</span>
           </div>
         </div>
@@ -2868,7 +2945,7 @@ export default function Target24HourClock({
           cy={cy}
           r={trackR}
           fill="none"
-          stroke="#13192b"
+          stroke={dialTheme.trackStroke}
           strokeWidth={bandW}
         />
 
@@ -2878,7 +2955,7 @@ export default function Target24HourClock({
           cy={cy}
           r={innerR}
           fill="none"
-          stroke="#1e293b"
+          stroke={dialTheme.guideStroke}
           strokeWidth="1.25"
         />
         <circle
@@ -2886,7 +2963,7 @@ export default function Target24HourClock({
           cy={cy}
           r={outerR}
           fill="none"
-          stroke="#1e293b"
+          stroke={dialTheme.guideStroke}
           strokeWidth="1.25"
         />
 
@@ -2901,10 +2978,10 @@ export default function Target24HourClock({
               key={`sleep_prot_${sIdx}`}
               d={arcD}
               fill="none"
-              stroke="#6366f1"
+              stroke={dialTheme.sleepStroke}
               strokeWidth={bandW - 4}
               strokeLinecap="butt"
-              opacity={0.18}
+              opacity={dialTheme.sleepOpacity}
             >
               <title>{`Protected Sleep Window: ${minutesToAmPmStr(sInt.start)} – ${minutesToAmPmStr(sInt.end)}`}</title>
             </path>
@@ -2923,11 +3000,11 @@ export default function Target24HourClock({
               key={`routine_prot_${rIdx}`}
               d={arcD}
               fill="none"
-              stroke={isMeal ? '#10b981' : '#14b8a6'}
+              stroke={isMeal ? dialTheme.mealStroke : dialTheme.routineStroke}
               strokeWidth={bandW - 4}
               strokeDasharray="3 2"
               strokeLinecap="butt"
-              opacity={0.28}
+              opacity={dialTheme.routineOpacity}
             >
               <title>{`Protected ${rInt.label}: ${minutesToAmPmStr(rInt.start)} – ${minutesToAmPmStr(rInt.end)} (${rInt.duration}m)`}</title>
             </path>
@@ -2959,7 +3036,7 @@ export default function Target24HourClock({
                 y1={innerPt.y}
                 x2={outerPt.x}
                 y2={outerPt.y}
-                stroke={isMajor ? '#475569' : '#1e293b'}
+                stroke={isMajor ? dialTheme.majorTick : dialTheme.minorTick}
                 strokeWidth={isMajor ? 1.5 : 1}
               />
               {labelText && (
@@ -2971,7 +3048,7 @@ export default function Target24HourClock({
                   fontSize={isModalView ? "11" : "9.5"}
                   fontWeight="bold"
                   fontFamily="monospace"
-                  fill="#94a3b8"
+                  fill={dialTheme.hourLabelFill}
                   className="select-none"
                 >
                   {labelText}
@@ -3005,11 +3082,11 @@ export default function Target24HourClock({
               <path
                 d={item.arcPath}
                 fill="none"
-                stroke={isLiveRunning ? '#00f3ff' : item.colorHex}
+                stroke={isLiveRunning ? dialTheme.liveAccent : item.colorHex}
                 strokeWidth={isHovered || isLiveRunning ? bandW + 4 : bandW}
                 strokeLinecap="butt"
                 opacity={0.95}
-                className={`transition-all duration-150 hover:brightness-125 ${isLiveRunning ? 'drop-shadow-[0_0_8px_rgba(0,243,255,0.7)] animate-pulse' : ''}`}
+                className={`transition-all duration-150 hover:brightness-110 ${isLiveRunning ? (isDarkMode ? 'drop-shadow-[0_0_8px_rgba(0,243,255,0.7)] animate-pulse' : 'drop-shadow-[0_0_6px_rgba(2,132,199,0.45)] animate-pulse') : ''}`}
               />
 
               <line
@@ -3017,7 +3094,7 @@ export default function Target24HourClock({
                 y1={item.startInner.y}
                 x2={item.startOuter.x}
                 y2={item.startOuter.y}
-                stroke="#070913"
+                stroke={dialTheme.dividerStroke}
                 strokeWidth="2.5"
                 strokeLinecap="butt"
               />
@@ -3027,7 +3104,7 @@ export default function Target24HourClock({
                 y1={item.endInner.y}
                 x2={item.endOuter.x}
                 y2={item.endOuter.y}
-                stroke="#070913"
+                stroke={dialTheme.dividerStroke}
                 strokeWidth="2.5"
                 strokeLinecap="butt"
               />
@@ -3061,7 +3138,7 @@ export default function Target24HourClock({
                 y1={item.leaderStart.y}
                 x2={item.leaderBreak.x}
                 y2={item.leaderBreak.y}
-                stroke={isLiveRunning ? '#00f3ff' : item.colorHex}
+                stroke={isLiveRunning ? dialTheme.liveAccent : item.colorHex}
                 strokeWidth={isHovered || isLiveRunning ? 1.75 : 1}
                 strokeDasharray={isHovered || isLiveRunning ? 'none' : '3 2'}
                 opacity={isHovered || isLiveRunning ? 1 : 0.8}
@@ -3072,7 +3149,7 @@ export default function Target24HourClock({
                 y1={item.leaderBreak.y}
                 x2={item.elbowX}
                 y2={item.elbowY}
-                stroke={isLiveRunning ? '#00f3ff' : item.colorHex}
+                stroke={isLiveRunning ? dialTheme.liveAccent : item.colorHex}
                 strokeWidth={isHovered || isLiveRunning ? 1.75 : 1}
                 opacity={isHovered || isLiveRunning ? 1 : 0.8}
               />
@@ -3081,8 +3158,8 @@ export default function Target24HourClock({
                 cx={item.leaderStart.x}
                 cy={item.leaderStart.y}
                 r={isHovered || isLiveRunning ? 3 : 2}
-                fill={isLiveRunning ? '#00f3ff' : item.colorHex}
-                stroke="#070913"
+                fill={isLiveRunning ? dialTheme.liveAccent : item.colorHex}
+                stroke={dialTheme.dividerStroke}
                 strokeWidth="1"
               />
 
@@ -3092,10 +3169,12 @@ export default function Target24HourClock({
                   y="0"
                   width={cardW}
                   height={cardH}
-                  fill={isLiveRunning ? '#041724' : '#0b0f1e'}
-                  stroke={isLiveRunning ? '#00f3ff' : item.colorHex}
+                  rx="4"
+                  ry="4"
+                  fill={isLiveRunning ? dialTheme.calloutLiveBg : dialTheme.calloutBg}
+                  stroke={isLiveRunning ? dialTheme.liveAccent : item.colorHex}
                   strokeWidth={isHovered || isLiveRunning ? 1.75 : 1}
-                  className={isLiveRunning ? 'filter drop-shadow-[0_0_6px_rgba(0,243,255,0.4)]' : ''}
+                  className={isLiveRunning ? (isDarkMode ? 'filter drop-shadow-[0_0_6px_rgba(0,243,255,0.4)]' : 'filter drop-shadow-[0_2px_6px_rgba(2,132,199,0.2)]') : (isDarkMode ? '' : 'filter drop-shadow-[0_2px_6px_rgba(15,23,42,0.08)]')}
                 />
 
                 <rect
@@ -3103,29 +3182,37 @@ export default function Target24HourClock({
                   y="0"
                   width="3.5"
                   height={cardH}
-                  fill={isLiveRunning ? '#00f3ff' : item.colorHex}
+                  rx="2"
+                  fill={isLiveRunning ? dialTheme.liveAccent : item.colorHex}
                 />
 
                 <foreignObject x="6" y="2.5" width={cardW - 9} height={cardH - 5}>
                   <div className="w-full h-full flex flex-col justify-between overflow-hidden text-left font-mono select-none">
                     <div
-                      className={`font-extrabold text-white leading-tight break-words line-clamp-2 ${
+                      className={`font-extrabold leading-tight break-words line-clamp-2 ${
                         isModalView ? 'text-[10.5px]' : 'text-[9px]'
                       }`}
+                      style={{ color: dialTheme.centerValueFill }}
                       title={`${item.slot.subjectCode}: ${item.slot.title}`}
                     >
                       {item.slot.status === 'completed' ? (
-                        <span className="text-emerald-400 mr-1" title="Completed">✓</span>
+                        <span className="text-emerald-500 mr-1" title="Completed">✓</span>
                       ) : isLiveRunning ? (
-                        <span className="text-cyan-300 mr-1 font-black animate-pulse" title="Currently Focusing Live">● LIVE</span>
+                        <span
+                          className="mr-1 font-black animate-pulse"
+                          style={{ color: dialTheme.liveAccent }}
+                          title="Currently Focusing Live"
+                        >
+                          ● LIVE
+                        </span>
                       ) : null}
-                      <span style={{ color: isLiveRunning ? '#00f3ff' : item.colorHex }}>{item.slot.subjectCode}:</span> {item.slot.title}
+                      <span style={{ color: isLiveRunning ? dialTheme.liveAccent : item.colorHex }}>{item.slot.subjectCode}:</span> {item.slot.title}
                     </div>
                     <div
                       className={`font-bold leading-none truncate ${
                         isModalView ? 'text-[9.5px]' : 'text-[8.5px]'
                       }`}
-                      style={{ color: isLiveRunning ? '#00f3ff' : item.colorHex }}
+                      style={{ color: isLiveRunning ? dialTheme.liveAccent : item.colorHex }}
                     >
                       {formatClockTime(item.slot.startMinutes)}–{formatClockTime(item.slot.endMinutes)} ({formatStaticDuration(item.slot.durationMinutes, 'minutes')})
                     </div>
@@ -3141,10 +3228,10 @@ export default function Target24HourClock({
           cx={cx} 
           cy={cy} 
           r={innerR - (isModalView ? 24 : 16)} 
-          fill="#070a14" 
-          stroke="#1e293b" 
+          fill={dialTheme.centerFill} 
+          stroke={dialTheme.centerStroke} 
           strokeWidth="1.5" 
-          className="cursor-pointer hover:stroke-cyan-500/60 transition-colors"
+          className={`cursor-pointer hover:stroke-cyan-500/60 transition-colors ${isDarkMode ? '' : 'drop-shadow-[0_3px_10px_rgba(15,23,42,0.08)]'}`}
           onClick={(e) => {
             e.stopPropagation();
             if (!isModalView) {
@@ -3164,7 +3251,7 @@ export default function Target24HourClock({
           fontSize={isModalView ? "11" : "10"}
           fontWeight="bold"
           fontFamily="monospace"
-          fill="#94a3b8"
+          fill={dialTheme.centerSublabelFill}
           className="tracking-wider uppercase select-none cursor-pointer"
           onClick={(e) => {
             e.stopPropagation();
@@ -3187,7 +3274,7 @@ export default function Target24HourClock({
           fontSize={isModalView ? "20" : "17"}
           fontWeight="900"
           fontFamily="monospace"
-          fill="#ffffff"
+          fill={dialTheme.centerValueFill}
           className="tracking-tight select-none cursor-pointer"
           onClick={(e) => {
             e.stopPropagation();
@@ -3199,7 +3286,7 @@ export default function Target24HourClock({
             }
           }}
         >
-          {totalAllocatedHours}h <tspan fontSize={isModalView ? "13" : "11"} fill="#64748b" fontWeight="normal">/ 24h</tspan>
+          {totalAllocatedHours}h <tspan fontSize={isModalView ? "13" : "11"} fill={dialTheme.centerUnitFill} fontWeight="normal">/ 24h</tspan>
         </text>
       </svg>
     );
