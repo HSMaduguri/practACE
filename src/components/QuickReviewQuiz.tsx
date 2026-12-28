@@ -7,7 +7,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { SubjectId, FlashcardRating, ConfidenceRatingValue } from '../types';
 import { SUBJECTS_METADATA, CHAPTER_SUMMARIES, FORM_ITEMS } from '../data/syllabus';
 import { HIGH_YIELD_FLASHCARDS } from '../data/flashcards';
-import { SUBJECT_CHAPTERS, getCanonicalChapterKey } from './RevisionPlanner';
+import { SUBJECT_CHAPTERS, getCanonicalChapterKey } from '../utils/revisionPlannerHelpers';
 import { CA_CURRICULUM_LEVELS, getSelectedCALevel, useCALevel } from '../data/curriculumLevels';
 import {
   getActiveGroupSubjectIds,

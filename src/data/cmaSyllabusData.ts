@@ -104,6 +104,10 @@ export const CMA_CHAPTER_SUMMARIES: Record<CMASubjectId, ChapterSummary[]> = (()
       map[subId] = CMA_INTER_TAX_CHAPTER_SUMMARIES;
       continue;
     }
+    if (subId === 'CMAFinalDT') {
+      map[subId] = [];
+      continue;
+    }
     const meta = CMA_SUBJECTS_METADATA[subId];
     map[subId] = (meta?.chapters || []).map((chapterName, idx) => ({
       chapterName,
@@ -222,6 +226,7 @@ const CMA_QUIZ_BANK_OVERRIDES: Partial<Record<CMASubjectId, QuizQuestionItem[]>>
   CMAInterCAA: CMA_INTER_CAA_MCQS,
   CMAInterFMDA: CMA_INTER_FMDA_MCQS,
   CMAInterMA: CMA_INTER_MA_MCQS,
+  CMAFinalDT: [],
 };
 
 export const CMA_QUIZ_QUESTIONS: Record<CMASubjectId, QuizQuestionItem[]> = (() => {

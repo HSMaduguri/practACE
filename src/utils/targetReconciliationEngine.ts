@@ -7,7 +7,7 @@ import { SubjectId, RevisionCycleKey } from '../types';
 import {
   SUBJECT_CHAPTERS,
   getCanonicalChapterKey
-} from '../components/RevisionPlanner';
+} from './revisionPlannerHelpers';
 import {
   analyzeUserDayRationale,
   findRealisticGapOnClock,

@@ -112,27 +112,7 @@ export const SUBJECT_CHAPTERS_MAP: Record<SubjectShortCode, string[]> = {
     'Sustainable Development Goals (SDG) & Environment, Social and Governance (ESG) Assurance',
     'Professional Ethics & Liabilities of Auditors',
   ],
-  DT: [
-    'Profits and Gains of Business or Profession',
-    'Capital Gains',
-    'Assessment of Various Entities',
-    'Assessment of Trusts and Institutions, Political Parties and Other Special Entities',
-    'Deduction, Collection and Recovery of Tax',
-    'Transfer Pricing',
-    'Non Resident Taxation',
-    'Double Taxation Relief',
-    'Assessment Procedure',
-    'Appeals and Revision',
-    'Dispute Resolution',
-    'Deductions from Gross Total Income',
-    'Aggregation of Income, Set Off or Carry Forward of Losses',
-    'Tax Planning, Tax Avoidance and Tax Evasion',
-    'Taxation of Digital Transactions',
-    'Provisions to Counteract Unethical Tax Practices',
-    'Tax Audit and Ethical Compliances',
-    'Application And Interpretation Of Tax Treaties',
-    'Fundamentals Of Beps',
-  ],
+  DT: [],
   IDT: [
     'Supply under GST',
     'Charge of GST',
@@ -174,42 +154,36 @@ export const PAST_PAPERS_PDF_MANIFEST: PastPaperPdfEntry[] = [
   { attempt: 'May-24', attemptLabel: 'May 2024', subject: 'FR', qpUrl: 'https://resource.cdn.icai.org/80128bos64233.pdf', saUrl: 'https://resource.cdn.icai.org/81680bos65858-p1.pdf' },
   { attempt: 'May-24', attemptLabel: 'May 2024', subject: 'AFM', qpUrl: 'https://resource.cdn.icai.org/80144bos64256.pdf', saUrl: 'https://resource.cdn.icai.org/81681bos65858-p2.pdf' },
   { attempt: 'May-24', attemptLabel: 'May 2024', subject: 'Audit', qpUrl: 'https://resource.cdn.icai.org/80192bos64339.pdf', saUrl: 'https://resource.cdn.icai.org/81682bos65858-p3.pdf' },
-  { attempt: 'May-24', attemptLabel: 'May 2024', subject: 'DT', qpUrl: 'https://resource.cdn.icai.org/80261bos64418.pdf', saUrl: 'https://resource.cdn.icai.org/81683bos65858-p4.pdf' },
   { attempt: 'May-24', attemptLabel: 'May 2024', subject: 'IDT', qpUrl: 'https://resource.cdn.icai.org/80531bos64714-p5.pdf', saUrl: 'https://resource.cdn.icai.org/81684bos65858-p5.pdf' },
   { attempt: 'May-24', attemptLabel: 'May 2024', subject: 'IBS', qpUrl: 'https://resource.cdn.icai.org/80532bos64714-p6.pdf', saUrl: 'https://resource.cdn.icai.org/81685bos65858-p6.pdf' },
   // Nov-24
   { attempt: 'Nov-24', attemptLabel: 'November 2024', subject: 'FR', qpUrl: 'https://resource.cdn.icai.org/82721bos66806.pdf', saUrl: 'https://resource.cdn.icai.org/84423bos68027-p1.pdf' },
   { attempt: 'Nov-24', attemptLabel: 'November 2024', subject: 'AFM', qpUrl: 'https://resource.cdn.icai.org/82720bos66805.pdf', saUrl: 'https://resource.cdn.icai.org/84424bos68027-p2.pdf' },
   { attempt: 'Nov-24', attemptLabel: 'November 2024', subject: 'Audit', qpUrl: 'https://resource.cdn.icai.org/82760bos66833.pdf', saUrl: 'https://resource.cdn.icai.org/84425bos68027-p3.pdf' },
-  { attempt: 'Nov-24', attemptLabel: 'November 2024', subject: 'DT', qpUrl: 'https://resource.cdn.icai.org/82790bos66863.pdf', saUrl: 'https://resource.cdn.icai.org/84426bos68027-p4.pdf' },
   { attempt: 'Nov-24', attemptLabel: 'November 2024', subject: 'IDT', qpUrl: 'https://resource.cdn.icai.org/82884bos66971p5.pdf', saUrl: 'https://resource.cdn.icai.org/84427bos68027-p5.pdf' },
   { attempt: 'Nov-24', attemptLabel: 'November 2024', subject: 'IBS', qpUrl: 'https://resource.cdn.icai.org/82885bos66971p6.pdf', saUrl: 'https://resource.cdn.icai.org/84428bos68027-p6.pdf' },
   // May-25
   { attempt: 'May-25', attemptLabel: 'May 2025', subject: 'FR', qpUrl: 'https://resource.cdn.icai.org/85768bos-aps471-final-p1.pdf', saUrl: 'https://resource.cdn.icai.org/86857bos-sa-final-may2025-g1-p1.pdf' },
   { attempt: 'May-25', attemptLabel: 'May 2025', subject: 'AFM', qpUrl: 'https://resource.cdn.icai.org/85769bos-aps471-final-p2.pdf', saUrl: 'https://resource.cdn.icai.org/86858bos-sa-final-may2025-g1-p2.pdf' },
   { attempt: 'May-25', attemptLabel: 'May 2025', subject: 'Audit', qpUrl: 'https://resource.cdn.icai.org/85945bos-aps471-final-p3.pdf', saUrl: 'https://resource.cdn.icai.org/86859bos-sa-final-may2025-g1-p3.pdf' },
-  { attempt: 'May-25', attemptLabel: 'May 2025', subject: 'DT', qpUrl: 'https://resource.cdn.icai.org/85946bos-aps471-final-p4.pdf', saUrl: 'https://resource.cdn.icai.org/86860bos-sa-final-may2025-g2-p4.pdf' },
   { attempt: 'May-25', attemptLabel: 'May 2025', subject: 'IDT', qpUrl: 'https://resource.cdn.icai.org/85947bos-aps471-final-p5.pdf', saUrl: 'https://resource.cdn.icai.org/86861bos-sa-final-may2025-g2-p5.pdf' },
   { attempt: 'May-25', attemptLabel: 'May 2025', subject: 'IBS', qpUrl: 'https://resource.cdn.icai.org/85948bos-aps471-final-p6.pdf', saUrl: 'https://resource.cdn.icai.org/86862bos-sa-final-may2025-g2-p6.pdf' },
   // Sep-25
   { attempt: 'Sep-25', attemptLabel: 'September 2025', subject: 'FR', qpUrl: 'https://resource.cdn.icai.org/88181bos-aps2265-final-p1.pdf', saUrl: 'https://resource.cdn.icai.org/89276bos-aps3012-final-p1.pdf' },
   { attempt: 'Sep-25', attemptLabel: 'September 2025', subject: 'AFM', qpUrl: 'https://resource.cdn.icai.org/88182bos-aps2265-final-p2.pdf', saUrl: 'https://resource.cdn.icai.org/89277bos-aps3012-final-p2.pdf' },
   { attempt: 'Sep-25', attemptLabel: 'September 2025', subject: 'Audit', qpUrl: 'https://resource.cdn.icai.org/88298bos-final160925-p3.pdf', saUrl: 'https://resource.cdn.icai.org/89278bos-aps3012-final-p3.pdf' },
-  { attempt: 'Sep-25', attemptLabel: 'September 2025', subject: 'DT', qpUrl: 'https://resource.cdn.icai.org/88299bos-final160925-p4.pdf', saUrl: 'https://resource.cdn.icai.org/89279bos-aps3012-final-p4.pdf' },
   { attempt: 'Sep-25', attemptLabel: 'September 2025', subject: 'IDT', qpUrl: 'https://resource.cdn.icai.org/88300bos-final160925-p5.pdf', saUrl: 'https://resource.cdn.icai.org/89280bos-aps3012-final-p5.pdf' },
   { attempt: 'Sep-25', attemptLabel: 'September 2025', subject: 'IBS', qpUrl: 'https://resource.cdn.icai.org/88274bos-aps2265-final-p6.pdf', saUrl: 'https://resource.cdn.icai.org/89281bos-aps3012-final-p6.pdf' },
   // Jan-26
   { attempt: 'Jan-26', attemptLabel: 'January 2026', subject: 'FR', qpUrl: 'https://resource.cdn.icai.org/90237bos-aps3809-final-p1.pdf', saUrl: 'https://resource.cdn.icai.org/91141bos-aps4314-sa-jan2026-p1.pdf' },
   { attempt: 'Jan-26', attemptLabel: 'January 2026', subject: 'AFM', qpUrl: 'https://resource.cdn.icai.org/90270bos-aps3809-final-p2.pdf', saUrl: 'https://resource.cdn.icai.org/91147bos-aps4314-sa-jan2026-p2.pdf' },
   { attempt: 'Jan-26', attemptLabel: 'January 2026', subject: 'Audit', qpUrl: 'https://resource.cdn.icai.org/90287bos-aps3809-final-p3.pdf', saUrl: 'https://resource.cdn.icai.org/91143bos-aps4314-sa-jan2026-p3.pdf' },
-  { attempt: 'Jan-26', attemptLabel: 'January 2026', subject: 'DT', qpUrl: 'https://resource.cdn.icai.org/90293bos-aps3809-final-p4.pdf', saUrl: 'https://resource.cdn.icai.org/91144bos-aps4314-sa-jan2026-p4.pdf' },
   { attempt: 'Jan-26', attemptLabel: 'January 2026', subject: 'IDT', qpUrl: 'https://resource.cdn.icai.org/90320bos-aps3809-final-p5.pdf', saUrl: 'https://resource.cdn.icai.org/91145bos-aps4314-sa-jan2026-p5.pdf' },
   { attempt: 'Jan-26', attemptLabel: 'January 2026', subject: 'IBS', qpUrl: 'https://resource.cdn.icai.org/90368bos-aps3809-final-p6.pdf', saUrl: 'https://resource.cdn.icai.org/91146bos-aps4314-sa-jan2026-p6.pdf' },
   // May-26
   { attempt: 'May-26', attemptLabel: 'May 2026', subject: 'FR', qpUrl: 'https://resource.cdn.icai.org/92055bos-aps4903-final-may2026-p1.pdf', saUrl: 'https://resource.cdn.icai.org/92765bos-sa-final-may2026-p1.pdf' },
   { attempt: 'May-26', attemptLabel: 'May 2026', subject: 'AFM', qpUrl: 'https://resource.cdn.icai.org/92056bos-aps4903-final-may2026-p2.pdf', saUrl: 'https://resource.cdn.icai.org/92766bos-sa-final-may2026-p2.pdf' },
   { attempt: 'May-26', attemptLabel: 'May 2026', subject: 'Audit', qpUrl: 'https://resource.cdn.icai.org/92098bos-aps4903-final-may2026-p3.pdf', saUrl: 'https://resource.cdn.icai.org/92767bos-sa-final-may2026-p3.pdf' },
-  { attempt: 'May-26', attemptLabel: 'May 2026', subject: 'DT', qpUrl: 'https://resource.cdn.icai.org/92141bos-aps4903-final-may2026-p4.pdf', saUrl: 'https://resource.cdn.icai.org/92768bos-sa-final-may2026-p4.pdf' },
   { attempt: 'May-26', attemptLabel: 'May 2026', subject: 'IDT', qpUrl: 'https://resource.cdn.icai.org/92142bos-aps4903-final-may2026-p5.pdf', saUrl: 'https://resource.cdn.icai.org/92769bos-sa-final-may2026-p5.pdf' },
   { attempt: 'May-26', attemptLabel: 'May 2026', subject: 'IBS', qpUrl: 'https://resource.cdn.icai.org/92220bos-aps4903-final-may2026-p6.pdf', saUrl: 'https://resource.cdn.icai.org/92770bos-sa-final-may2026-p6.pdf' },
 ];
@@ -281,24 +255,7 @@ export function inferChapterForQuestion(subjectCode: SubjectShortCode, rawText: 
     return 'Reporting';
   }
   if (subjectCode === 'DT') {
-    if (t.includes('section 28') || t.includes('section 32') || t.includes('section 43b') || t.includes('40(a)(ia)') || t.includes('115baa') || t.includes('115bab') || t.includes('pgbp')) return 'Profits and Gains of Business or Profession';
-    if (t.includes('50b') || t.includes('slump sale') || t.includes('45(4)') || t.includes('9b') || t.includes('112a') || t.includes('54') || t.includes('capital gain')) return 'Capital Gains';
-    if (t.includes('115jb') || t.includes('mat') || t.includes('amt') || t.includes('reit') || t.includes('invit') || t.includes('securitisation trust') || t.includes('buy-back') || t.includes('tonnage')) return 'Assessment of Various Entities';
-    if (t.includes('section 11') || t.includes('section 12ab') || t.includes('115bbi') || t.includes('115td') || t.includes('exit tax') || t.includes('charitable trust')) return 'Assessment of Trusts and Institutions, Political Parties and Other Special Entities';
-    if (t.includes('194r') || t.includes('194q') || t.includes('194ba') || t.includes('195') || t.includes('206c') || t.includes('tds') || t.includes('tcs')) return 'Deduction, Collection and Recovery of Tax';
-    if (t.includes('92c') || t.includes('92ce') || t.includes('94b') || t.includes('arm\'s length') || t.includes('secondary adjustment') || t.includes('apa') || t.includes('transfer pricing')) return 'Transfer Pricing';
-    if (t.includes('section 9(') || t.includes('business connection') || t.includes('royalty') || t.includes('fts') || t.includes('115a') || t.includes('44b') || t.includes('non-resident')) return 'Non Resident Taxation';
-    if (t.includes('section 91') || t.includes('section 90') || t.includes('dtaa') || t.includes('foreign tax credit') || t.includes('rule 128')) return 'Double Taxation Relief';
-    if (t.includes('148') || t.includes('148a') || t.includes('143(3)') || t.includes('144b') || t.includes('153') || t.includes('reassessment')) return 'Assessment Procedure';
-    if (t.includes('263') || t.includes('264') || t.includes('254') || t.includes('itat') || t.includes('cit(appeals)')) return 'Appeals and Revision';
-    if (t.includes('245ma') || t.includes('dispute resolution committee') || t.includes('245q') || t.includes('board for advance rulings')) return 'Dispute Resolution';
-    if (t.includes('80jjjaa') || t.includes('80m') || t.includes('80-iac') || t.includes('10aa')) return 'Deductions from Gross Total Income';
-    if (t.includes('section 79') || t.includes('72a') || t.includes('set off')) return 'Aggregation of Income, Set Off or Carry Forward of Losses';
-    if (t.includes('gaar') || t.includes('section 96') || t.includes('impermissible avoidance')) return 'Tax Planning, Tax Avoidance and Tax Evasion';
-    if (t.includes('115bbh') || t.includes('virtual digital asset') || t.includes('194s') || t.includes('equalisation levy')) return 'Taxation of Digital Transactions';
-    if (t.includes('269ss') || t.includes('269st') || t.includes('269t') || t.includes('270a') || t.includes('black money')) return 'Provisions to Counteract Unethical Tax Practices';
-    if (t.includes('beps') || t.includes('pillar two') || t.includes('mli') || t.includes('principal purpose test')) return 'Fundamentals Of Beps';
-    return 'Profits and Gains of Business or Profession';
+    return 'General';
   }
   if (subjectCode === 'IDT') {
     if (t.includes('section 7') || t.includes('schedule i') || t.includes('schedule ii') || t.includes('schedule iii') || t.includes('composite supply') || t.includes('mixed supply')) return 'Supply under GST';
@@ -1010,238 +967,6 @@ export const INITIAL_PAST_PAPER_QUESTION_BANK: ExtractedPastPaperQuestion[] = [
         '2. Unresolved Significant Matter: An impairment assessment of a foreign subsidiary is a significant judgment area that must be resolved through the firm’s consultation/dispute resolution mechanism before the report is issued.'
       ],
       conclusion: 'CA Meera failed to comply with SA 220 and SQC 1 by dating and issuing the listed company’s audit report before resolving the difference of opinion and completing the EQCR.'
-    }
-  },
-
-  // ==========================================================================
-  // PAPER 4: DIRECT TAX LAWS & INTERNATIONAL TAXATION (DT)
-  // ==========================================================================
-  {
-    id: 'dt-may26-q1a',
-    subjectCode: 'DT',
-    attempt: 'May-26',
-    attemptLabel: 'May 2026',
-    questionNumber: 'Question 1(a)',
-    marks: 14,
-    chapterName: 'Profits and Gains of Business or Profession',
-    topicTag: 'Total Income Computation under Sec 115BAA — Sec 43B(h) MSME, Sec 32, Sec 14A & Sec 80M',
-    questionText: [
-      'Aurobindo Precision Ltd., a domestic manufacturing company opting for the concessional tax regime under Section 115BAA, reports a Net Profit of ₹4,85,00,000 in its Statement of Profit and Loss for the year ended 31st March 2026 after debiting/crediting the following items:',
-      '1. Depreciation debited to P&L is ₹62,00,000. Normal depreciation allowable as per Section 32(1)(ii) is ₹54,00,000 (excluding additional depreciation of ₹11,00,000 on new plant and machinery installed in October 2025).',
-      '2. ₹18,00,000 payable to M/s Micro Springs (a registered Micro Enterprise manufacturer under the MSMED Act, 2006) for goods supplied on 10th February 2026. The written agreement stipulated a credit period of 60 days, and payment was made on 8th April 2026 (before the due date of filing the return under Section 139(1)).',
-      '3. Interest of ₹9,50,000 paid to a NBFC on a term loan was paid on 15th November 2026 (after the due date of filing return on 31st October 2026).',
-      '4. CSR expenditure of ₹14,00,000 debited to P&L, which includes ₹5,00,000 contributed to the Swachh Bharat Kosh set up by the Central Government.',
-      '5. Dividend income credited to P&L: ₹30,00,000 received from a domestic subsidiary company on 12th August 2025. Aurobindo Precision Ltd. distributed a dividend of ₹22,00,000 to its own shareholders on 20th September 2026 (1 month prior to the due date under Section 139(1)).',
-      'Compute the Total Income and Tax Liability of Aurobindo Precision Ltd. for A.Y. 2026-27 under Section 115BAA.'
-    ],
-    suggestedAnswer: {
-      provisionOrStandard: [
-        'Under Section 115BAA, a domestic company is taxed at 22% (+ 10% surcharge + 4% cess = 25.168%), subject to forgoing specified deductions including Additional Depreciation under Section 32(1)(iia) and Chapter VI-A deductions EXCEPT Section 80JJAA, Section 80M, and Section 80LA.',
-        'Under Section 43B(h), any sum payable to a Micro or Small Enterprise beyond the time limit specified in Section 15 of the MSMED Act, 2006 (maximum 45 days where there is a written agreement, even if the agreement stipulates 60 days) is allowed ONLY in the year of actual payment. The proviso to Section 43B (allowing payment up to the Section 139(1) due date) DOES NOT apply to clause (h).'
-      ],
-      analysisAndWorkings: [
-        '1. Net Profit as per P&L = ₹4,85,00,000; Less: Dividend from domestic company (considered under IFOS) = (₹30,00,000) ⇒ ₹4,55,00,000.',
-        '2. Depreciation Adjustment: Add back book depreciation (+₹62,00,000) and deduct normal IT depreciation (−₹54,00,000). Additional depreciation of ₹11,00,000 under Sec 32(1)(iia) is NOT allowable under Sec 115BAA. Net Addition = +₹8,00,000.',
-        '3. Section 43B(h) — Payment to Micro Enterprise: Since the supply was on 10.02.2026, the statutory 45-day cap under Sec 15 of MSMED Act expired on 27.03.2026. As payment was made on 08.04.2026 (in FY 2026-27) and the proviso to Sec 43B does not apply to Sec 43B(h), ₹18,00,000 is disallowed in A.Y. 2026-27 (+₹18,00,000).',
-        '4. Section 43B(da) — Interest to NBFC paid after Sec 139(1) due date: Disallowed (+₹9,50,000).',
-        '5. CSR Expenditure (Explanation 2 to Sec 37(1)): Entire ₹14,00,000 is disallowed (+₹14,00,000). Deduction under Sec 80G for Swachh Bharat Kosh (₹5,00,000) is NOT available under Sec 115BAA.',
-        '6. PGBP = ₹4,55,00,000 + 8,00,000 + 18,00,000 + 9,50,000 + 14,00,000 = ₹5,04,50,000.',
-        '7. Income from Other Sources (Dividend) = ₹30,00,000 ⇒ Gross Total Income = ₹5,34,50,000.',
-        '8. Less: Deduction under Section 80M (allowable under Sec 115BAA): Lower of dividend received (₹30,00,000) or dividend distributed up to 1 month prior to Sec 139(1) due date (₹22,00,000) = (₹22,00,000).'
-      ],
-      computationTable: {
-        headers: ['Particulars', 'Amount (₹)'],
-        rows: [
-          ['Net Profit as per P&L (excluding Dividend ₹30,00,000)', '4,55,00,000'],
-          ['Add: Excess Book Depreciation (62L − 54L; Addl Dep not allowed)', '8,00,000'],
-          ['Add: Disallowance u/s 43B(h) — Micro Enterprise paid after 31.03.2026', '18,00,000'],
-          ['Add: Disallowance u/s 43B(da) — NBFC Interest paid after 139(1) due date', '9,50,000'],
-          ['Add: CSR Expenditure disallowed u/s 37(1)', '14,00,000'],
-          ['Profits and Gains of Business or Profession (PGBP)', '5,04,50,000'],
-          ['Add: Income from Other Sources (Dividend)', '30,00,000'],
-          ['Gross Total Income (GTI)', '5,34,50,000'],
-          ['Less: Deduction under Section 80M', '(22,00,000)'],
-          ['Total Income', '5,12,50,000'],
-          ['Tax Liability @ 25.168% (22% + 10% Surcharge + 4% Cess)', '1,28,98,600']
-        ]
-      },
-      conclusion: 'Total Income of Aurobindo Precision Ltd. under Section 115BAA is ₹5,12,50,000 and total tax liability (including surcharge and cess) is ₹1,28,98,600.'
-    }
-  },
-  {
-    id: 'dt-jan26-q2a',
-    subjectCode: 'DT',
-    attempt: 'Jan-26',
-    attemptLabel: 'January 2026',
-    questionNumber: 'Question 2(a)',
-    marks: 8,
-    chapterName: 'Transfer Pricing',
-    topicTag: 'Sec 92CE Secondary Adjustment & Sec 94B Limitation on Interest Deduction (Thin Capitalisation)',
-    questionText: [
-      'Indus Auto Components Ltd. (an Indian company) is a wholly owned subsidiary of Munich Motors GmbH (Germany). During P.Y. 2025-26, Indus Auto Components Ltd. had an EBITDA of ₹120 Crores.',
-      'It paid the following interest expenses during P.Y. 2025-26:',
-      '• ₹28 Crores to Munich Motors GmbH on an External Commercial Borrowing (ECB).',
-      '• ₹14 Crores to Deutsche Bank (Frankfurt Branch) on a term loan for which Munich Motors GmbH provided an explicit corporate guarantee.',
-      '• ₹10 Crores to State Bank of India, Mumbai on a working capital facility (no guarantee from AE).',
-      'Separately, for A.Y. 2025-26, the Assessing Officer made a Primary Transfer Pricing Adjustment of ₹15 Crores on royalty paid to Munich Motors GmbH, which was accepted by Indus Auto Components Ltd. on 1st June 2025. However, Munich Motors GmbH did not repatriate the excess money of ₹15 Crores within 90 days.',
-      'Compute: (i) Disallowance of interest under Section 94B for A.Y. 2026-27, and (ii) Optional Additional Income-tax payable to absolve Secondary Adjustment consequences under Section 92CE(2A).'
-    ],
-    suggestedAnswer: {
-      provisionOrStandard: [
-        'As per Section 94B, where an Indian company incurs expenditure by way of interest in respect of any debt issued by a non-resident Associated Enterprise (AE) — including debt issued by a lender for which an AE provides an implicit or explicit guarantee — exceeding ₹1 Crore, the "Excess Interest" shall be disallowed.',
-        'Excess Interest = Lower of: (a) Total interest paid in respect of debt issued/guaranteed by AE − 30% of EBITDA, OR (b) Total interest paid in respect of debt issued/guaranteed by AE.',
-        'As per Section 92CE(2A), where the excess money exceeding ₹1 Crore is not repatriated within 90 days, the assessee may opt to pay Additional Income-tax at 18% plus 12% surcharge plus 4% cess (= 20.9664%) on such excess money, upon which imputed interest stops accruing.'
-      ],
-      analysisAndWorkings: [
-        '1. Section 94B Computation for A.Y. 2026-27:',
-        '   • Debt issued/guaranteed by AE = ₹28 Cr (ECB from Munich Motors) + ₹14 Cr (Deutsche Bank loan explicitly guaranteed by AE) = ₹42 Crores (exceeds ₹1 Cr threshold). Interest to SBI Mumbai (₹10 Cr) is neither to an AE nor guaranteed by an AE.',
-        '   • 30% of EBITDA = 30% × ₹120 Crores = ₹36 Crores.',
-        '   • Excess Interest Disallowed u/s 94B = Lower of (₹42 Cr − ₹36 Cr = ₹6 Crores) or ₹42 Crores = ₹6 Crores (eligible for carry forward for 8 assessment years u/s 94B(4)).',
-        '2. Section 92CE(2A) Additional Income-Tax on ₹15 Crores Primary Adjustment:',
-        '   • Effective Rate = 18% × 1.12 × 1.04 = 20.9664%.',
-        '   • Additional Income-Tax Payable = ₹15,00,00,000 × 20.9664% = ₹3,14,49,600.'
-      ],
-      conclusion: 'Interest disallowed under Section 94B is ₹6 Crores (carried forward for 8 A.Y.s), and Additional Income-tax under Section 92CE(2A) on the un-repatriated ₹15 Crores is ₹3,14,49,600.'
-    }
-  },
-  {
-    id: 'dt-sep25-q3a',
-    subjectCode: 'DT',
-    attempt: 'Sep-25',
-    attemptLabel: 'September 2025',
-    questionNumber: 'Question 3(a)',
-    marks: 8,
-    chapterName: 'Assessment of Trusts and Institutions, Political Parties and Other Special Entities',
-    topicTag: 'Section 11, Sec 115BBI & Corpus/Loan Application Rules for Charitable Trusts',
-    questionText: [
-      'Seva Bharati Foundation, a charitable trust registered under Section 12AB, provides the following receipts and payments for P.Y. 2024-25:',
-      '• Gross Receipts from properties held under trust: ₹2,00,00,000.',
-      '• Voluntary Contributions with a specific direction that they shall form part of the Corpus: ₹60,00,000 (out of which ₹50,00,000 was invested in modes specified under Section 11(5) and ₹10,00,000 was kept in a current account with a private non-scheduled co-operative bank).',
-      '• Revenue expenditure incurred on charitable objects during the year: ₹1,30,00,000 (which includes ₹15,00,000 paid in cash on a single day to a catering contractor and ₹20,00,000 donated as a corpus donation to another trust registered under Section 12AB).',
-      '• In addition, the trust constructed a medical clinic building costing ₹40,00,000 by utilizing ₹25,00,000 out of a bank loan taken during P.Y. 2024-25 and ₹15,00,000 out of regular trust income.',
-      'Compute the Taxable Income and Tax Liability of Seva Bharati Foundation for A.Y. 2025-26.'
-    ],
-    suggestedAnswer: {
-      provisionOrStandard: [
-        'As per Section 11(1)(d), corpus donations are exempt ONLY if invested or deposited in one or more of the forms or modes specified in Section 11(5). Any portion not invested in Section 11(5) modes violates Section 13(1)(d) / is taxed at 30% under Section 115BBI.',
-        'Under Explanation 3 to Section 11(1), cash payments exceeding ₹10,000 in a day (attracting Section 40A(3)) are NOT treated as valid application of income.',
-        'Under Explanation 2 to Section 11(1), any donation credited/paid to another registered trust with a specific direction that it shall form part of the corpus is NOT treated as application of income.',
-        'Under Explanation 4(ii) to Section 11(1), application out of borrowed funds (₹25,00,000 loan) is NOT treated as application in the year of expenditure, but will be treated as application in the year of repayment of the loan (within 5 years).'
-      ],
-      analysisAndWorkings: [
-        '1. Gross Income from Property held under Trust = ₹2,00,00,000; Less: 15% unconditional accumulation u/s 11(1)(a) = (₹30,00,000) ⇒ Income required to be applied = ₹1,70,00,000.',
-        '2. Valid Application of Income:',
-        '   • Revenue Expenditure ₹1,30,00,000 − Cash payment > ₹10,000 disallowed u/s 40A(3) (₹15,00,000) − Corpus donation to another trust disallowed under Expl. 2 (₹20,00,000) = ₹95,00,000.',
-        '   • Clinic Building constructed out of regular income (excluding ₹25L loan) = ₹15,00,000.',
-        '   • Total Valid Application = ₹95,00,000 + ₹15,00,000 = ₹1,10,00,000.',
-        '3. Unapplied Regular Income = ₹1,70,00,000 − ₹1,10,00,000 = ₹60,00,000 (taxable at normal slab rates).',
-        '4. Specified Income u/s 115BBI (taxable @ flat 30%): Corpus donation of ₹10,00,000 not invested in Section 11(5) modes = ₹10,00,000.'
-      ],
-      conclusion: 'Total Taxable Income is ₹70,00,000 (comprising ₹10,00,000 Specified Income taxed at 30% u/s 115BBI and ₹60,00,000 unapplied regular income taxed at normal AOP slab rates).'
-    }
-  },
-  {
-    id: 'dt-may25-q4b',
-    subjectCode: 'DT',
-    attempt: 'May-25',
-    attemptLabel: 'May 2025',
-    questionNumber: 'Question 4(b)',
-    marks: 6,
-    chapterName: 'Capital Gains',
-    topicTag: 'Section 50B Slump Sale — Fair Market Value Rule 11UA (FMV1 vs FMV2)',
-    questionText: [
-      'On 1st October 2024, Horizon Pharma Ltd. transferred its API Manufacturing Division (held for 7 years) on a going concern basis under a slump sale agreement for a lump-sum cash consideration of ₹650 Lakhs plus allotment of 1,00,000 equity shares in the buyer company (fair market value ₹180 per share).',
-      'As on 1st October 2024, the assets and liabilities of the API Manufacturing Division were:',
-      '• Depreciable Plant & Machinery: Book Value ₹220 Lakhs; Income-tax WDV u/s 43(6) ₹160 Lakhs.',
-      '• Factory Land & Building: Book Value ₹180 Lakhs; Stamp Duty Value ₹340 Lakhs.',
-      '• Listed Equity Shares (Investments): Book Value ₹50 Lakhs; Stock Exchange Quoted Price ₹90 Lakhs.',
-      '• Current Assets (Debtors & Inventory): Book Value ₹150 Lakhs.',
-      '• Trade Liabilities & Bank Term Loan of the Division: ₹210 Lakhs.',
-      'Compute the Capital Gain chargeable to tax under Section 50B for A.Y. 2025-26.'
-    ],
-    suggestedAnswer: {
-      provisionOrStandard: [
-        'As per Section 50B(2) read with Rule 11UAE, the Full Value of Consideration (FVC) in a slump sale is the higher of FMV1 (Fair Market Value of the capital assets transferred) or FMV2 (Fair Market Value of the consideration received).',
-        'The Cost of Acquisition and Cost of Improvement is the "Net Worth" of the undertaking (Aggregate value of total assets using IT WDV for depreciable assets and book value for other assets, minus external liabilities), without indexation.'
-      ],
-      analysisAndWorkings: [
-        '1. Computation of FMV1 (Fair Market Value of Capital Assets of the Undertaking):',
-        '   • Book Value of all assets (excluding immovable property & shares) = ₹220L (P&M Book Value) + ₹150L (Current Assets) = ₹370 Lakhs.',
-        '   • Add: Stamp Duty Value of Immovable Property (Land & Building) = ₹340 Lakhs.',
-        '   • Add: Quoted Market Value of Listed Shares = ₹90 Lakhs.',
-        '   • Less: Book Value of Liabilities = (₹210 Lakhs) ⇒ FMV1 = ₹370L + ₹340L + ₹90L − ₹210L = ₹590 Lakhs.',
-        '2. Computation of FMV2 (Fair Market Value of Monetary + Non-Monetary Consideration Received):',
-        '   • Cash Consideration (₹650 Lakhs) + Fair Value of 1,00,000 shares @ ₹180 (₹180 Lakhs) = ₹830 Lakhs.',
-        '3. Full Value of Consideration = Higher of FMV1 (₹590L) or FMV2 (₹830L) = ₹830 Lakhs.',
-        '4. Net Worth (Cost of Acquisition u/s 50B):',
-        '   • Depreciable P&M (Tax WDV) = ₹160L + Land & Building (Book Value) = ₹180L + Listed Shares (Book Value) = ₹50L + Current Assets (Book Value) = ₹150L − Liabilities (₹210L) = ₹540L − ₹210L = ₹330 Lakhs.',
-        '5. Long-Term Capital Gain (LTCG) u/s 50B = ₹830 Lakhs − ₹330 Lakhs = ₹500 Lakhs.'
-      ],
-      conclusion: 'Full Value of Consideration is ₹830 Lakhs (FMV2 being higher than FMV1 of ₹590 Lakhs), Net Worth is ₹330 Lakhs, and taxable Long-Term Capital Gain under Section 50B is ₹500 Lakhs.'
-    }
-  },
-  {
-    id: 'dt-nov24-q5b',
-    subjectCode: 'DT',
-    attempt: 'Nov-24',
-    attemptLabel: 'November 2024',
-    questionNumber: 'Question 5(b)',
-    marks: 6,
-    chapterName: 'Double Taxation Relief',
-    topicTag: 'Section 91 Unilateral Relief & Rule 128 Foreign Tax Credit',
-    questionText: [
-      'Mr. Arjun, an Indian resident individual aged 44 years, opted for the default tax regime under Section 115BAC(1A) for A.Y. 2025-26. During P.Y. 2024-25, he earned:',
-      '• Business & Professional Income in India: ₹24,00,000.',
-      '• Professional Consultancy Income from Country X (with which India has NO Double Taxation Avoidance Agreement): ₹8,00,000 (in equivalent INR), on which Country X deducted withholding tax at 18% (₹1,44,000).',
-      '• Share of Profit from a Partnership Firm in Country X: ₹3,00,000 (exempt in India under Section 10(2A) if Indian firm, examine taxability for foreign firm) on which tax of ₹45,000 was paid in Country X.',
-      'Compute Mr. Arjun’s net tax payable in India after allowing relief under Section 91.'
-    ],
-    suggestedAnswer: {
-      provisionOrStandard: [
-        'Note on Foreign Partnership Firm: Exemption under Section 10(2A) applies only to a firm assessed as such under the Indian Income-tax Act, 1961. Share of profit from a foreign partnership firm not assessed in India is fully taxable in the hands of a Resident and Ordinarily Resident (ROR) partner.',
-        'Under Section 91, a resident is entitled to unilateral relief on doubly taxed foreign income equal to the Doubly Taxed Income multiplied by the LOWER of the Indian Rate of Tax or the Rate of Tax of the Foreign Country.'
-      ],
-      analysisAndWorkings: [
-        '1. Total Income in India: Indian Income (₹24,00,000) + Country X Consultancy (₹8,00,000) + Country X Firm Share (₹3,00,000) = ₹35,00,000.',
-        '2. Tax under Section 115BAC(1A) on ₹35,00,000: Up to ₹15,00,000 = ₹1,40,000; Balance ₹20,00,000 @ 30% = ₹6,00,000 ⇒ Base Tax = ₹7,40,000. Add 4% Health & Education Cess = ₹29,600 ⇒ Total Indian Tax = ₹7,69,600.',
-        '3. Average Indian Rate of Tax = (₹7,69,600 / ₹35,00,000) × 100 = 21.9886%.',
-        '4. Doubly Taxed Income in Country X = ₹8,00,000 + ₹3,00,000 = ₹11,00,000; Total Tax paid in Country X = ₹1,44,000 + ₹45,000 = ₹1,89,000.',
-        '5. Foreign Rate of Tax in Country X = (₹1,89,000 / ₹11,00,000) × 100 = 17.1818%.',
-        '6. Relief under Section 91 = ₹11,00,000 × Lower of (21.9886% or 17.1818%) = ₹1,89,000.',
-        '7. Net Tax Payable in India = ₹7,69,600 − ₹1,89,000 = ₹5,80,600.'
-      ],
-      conclusion: 'Total Income is ₹35,00,000, Section 91 unilateral relief is ₹1,89,000, and net tax payable in India is ₹5,80,600.'
-    }
-  },
-  {
-    id: 'dt-may24-q6a',
-    subjectCode: 'DT',
-    attempt: 'May-24',
-    attemptLabel: 'May 2024',
-    questionNumber: 'Question 6(a)',
-    marks: 8,
-    chapterName: 'Deduction, Collection and Recovery of Tax',
-    topicTag: 'Interplay of Sec 194Q, Sec 194O, Sec 194R & Sec 206C(1H)',
-    questionText: [
-      'Examine the TDS / TCS applicability and compute the exact tax to be deducted or collected in each of the following independent cases for P.Y. 2024-25:',
-      '(i) Zenith Retail Ltd. (turnover in P.Y. 2023-24: ₹45 Crores) purchased raw materials totaling ₹82,00,000 (excluding GST @ 18%) from M/s Apex Traders (turnover in P.Y. 2023-24: ₹18 Crores). Zenith Retail Ltd. credited ₹50,00,000 (plus ₹9,00,000 GST) on 15th July 2024 and paid the remaining ₹32,00,000 (plus ₹5,76,000 GST) as an advance on 20th September 2024.',
-      '(ii) CureWell Pharma Ltd. provided free foreign travel packages costing ₹6,50,000 to 10 independent medical practitioners who attended a product launch conference, and free drug samples worth ₹35,000 to Dr. Mehta during P.Y. 2024-25.'
-    ],
-    suggestedAnswer: {
-      provisionOrStandard: [
-        'Under Section 194Q, a buyer (whose preceding year turnover exceeds ₹10 Crores) purchasing goods of aggregate value exceeding ₹50 Lakhs from a resident seller must deduct TDS at 0.1% on the sum exceeding ₹50 Lakhs at the time of credit or payment, whichever is earlier. Where both Sec 194Q and Sec 206C(1H) apply, Section 194Q prevails.',
-        'As per CBDT Circular No. 13/2021, when TDS under Sec 194Q is deducted on credit of invoice, GST is excluded if indicated separately; however, when TDS is deducted on an advance payment prior to invoicing, TDS is deducted on the whole advance amount (including GST component).',
-        'Under Section 194R, any person providing a benefit or perquisite exceeding ₹20,000 in aggregate during the financial year to a resident arising from business or profession must deduct/ensure payment of tax at 10%.'
-      ],
-      analysisAndWorkings: [
-        '1. Case (i) — Section 194Q by Zenith Retail Ltd.:',
-        '   • On 15th July 2024 (Credit of ₹50,00,000 + ₹9,00,000 GST): Since GST is excluded on credit of invoice, the qualifying purchase value is ₹50,00,000, which does not exceed the ₹50,00,000 threshold. TDS on 15.07.2024 = Nil.',
-        '   • On 20th September 2024 (Advance Payment of ₹37,76,000 inclusive of GST): Since TDS on advance applies on the gross advance amount (inclusive of GST), TDS u/s 194Q @ 0.1% on ₹37,76,000 = ₹3,776.',
-        '2. Case (ii) — Section 194R by CureWell Pharma Ltd.:',
-        '   • Free travel packages to 10 doctors (₹65,000 per doctor > ₹20,000 threshold): TDS u/s 194R @ 10% on ₹6,50,000 = ₹65,000.',
-        '   • Free drug samples to Dr. Mehta (₹35,000 > ₹20,000 threshold): Free medicine samples are squarely covered under Section 194R per CBDT Circular No. 12/2022. TDS u/s 194R @ 10% on ₹35,000 = ₹3,500.'
-      ],
-      conclusion: 'In Case (i), Zenith Retail Ltd. deducts ₹3,776 under Section 194Q on 20th September 2024 (and M/s Apex Traders does not collect TCS u/s 206C(1H)). In Case (ii), CureWell Pharma Ltd. must deduct/pay ₹65,000 and ₹3,500 under Section 194R.'
     }
   },
 

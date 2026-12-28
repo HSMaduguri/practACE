@@ -32,7 +32,7 @@ import {
 } from './taskCompletionSync';
 import { getSelectedCALevel } from '../data/curriculumLevels';
 import { getLevelSubjectIds, getLevelScopedKey } from './levelStorage';
-import { getCanonicalChapterKey } from '../components/RevisionPlanner';
+import { getCanonicalChapterKey } from './revisionPlannerHelpers';
 
 export const STORAGE_KEY_SCHEDULED_PRACTICE_PREF = 'practca_scheduled_practice_preference';
 export const STORAGE_KEY_LEGACY_PRACTICE_EMAIL_PREF = 'practca_practice_email_preference';

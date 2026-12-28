@@ -25,7 +25,8 @@ import {
   resolveLatestLogCompletionDate,
   computeSubjectMilestoneRevisionCount,
   getSubjectDynamicRevKeys
-} from './RevisionPlanner';
+} from '../utils/revisionPlannerHelpers';
+import StudyRoomPipelinePulse from './StudyRoomPipelinePulse';
 import { UserCheckpoint, getMilestoneSubjectChapters } from './RoadmapDashboard';
 import { MonthlyTimeReportModal } from './MonthlyTimeReportModal';
 import TargetFlowManagerModal from './TargetFlowManagerModal';
@@ -34,6 +35,14 @@ import TargetFlowBar from './TargetFlowBar';
 import TargetApproachingModal from './TargetApproachingModal';
 import TargetCompletedTransitionModal from './TargetCompletedTransitionModal';
 import { playNotificationChime } from '../utils/audioAlarm';
+import {
+  SMART_BREAK_CONFIG_EVENT,
+  SMART_BREAK_CONTINUE_TABS,
+  SMART_BREAK_TEST_EVENT,
+  SmartBreakContinueOption,
+  readSmartBreakConfig,
+  writeSmartBreakConfig,
+} from '../utils/smartBreakConfig';
 import Target24HourClock, { formatClockTime, parseTimeToMinutes, minutesToTimeStr, BalanceClockData } from './Target24HourClock';
 import {
   normalizeKey,
@@ -642,6 +651,9 @@ export default function DigitalPomodora({
       const savedStartStr = localStorage.getItem('practca_pomo_start');
       const savedSubject = (localStorage.getItem('practca_pomo_subject') as SubjectId) || 'AFM';
       const savedNotes = localStorage.getItem('practca_pomo_notes') || '';
+      const savedRoutineName = localStorage.getItem('practca_active_routine_name') || '';
+      const savedBreakMins = Number(localStorage.getItem('practca_break_target_mins')) || 15;
+      const savedRoutineExtended = localStorage.getItem('practca_routine_is_extended') === 'true';
       const pausedRaw = localStorage.getItem('practca_pomo_paused_state');
       let parsedPaused: any = null;
       if (pausedRaw) {
@@ -650,6 +662,14 @@ export default function DigitalPomodora({
         } catch {}
       }
       setPausedSessionState(parsedPaused);
+
+      if (savedMode === 'break') {
+        setBreakTargetMinutes((prev) => (prev !== savedBreakMins ? savedBreakMins : prev));
+      }
+      if (savedMode === 'routine') {
+        setActiveRoutineName((prev) => (prev !== savedRoutineName ? savedRoutineName : prev));
+        setIsRoutineExtended((prev) => (prev !== savedRoutineExtended ? savedRoutineExtended : prev));
+      }
 
       if (savedMode !== activeMode) {
         setActiveMode(savedMode);
@@ -2055,23 +2075,17 @@ export default function DigitalPomodora({
     y: number;
   } | null>(null);
 
-  // continuous study break suggestions
-  const [dismissBreakSuggestion, setDismissBreakSuggestion] = useState<boolean>(false);
-  const [hasFiredBreakToast, setHasFiredBreakToast] = useState<boolean>(false);
-
-  // Smart break configuration states
+  // Gen 2 Smart Break Reminder configuration states (synced globally via smartBreakConfig)
   const [smartBreakThreshold, setSmartBreakThreshold] = useState<number>(() => {
-    const saved = localStorage.getItem('practca_smart_break_threshold');
-    return saved ? parseInt(saved, 10) : 120; // default 120 mins
+    return readSmartBreakConfig().thresholdMinutes;
   });
-  const [smartBreakAlertType, setSmartBreakAlertType] = useState<'all' | 'toast' | 'speech' | 'browser'>(() => {
-    const saved = localStorage.getItem('practca_smart_break_alert_type');
-    return (saved as any) || 'all'; // default 'all'
-  });
+  const [smartBreakDefaultContinueMins, setSmartBreakDefaultContinueMins] =
+    useState<SmartBreakContinueOption>(() => readSmartBreakConfig().defaultContinueMinutes);
   const [isSmartBreakEnabled, setIsSmartBreakEnabled] = useState<boolean>(() => {
-    const saved = localStorage.getItem('practca_smart_break_enabled');
-    return saved !== 'false'; // default is true
+    return readSmartBreakConfig().enabled;
   });
+  const [showSmartBreakConfigPanel, setShowSmartBreakConfigPanel] = useState<boolean>(false);
+  const [customSmartBreakThresholdInput, setCustomSmartBreakThresholdInput] = useState<string>('');
 
   // Focus Intensity Mode Toggle ('deep_work' vs 'light_revision')
   const [focusIntensityMode, setFocusIntensityMode] = useState<'deep_work' | 'light_revision'>(() => {
@@ -2083,29 +2097,38 @@ export default function DigitalPomodora({
     localStorage.setItem('practca_focus_intensity_mode', focusIntensityMode);
   }, [focusIntensityMode]);
 
-  // Effective Smart Break threshold dynamically calibrated by Focus Intensity Mode:
-  // - Deep Work: Extended uninterrupted focus threshold (min 150m) + Strict DND (silent visual banner only)
-  // - Light Revision: Frequent recall & eye-rest cadence (max 60m) + Gentle multi-channel reminders
-  const effectiveSmartBreakThreshold = useMemo(() => {
-    return focusIntensityMode === 'deep_work'
-      ? Math.max(smartBreakThreshold, 150)
-      : Math.min(smartBreakThreshold, 60);
-  }, [focusIntensityMode, smartBreakThreshold]);
+  // Keep Gen 2 Smart Break settings in sync if updated from the global popup or another tab
+  useEffect(() => {
+    const syncSmartBreakSettings = () => {
+      const latest = readSmartBreakConfig();
+      setSmartBreakThreshold(latest.thresholdMinutes);
+      setSmartBreakDefaultContinueMins(latest.defaultContinueMinutes);
+      setIsSmartBreakEnabled(latest.enabled);
+    };
+    window.addEventListener(SMART_BREAK_CONFIG_EVENT, syncSmartBreakSettings);
+    window.addEventListener('storage', syncSmartBreakSettings);
+    return () => {
+      window.removeEventListener(SMART_BREAK_CONFIG_EVENT, syncSmartBreakSettings);
+      window.removeEventListener('storage', syncSmartBreakSettings);
+    };
+  }, []);
+
+  const updateSmartBreakSettings = useCallback(
+    (partial: {
+      enabled?: boolean;
+      thresholdMinutes?: number;
+      defaultContinueMinutes?: SmartBreakContinueOption;
+    }) => {
+      const next = writeSmartBreakConfig(partial);
+      setIsSmartBreakEnabled(next.enabled);
+      setSmartBreakThreshold(next.thresholdMinutes);
+      setSmartBreakDefaultContinueMins(next.defaultContinueMinutes);
+    },
+    []
+  );
 
   // Monthly 24-Hour Time Ledger Report Modal
   const [showMonthlyTimeReportModal, setShowMonthlyTimeReportModal] = useState<boolean>(false);
-
-  useEffect(() => {
-    localStorage.setItem('practca_smart_break_threshold', smartBreakThreshold.toString());
-  }, [smartBreakThreshold]);
-
-  useEffect(() => {
-    localStorage.setItem('practca_smart_break_alert_type', smartBreakAlertType);
-  }, [smartBreakAlertType]);
-
-  useEffect(() => {
-    localStorage.setItem('practca_smart_break_enabled', isSmartBreakEnabled ? 'true' : 'false');
-  }, [isSmartBreakEnabled]);
 
   // Routine allocation limits states
   const [showRoutineLimitModal, setShowRoutineLimitModal] = useState<boolean>(false);
@@ -9104,42 +9127,7 @@ export default function DigitalPomodora({
     return totalContinuousMins;
   }, [splitFocusSessions, activeMode, modeSeconds, blockStartTime]);
 
-  // Reset dismiss state if not studying or when continuous study is low
-  useEffect(() => {
-    if (activeMode !== 'study' || continuousStudyMinutes < effectiveSmartBreakThreshold) {
-      setDismissBreakSuggestion(false);
-    }
-  }, [activeMode, continuousStudyMinutes, effectiveSmartBreakThreshold]);
-
-  // Trigger toast alert once on crossing threshold (disabled during locked Mock Test; gated by Focus Intensity Mode)
-  useEffect(() => {
-    if (!isSmartBreakEnabled || activeMockTest) {
-      setHasFiredBreakToast(false);
-      return;
-    }
-    if (activeMode === 'study' && continuousStudyMinutes >= effectiveSmartBreakThreshold) {
-      if (!hasFiredBreakToast) {
-        // In Deep Work mode, enforce Strict DND: suppress intrusive toast, speech, and browser push alerts (silent inline banner only)
-        if (focusIntensityMode === 'light_revision') {
-          const titleText = "🌿 Light Revision Break Advisor";
-          const bodyText = `You have completed ${Math.round(continuousStudyMinutes)} minutes of Light Revision (cadence: ${effectiveSmartBreakThreshold}m). Take a short 5-minute recall & eye-rest break!`;
-
-          if (smartBreakAlertType === 'toast' || smartBreakAlertType === 'all') {
-            showToast(`🌿 Light Revision Recall Break: ${Math.round(continuousStudyMinutes)} mins reached!`);
-          }
-          if (smartBreakAlertType === 'speech' || smartBreakAlertType === 'all') {
-            speakAlert(`Gentle reminder: You have been revising for ${Math.round(continuousStudyMinutes)} minutes. Consider a quick break to consolidate recall.`);
-          }
-          if (smartBreakAlertType === 'browser' || smartBreakAlertType === 'all') {
-            triggerNativeNotification(titleText, bodyText);
-          }
-        }
-        setHasFiredBreakToast(true);
-      }
-    } else {
-      setHasFiredBreakToast(false);
-    }
-  }, [activeMode, continuousStudyMinutes, hasFiredBreakToast, isSmartBreakEnabled, effectiveSmartBreakThreshold, smartBreakAlertType, focusIntensityMode, activeMockTest]);
+  // Gen 2 Smart Break Reminder is monitored & triggered globally via GlobalSmartBreakController in App.tsx.
 
   // Trigger a state evaluation instantly when the tab gets focused or visible
   useEffect(() => {
@@ -10753,6 +10741,41 @@ export default function DigitalPomodora({
   // (lmrConfigTick, sprintInfo, and isLmrMode initialized above for Target Linking & Target Metrics flow)
   const [showLmrActivationPopup, setShowLmrActivationPopup] = useState<boolean>(false);
   const [showLmrClocksModal, setShowLmrClocksModal] = useState<boolean>(false);
+  const [expanded24hClockTab, setExpanded24hClockTab] = useState<'compare' | 'plan' | 'actuals'>('plan');
+  const [showInline24hWorkbench, setShowInline24hWorkbench] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('practca_study_room_workbench_24h');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+
+  const handleToggleInline24hWorkbench = () => {
+    setShowInline24hWorkbench((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('practca_study_room_workbench_24h', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleJumpToPlannerView = (view: 'daily' | 'weekly' | 'roadmap', dateStr?: string) => {
+    try {
+      sessionStorage.setItem('practca_planner_initial_view', view);
+    } catch {}
+    if (onGoToPlanner) {
+      onGoToPlanner();
+      setTimeout(() => {
+        window.dispatchEvent(
+          new CustomEvent('practca_open_planner_view', {
+            detail: { view, date: dateStr || selectedClockDate },
+          })
+        );
+      }, 45);
+    }
+  };
 
   // When 1.5-Day LMR Mode is turned on, ensure a fresh 1.5-day revision board for the active subject,
   // nil LMR logs for all other subjects, and automatically lapse all non-1.5-day pending & missed tasks
@@ -14443,7 +14466,7 @@ export default function DigitalPomodora({
                   <div className="flex flex-col justify-center min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h1 className="text-base sm:text-lg font-black text-white tracking-tight font-display whitespace-nowrap leading-tight">
-                        Focus Timer
+                        Study Room
                       </h1>
                     </div>
                   </div>
@@ -14543,12 +14566,29 @@ export default function DigitalPomodora({
 
               <button
                 type="button"
-                onClick={() => setShowLmrClocksModal(true)}
+                onClick={handleToggleInline24hWorkbench}
+                className={`focus-toolbar-btn header-diminish-btn h-10 sm:h-9.5 w-full sm:w-auto px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-[11px] font-mono font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs border ${
+                  showInline24hWorkbench
+                    ? 'bg-cyan-500/25 hover:bg-cyan-500/35 text-cyan-100 border-cyan-400/55'
+                    : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 border-white/15'
+                }`}
+                title="Toggle live 24-Hour Clock & Unified Execution Panel inside Study Room"
+              >
+                <Layers className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+                <span>{showInline24hWorkbench ? '24h Cockpit: On' : '24h Cockpit: Off'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setExpanded24hClockTab('plan');
+                  setShowLmrClocksModal(true);
+                }}
                 className="focus-toolbar-btn focus-toolbar-cyan header-diminish-btn h-10 sm:h-9.5 w-full sm:w-auto px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-100 border border-cyan-400/45 rounded-lg text-[11px] font-mono font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
-                title="Open 24-Hour Plan Clock & Actual Balance Clock"
+                title="Open Full-Screen 24-Hour Plan Clock & Actual Balance Clock"
               >
                 <Clock className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
-                <span>24h Clock</span>
+                <span>24h Fullscreen</span>
               </button>
 
               {onGoToRevisionPlanner && (
@@ -14586,53 +14626,185 @@ export default function DigitalPomodora({
         </div>
       </div>
 
-      {/* HIGH FOCUS LOAD BREAK SUGGESTION BANNER (Full-width above palette grid so column alignment stays locked) */}
-      <AnimatePresence>
-        {activeMode === 'study' && isSmartBreakEnabled && continuousStudyMinutes >= effectiveSmartBreakThreshold && !dismissBreakSuggestion && (
-          <motion.div
-            initial={{ opacity: 0, height: 0, y: -20 }}
-            animate={{ opacity: 1, height: 'auto', y: 0 }}
-            exit={{ opacity: 0, height: 0, y: -20 }}
-            className="rounded-3xl p-5 shadow-2xl relative overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border bg-gradient-to-r from-cyan-950/50 via-slate-950 to-slate-950 border-cyan-500/40"
-          >
-            <div className="flex gap-3.5 items-start min-w-0">
-              <div className="p-2.5 rounded-2xl shrink-0 mt-0.5 animate-pulse border bg-cyan-500/10 border-cyan-500/30 text-cyan-400">
-                <Heart className="h-5 w-5" />
-              </div>
-              <div className="space-y-1 text-left min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="p-0.5 px-2 rounded text-[8px] font-mono font-black uppercase tracking-wider border bg-cyan-500/15 text-cyan-300 border-cyan-500/30">
-                    STUDY BREAK ADVISORY
-                  </span>
-                  <span className="text-[10px] font-mono font-bold text-cyan-300">
-                    {Math.round(continuousStudyMinutes)} min continuous
-                  </span>
-                </div>
-                <h4 className="text-xs font-bold text-slate-200">
-                  Continuous Study Threshold Reached: Recovery Break Suggested
-                </h4>
-              </div>
+      {/* GEN 2 SMART BREAK REMINDER CONTROL STRIP (Replaces Gen 1 top-only advisory banner) */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/90 px-4 py-3 transition-colors">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400 shrink-0">
+              <Bell className="h-4 w-4" />
             </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  Smart Break Reminder
+                </span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                  {isSmartBreakEnabled
+                    ? `Every ${smartBreakThreshold}m · Default +${smartBreakDefaultContinueMins}m · 5m auto-idle`
+                    : 'Paused'}
+                </span>
+              </div>
+              {activeMode === 'study' && isSmartBreakEnabled && (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums mt-0.5">
+                  Current continuous study: {Math.round(continuousStudyMinutes)}m / {smartBreakThreshold}m
+                </p>
+              )}
+            </div>
+          </div>
 
-            <div className="flex items-center gap-2 w-full md:w-auto justify-end shrink-0">
-              <button
-                onClick={() => setDismissBreakSuggestion(true)}
-                className="px-3 py-1.5 bg-slate-900 hover:bg-slate-850 text-slate-400 hover:text-slate-200 text-[10px] font-bold rounded-xl border border-slate-800 transition cursor-pointer"
-              >
-                Dismiss
-              </button>
-              <button
-                onClick={handleSuggestBreakAction}
-                disabled={isSuggestBreakLoading}
-                className="px-3.5 py-1.5 bg-rose-500 hover:bg-rose-400 text-white text-[10px] font-black rounded-xl transition cursor-pointer shadow-lg shadow-rose-500/15 flex items-center gap-1.5"
-              >
-                <Coffee className="h-3 w-3" />
-                {isSuggestBreakLoading ? 'Saving...' : 'Take Break Now'}
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <button
+              type="button"
+              onClick={() => updateSmartBreakSettings({ enabled: !isSmartBreakEnabled })}
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                isSmartBreakEnabled
+                  ? 'bg-emerald-600/10 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-600/20'
+                  : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              {isSmartBreakEnabled ? 'Active' : 'Turn On'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSmartBreakConfigPanel((prev) => !prev)}
+              className="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+            >
+              <Settings2 className="h-3.5 w-3.5 shrink-0" />
+              <span>{showSmartBreakConfigPanel ? 'Hide Settings' : 'Configure'}</span>
+            </button>
+          </div>
+        </div>
+
+        <AnimatePresence>
+          {showSmartBreakConfigPanel && (
+            <motion.div
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-3.5 pt-3.5 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4"
+            >
+              {/* Setting 1: Study Threshold Interval */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+                  Check-In Interval (Default 120m)
+                </label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[60, 90, 120, 150].map((mins) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => {
+                        updateSmartBreakSettings({ thresholdMinutes: mins });
+                        setCustomSmartBreakThresholdInput('');
+                      }}
+                      className={`min-h-[36px] px-2 rounded-lg text-xs font-mono tabular-nums font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        smartBreakThreshold === mins
+                          ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 border-slate-900 dark:border-amber-500'
+                          : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-400'
+                      }`}
+                    >
+                      {mins}m
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={15}
+                    max={360}
+                    inputMode="numeric"
+                    placeholder="Custom mins (15–360)"
+                    value={customSmartBreakThresholdInput}
+                    onChange={(e) => setCustomSmartBreakThresholdInput(e.target.value)}
+                    className="flex-1 min-h-[36px] px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const parsed = parseInt(customSmartBreakThresholdInput, 10);
+                      if (Number.isFinite(parsed) && parsed >= 15 && parsed <= 360) {
+                        updateSmartBreakSettings({ thresholdMinutes: parsed });
+                        setCustomSmartBreakThresholdInput('');
+                        showToast(`Smart Break interval set to ${parsed} mins.`);
+                      }
+                    }}
+                    className="min-h-[36px] px-3 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Apply
+                  </button>
+                </div>
+              </div>
+
+              {/* Setting 2: Default Continue Extension */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+                  Default Continue Study Extension
+                </label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {SMART_BREAK_CONTINUE_TABS.map((mins) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() =>
+                        updateSmartBreakSettings({ defaultContinueMinutes: mins })
+                      }
+                      className={`min-h-[36px] px-2 rounded-lg text-xs font-mono tabular-nums font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        smartBreakDefaultContinueMins === mins
+                          ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 border-slate-900 dark:border-amber-500'
+                          : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-400'
+                      }`}
+                    >
+                      +{mins}m
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Pre-selected in the global popup (15m steps up to 1 hr).
+                </p>
+              </div>
+
+              {/* Setting 3: Escalation Preview & Test */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+                  Alert &amp; Escalation Preview
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      window.dispatchEvent(
+                        new CustomEvent(SMART_BREAK_TEST_EVENT, {
+                          detail: { mode: 'normal' },
+                        })
+                      )
+                    }
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Preview 5:00 Popup
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      window.dispatchEvent(
+                        new CustomEvent(SMART_BREAK_TEST_EVENT, {
+                          detail: { mode: 'urgent' },
+                        })
+                      )
+                    }
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Test Final-Min Alert
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Chime + 30s vibrate at 5:00 · Hard alarm + 30s vibrate under 1:00 · Auto-idle at 0:00.
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* CORE TIMER & SELECTION PALETTE GRID (2-Row x 12-Col Bento Alignment) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
@@ -15322,9 +15494,59 @@ export default function DigitalPomodora({
           {/* 3. SYLLABUS DISCIPLINE INTEGRATION - Camouflaged in background per user request */}
         </div>
 
-        {/* 24-Hour Target Clock & Daily Balance Unified Hub is accessible at all times via the Top Bar '24h Clock' button while Target Board spans Row 1 & Row 2 on the right */}
-
+        {/* Unified Study Room 24-Hour Execution Workbench (Live Inline 24h Clock + Pipeline Reconciliation) */}
       </div>
+
+      {showInline24hWorkbench && (
+        <section
+          aria-label="Study Room 24-Hour Execution Workbench"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch"
+        >
+          <div className="lg:col-span-7 flex flex-col min-w-0">
+            <Target24HourClock
+              selectedDate={selectedClockDate}
+              availableTasks={activeTrackedTasks}
+              flowTargets={flowTargets}
+              onUpdateFlow={handleSaveAndStartFlow}
+              onStartFocusForTask={onStartFocusForTask}
+              onUpdateTaskTargetDuration={handleUpdateTaskTargetDuration}
+              activeMode={activeMode}
+              activeFocusTask={activeFocusTask}
+              onToggleTaskStatus={toggleLocalTaskStatus}
+              balanceData={balanceClockData}
+              defaultExpanded={false}
+            />
+          </div>
+          <div className="lg:col-span-5 flex flex-col min-w-0">
+            <StudyRoomPipelinePulse
+              caLevel={caLevel}
+              selectedDate={selectedClockDate}
+              focusSessions={focusSessions}
+              dailyGoalMinutes={dailyGoalMinutes}
+              onOpenDailyPlanner={(dateStr) => handleJumpToPlannerView('daily', dateStr)}
+              onOpenWeeklyReport={() => handleJumpToPlannerView('weekly', selectedClockDate)}
+              onOpenRevisionReport={onGoToRevisionPlanner}
+              onOpenCompare24hModal={() => {
+                setExpanded24hClockTab('compare');
+                setShowLmrClocksModal(true);
+              }}
+              onStartRecallFocus={
+                onStartFocusForTask
+                  ? (subId, chapterName, durationMinutes) =>
+                      onStartFocusForTask(
+                        subId,
+                        `[${subId}] Spaced Recall: ${chapterName}`,
+                        durationMinutes || 30,
+                        chapterName,
+                        'Revision',
+                        selectedClockDate
+                      )
+                  : undefined
+              }
+            />
+          </div>
+        </section>
+      )}
 
       {/* ENDURANCE STREAK & ANALYTICS CONSOLE (2-COLUMN OPTIMIZED COMMAND HUB) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -20802,7 +21024,7 @@ export default function DigitalPomodora({
         onToggleTaskStatus={toggleLocalTaskStatus}
         balanceData={balanceClockData}
         defaultExpanded={true}
-        defaultExpandedTab="plan"
+        defaultExpandedTab={expanded24hClockTab}
         onClose={() => setShowLmrClocksModal(false)}
       />
     )}

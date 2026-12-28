@@ -40,7 +40,7 @@ import {
   toggleFinalSprintMilestoneCompletion
 } from '../utils/taskCompletionSync';
 import { ConfettiOverlay, triggerFinalRevisionConfetti } from './ConfettiOverlay';
-import { getCanonicalChapterKey, SUBJECT_CHAPTERS } from './RevisionPlanner';
+import { getCanonicalChapterKey, SUBJECT_CHAPTERS } from '../utils/revisionPlannerHelpers';
 import { TargetClockSlot } from './Target24HourClock';
 import { isLmrModeCurrentlyOn, resolveActiveExamSchedule } from './LmrSprintBoard';
 import AutomatedStudyPlannerWorkbench from './AutomatedStudyPlannerWorkbench';
@@ -3572,27 +3572,45 @@ export default function RoadmapDashboard({
     );
 
     return (
-      <div className="relative flex flex-col h-full w-full space-y-2.5 text-left">
-        {/* Calendar Top Control Bar — Glassmorphic Header */}
-        <div className="relative z-10 bg-white/[0.04] backdrop-blur-2xl border border-white/[0.10] shadow-[0_8px_30px_rgba(0,0,0,0.35),inset_0_1px_0_0_rgba(255,255,255,0.14)] rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+      <div className={`relative flex flex-col flex-1 min-h-0 h-full w-full text-left ${isExpandedModal ? 'gap-1.5 overflow-hidden' : 'space-y-2.5'}`}>
+        {/* Calendar Top Control Bar — Adaptive Light/Dark Header */}
+        <div className={`relative z-10 backdrop-blur-2xl rounded-2xl flex flex-wrap items-center justify-between gap-2 shrink-0 ${
+          isExpandedModal
+            ? 'px-3 py-1.5 bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.10] shadow-xs dark:shadow-[0_8px_30px_rgba(0,0,0,0.35),inset_0_1px_0_0_rgba(255,255,255,0.14)]'
+            : 'px-3.5 py-2 bg-white/[0.04] border border-white/[0.10] shadow-[0_8px_30px_rgba(0,0,0,0.35),inset_0_1px_0_0_rgba(255,255,255,0.14)]'
+        }`}>
           {/* Left: Month/Year Navigation + Today + Milestone Month Quick-Jump Pills */}
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1 bg-slate-950/60 backdrop-blur-md border border-white/[0.10] rounded-xl p-0.5 shadow-inner">
+            <div className={`flex items-center gap-1 backdrop-blur-md rounded-xl p-0.5 ${
+              isExpandedModal
+                ? 'bg-slate-100 dark:bg-slate-950/60 border border-slate-200 dark:border-white/[0.10]'
+                : 'bg-slate-950/60 border border-white/[0.10] shadow-inner'
+            }`}>
               <button
                 type="button"
                 onClick={() => setCalendarMonthDate(new Date(viewYear, viewMonth - 1, 1))}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/[0.08] transition cursor-pointer"
+                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                  isExpandedModal
+                    ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/80 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/[0.08]'
+                    : 'text-slate-300 hover:text-white hover:bg-white/[0.08]'
+                }`}
                 title="Previous Month"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <div className="px-3.5 py-0.5 min-w-[148px] text-center font-sans font-extrabold text-xs sm:text-sm text-white tracking-wide tabular-nums">
+              <div className={`px-3.5 py-0.5 min-w-[148px] text-center font-sans font-extrabold text-xs sm:text-sm tracking-wide tabular-nums ${
+                isExpandedModal ? 'text-slate-900 dark:text-white' : 'text-white'
+              }`}>
                 {monthNames[viewMonth]} {viewYear}
               </div>
               <button
                 type="button"
                 onClick={() => setCalendarMonthDate(new Date(viewYear, viewMonth + 1, 1))}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/[0.08] transition cursor-pointer"
+                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                  isExpandedModal
+                    ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/80 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/[0.08]'
+                    : 'text-slate-300 hover:text-white hover:bg-white/[0.08]'
+                }`}
                 title="Next Month"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -3605,15 +3623,23 @@ export default function RoadmapDashboard({
                 const now = new Date();
                 setCalendarMonthDate(new Date(now.getFullYear(), now.getMonth(), 1));
               }}
-              className="px-3 py-1 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] backdrop-blur-md border border-white/[0.12] text-amber-300 text-xs font-semibold transition cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]"
+              className={`px-3 py-1 rounded-xl backdrop-blur-md text-xs font-semibold transition cursor-pointer ${
+                isExpandedModal
+                  ? 'bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 dark:bg-white/[0.05] dark:hover:bg-white/[0.12] dark:border-white/[0.12] dark:text-amber-300'
+                  : 'bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.12] text-amber-300 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]'
+              }`}
             >
               Today
             </button>
 
             {/* Quick-Jump Month Pills for Months with Milestones */}
             {milestoneMonthsList.length > 0 && (
-              <div className="hidden lg:flex items-center gap-1.5 pl-2 border-l border-white/[0.10]">
-                <span className="text-[11px] font-medium text-slate-400 mr-0.5">Months:</span>
+              <div className={`hidden lg:flex items-center gap-1.5 pl-2 border-l ${
+                isExpandedModal ? 'border-slate-200 dark:border-white/[0.10]' : 'border-white/[0.10]'
+              }`}>
+                <span className={`text-[11px] font-medium mr-0.5 ${
+                  isExpandedModal ? 'text-slate-500 dark:text-slate-400' : 'text-slate-400'
+                }`}>Months:</span>
                 {milestoneMonthsList.slice(0, 6).map(mItem => {
                   const isActiveMonth = mItem.ym === currentYm;
                   return (
@@ -3624,12 +3650,18 @@ export default function RoadmapDashboard({
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer flex items-center gap-1.5 tabular-nums backdrop-blur-md ${
                         isActiveMonth
                           ? 'bg-amber-400/90 text-slate-950 border-amber-300 shadow-[0_0_15px_rgba(251,191,36,0.3)] font-bold'
-                          : 'bg-white/[0.04] text-slate-200 border-white/[0.08] hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-white'
+                          : isExpandedModal
+                            ? 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200 dark:bg-white/[0.04] dark:text-slate-200 dark:border-white/[0.08] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-white'
+                            : 'bg-white/[0.04] text-slate-200 border-white/[0.08] hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-white'
                       }`}
                     >
                       <span>{mItem.label}</span>
                       <span className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-mono ${
-                        isActiveMonth ? 'bg-slate-950/80 text-amber-300' : 'bg-white/[0.10] text-amber-300'
+                        isActiveMonth
+                          ? 'bg-slate-950/80 text-amber-300'
+                          : isExpandedModal
+                            ? 'bg-slate-200 text-amber-700 dark:bg-white/[0.10] dark:text-amber-300'
+                            : 'bg-white/[0.10] text-amber-300'
                       }`}>
                         {mItem.count}
                       </span>
@@ -3642,9 +3674,15 @@ export default function RoadmapDashboard({
 
           {/* Right: Highlight Color Mode Switcher (Subject vs Status) + Add Action */}
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1 bg-slate-950/60 backdrop-blur-md border border-white/[0.10] p-0.5 rounded-xl text-[11px]">
-              <span className="px-2 py-0.5 text-slate-300 flex items-center gap-1 font-medium">
-                <Palette className="h-3.5 w-3.5 text-amber-400" />
+            <div className={`flex items-center gap-1 backdrop-blur-md p-0.5 rounded-xl text-[11px] ${
+              isExpandedModal
+                ? 'bg-slate-100 border border-slate-200 dark:bg-slate-950/60 dark:border-white/[0.10]'
+                : 'bg-slate-950/60 border border-white/[0.10]'
+            }`}>
+              <span className={`px-2 py-0.5 flex items-center gap-1 font-medium ${
+                isExpandedModal ? 'text-slate-600 dark:text-slate-300' : 'text-slate-300'
+              }`}>
+                <Palette className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
                 <span className="hidden sm:inline">Color By:</span>
               </span>
               <button
@@ -3653,7 +3691,9 @@ export default function RoadmapDashboard({
                 className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
                   calendarColorMode === 'subject'
                     ? 'bg-amber-400 text-slate-950 shadow-xs font-bold'
-                    : 'text-slate-300 hover:text-white hover:bg-white/[0.05]'
+                    : isExpandedModal
+                      ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/[0.05]'
+                      : 'text-slate-300 hover:text-white hover:bg-white/[0.05]'
                 }`}
               >
                 Subject
@@ -3664,7 +3704,9 @@ export default function RoadmapDashboard({
                 className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
                   calendarColorMode === 'status'
                     ? 'bg-amber-400 text-slate-950 shadow-xs font-bold'
-                    : 'text-slate-300 hover:text-white hover:bg-white/[0.05]'
+                    : isExpandedModal
+                      ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/[0.05]'
+                      : 'text-slate-300 hover:text-white hover:bg-white/[0.05]'
                 }`}
               >
                 Status
@@ -3675,7 +3717,11 @@ export default function RoadmapDashboard({
               <button
                 type="button"
                 onClick={() => handleOpenAddMilestoneForDate(todayStr)}
-                className="px-3 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 backdrop-blur-md border border-emerald-400/40 text-emerald-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.18)]"
+                className={`px-3 py-1 rounded-xl backdrop-blur-md text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                  isExpandedModal
+                    ? 'bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 dark:bg-emerald-500/20 dark:hover:bg-emerald-500/30 dark:border-emerald-400/40 dark:text-emerald-200'
+                    : 'bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.18)]'
+                }`}
                 title="Click any date on the calendar to add or edit a milestone"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -3685,10 +3731,14 @@ export default function RoadmapDashboard({
           </div>
         </div>
 
-        {/* Clean Subject & Status Legend Bar — Frosted Glass Strip */}
-        <div className="relative z-10 bg-white/[0.03] backdrop-blur-xl border border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] rounded-xl px-3.5 py-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0 text-[11px]">
+        {/* Clean Subject & Status Legend Bar — Adaptive Strip */}
+        <div className={`relative z-10 backdrop-blur-xl rounded-xl flex flex-wrap items-center justify-between gap-2 shrink-0 text-[11px] ${
+          isExpandedModal
+            ? 'px-3 py-1 bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.08]'
+            : 'px-3.5 py-1.5 bg-white/[0.03] border border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]'
+        }`}>
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-slate-400 font-semibold mr-1">Subjects:</span>
+            <span className={`font-semibold mr-1 ${isExpandedModal ? 'text-slate-500 dark:text-slate-400' : 'text-slate-400'}`}>Subjects:</span>
             {calendarColorMode === 'subject' ? (
               uniqueSubjectsInPlan.length > 0 ? (
                 uniqueSubjectsInPlan.map(subId => {
@@ -3697,7 +3747,11 @@ export default function RoadmapDashboard({
                   return (
                     <span
                       key={`leg_${subId}`}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-white/[0.05] backdrop-blur-md border border-white/[0.10] text-slate-100 font-medium"
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg backdrop-blur-md border font-medium ${
+                        isExpandedModal
+                          ? 'bg-slate-100 border-slate-200 text-slate-800 dark:bg-white/[0.05] dark:border-white/[0.10] dark:text-slate-100'
+                          : 'bg-white/[0.05] border-white/[0.10] text-slate-100'
+                      }`}
                     >
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0 shadow-xs"
@@ -3708,23 +3762,23 @@ export default function RoadmapDashboard({
                   );
                 })
               ) : (
-                <span className="text-slate-300">Click any date below to schedule your first Subject Milestone or Exam target.</span>
+                <span className={isExpandedModal ? 'text-slate-600 dark:text-slate-300' : 'text-slate-300'}>Click any date below to schedule your first Subject Milestone or Exam target.</span>
               )
             ) : (
               <>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-white/[0.05] border border-white/[0.10] text-emerald-200 font-medium">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border font-medium ${isExpandedModal ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-white/[0.05] dark:border-white/[0.10] dark:text-emerald-200' : 'bg-white/[0.05] border-white/[0.10] text-emerald-200'}`}>
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
                   <span>Completed</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-white/[0.05] border border-white/[0.10] text-sky-200 font-medium">
-                  <span className="w-2.5 h-2.5 rounded-full bg-sky-400" />
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border font-medium ${isExpandedModal ? 'bg-sky-50 border-sky-200 text-sky-800 dark:bg-white/[0.05] dark:border-white/[0.10] dark:text-sky-200' : 'bg-white/[0.05] border-white/[0.10] text-sky-200'}`}>
+                  <span className="w-2.5 h-2.5 rounded-full bg-sky-500 dark:bg-sky-400" />
                   <span>In Progress</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-white/[0.05] border border-white/[0.10] text-amber-200 font-medium">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border font-medium ${isExpandedModal ? 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-white/[0.05] dark:border-white/[0.10] dark:text-amber-200' : 'bg-white/[0.05] border-white/[0.10] text-amber-200'}`}>
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 dark:bg-amber-400" />
                   <span>Final Exam</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-white/[0.05] border border-white/[0.10] text-rose-200 font-medium">
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border font-medium ${isExpandedModal ? 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-white/[0.05] dark:border-white/[0.10] dark:text-rose-200' : 'bg-white/[0.05] border-white/[0.10] text-rose-200'}`}>
                   <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
                   <span>Overdue</span>
                 </span>
@@ -3732,27 +3786,27 @@ export default function RoadmapDashboard({
             )}
           </div>
 
-          <div className="flex items-center gap-3 text-[11px] text-slate-300">
+          <div className={`flex items-center gap-3 text-[11px] ${isExpandedModal ? 'text-slate-600 dark:text-slate-300' : 'text-slate-300'}`}>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-2 rounded-xs bg-indigo-400/35 border border-indigo-300/60 inline-block" />
+              <span className="w-3 h-2 rounded-xs bg-indigo-500/25 dark:bg-indigo-400/35 border border-indigo-400/60 dark:border-indigo-300/60 inline-block" />
               <span>Preparation Days</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Flag className="h-3 w-3 text-amber-400 fill-amber-400" />
-              <strong className="text-white font-semibold">Completion / Exam Day</strong>
+              <Flag className="h-3 w-3 text-amber-500 dark:text-amber-400 fill-amber-500 dark:fill-amber-400" />
+              <strong className={`font-semibold ${isExpandedModal ? 'text-slate-900 dark:text-white' : 'text-white'}`}>Completion / Exam Day</strong>
             </span>
           </div>
         </div>
 
         {/* 7-Column Frosted Glass Calendar Grid Container */}
-        <div className="relative z-10 flex-1 min-h-0 flex flex-col bg-white dark:bg-white/[0.025] backdrop-blur-2xl border border-slate-300 dark:border-white/[0.12] shadow-xs dark:shadow-[0_12px_40px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.12)] rounded-2xl overflow-x-auto overflow-y-hidden">
-          <div className="min-w-[540px] sm:min-w-0 flex-1 min-h-0 flex flex-col">
+        <div className={`relative z-10 flex-1 min-h-0 flex flex-col bg-white dark:bg-white/[0.025] backdrop-blur-2xl border border-slate-300 dark:border-white/[0.12] shadow-xs dark:shadow-[0_12px_40px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.12)] rounded-2xl overflow-y-hidden ${isExpandedModal ? 'overflow-x-auto sm:overflow-x-hidden' : 'overflow-x-auto'}`}>
+          <div className="min-w-[540px] sm:min-w-0 flex-1 min-h-0 h-full flex flex-col">
           {/* Weekday Header Row */}
           <div className="grid grid-cols-7 bg-slate-50 dark:bg-white/[0.04] backdrop-blur-xl border-b border-slate-300 dark:border-white/[0.12] shrink-0 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((dayName, idx) => (
               <div
                 key={dayName}
-                className={`py-2 px-1.5 sm:px-2.5 text-center ${idx < 6 ? 'border-r border-slate-300 dark:border-white/[0.10]' : ''} ${
+                className={`${isExpandedModal ? 'py-1.5' : 'py-2'} px-1.5 sm:px-2.5 text-center ${idx < 6 ? 'border-r border-slate-300 dark:border-white/[0.10]' : ''} ${
                   idx === 0 ? 'text-rose-600 dark:text-rose-300/90' : ''
                 }`}
               >
@@ -3763,7 +3817,11 @@ export default function RoadmapDashboard({
 
           {/* Days Grid */}
           <div
-            className={`flex-1 grid grid-cols-7 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-700 ${
+            className={`flex-1 min-h-0 h-full grid grid-cols-7 ${
+              isExpandedModal
+                ? 'overflow-hidden auto-rows-fr'
+                : 'overflow-y-auto scrollbar-thin scrollbar-thumb-slate-700'
+            } ${
               calendarCells.length > 35 ? 'grid-rows-6' : 'grid-rows-5'
             }`}
           >
@@ -3811,8 +3869,8 @@ export default function RoadmapDashboard({
                         ? `inset 0 0 0 1px ${primaryStyle.border}`
                         : undefined
                   }}
-                  className={`group relative flex flex-col justify-between p-1.5 sm:p-2 border-b border-r border-slate-300 dark:border-slate-700/80 backdrop-blur-md transition-all duration-150 cursor-pointer ${
-                    isExpandedModal ? 'min-h-[104px]' : 'min-h-[84px] sm:min-h-[96px]'
+                  className={`group relative flex flex-col justify-between border-b border-r border-slate-300 dark:border-slate-700/80 backdrop-blur-md transition-all duration-150 cursor-pointer ${
+                    isExpandedModal ? 'min-h-0 h-full overflow-hidden p-1.5' : 'min-h-[84px] sm:min-h-[96px] p-1.5 sm:p-2'
                   } ${
                     !cell.isCurrentMonth
                       ? 'bg-slate-50/60 dark:bg-slate-950/55 opacity-60 hover:opacity-90'
@@ -3822,7 +3880,7 @@ export default function RoadmapDashboard({
                   }`}
                 >
                   {/* Top Row of Day Cell: Date Number + Clean Milestone/Exam Status Pills + Quick Add '+' */}
-                  <div className="flex items-center justify-between gap-1">
+                  <div className="flex items-center justify-between gap-1 shrink-0">
                     <div className="flex items-center gap-1 flex-wrap">
                       <span
                         className={`text-xs font-mono font-black tabular-nums px-1.5 py-0.5 rounded-lg border transition ${
@@ -3923,7 +3981,7 @@ export default function RoadmapDashboard({
                   </div>
 
                   {/* Milestone Roadmap Cards & Specific Subject / Exam Completion Labels */}
-                  <div className="space-y-1 mt-1.5">
+                  <div className={isExpandedModal ? 'space-y-0.5 mt-1 min-h-0 flex-1 overflow-hidden flex flex-col justify-end' : 'space-y-1 mt-1.5'}>
                     {/* Dedicated Exam Day Label if an official paper exam is scheduled on this date and not already rendered as a target checkpoint */}
                     {scheduledExamsToday
                       .filter(ex => !targetedMilestones.some(ms => ms.checkpoint.subjectId === ex.subjectId))
@@ -3974,7 +4032,7 @@ export default function RoadmapDashboard({
                               background: style.targetBg,
                               borderColor: style.border
                             }}
-                            className="px-2 py-1.5 rounded-xl border backdrop-blur-xl shadow-[0_4px_14px_rgba(0,0,0,0.3),inset_0_1px_0_0_rgba(255,255,255,0.28)] flex flex-col gap-0.5 text-white transition transform group-hover:scale-[1.01]"
+                            className={`${isExpandedModal ? 'px-1.5 py-1 rounded-lg' : 'px-2 py-1.5 rounded-xl'} border backdrop-blur-xl shadow-[0_4px_14px_rgba(0,0,0,0.3),inset_0_1px_0_0_rgba(255,255,255,0.28)] flex flex-col gap-0.5 text-white transition transform group-hover:scale-[1.01]`}
                             title={`${actionVerb}: ${cleanSubjectName} (${cleanCycle}) • ${stats?.completedChaptersCount || 0}/${stats?.totalChapters || cp.targetChapters || 0} Chapters (${stats?.fillPercentage || 0}%) — Click to Edit Milestone`}
                           >
                             <div className="flex items-center justify-between gap-1">
@@ -4023,7 +4081,7 @@ export default function RoadmapDashboard({
                             backgroundColor: style.spanBg,
                             borderColor: style.border
                           }}
-                          className={`px-2 py-1 text-[10px] text-slate-900 dark:text-white backdrop-blur-md shadow-2xs flex items-center justify-between gap-1.5 truncate transition ${
+                          className={`${isExpandedModal ? 'px-1.5 py-0.5 text-slate-900 dark:text-white' : 'px-2 py-1 text-white'} text-[10px] backdrop-blur-md shadow-2xs flex items-center justify-between gap-1.5 truncate transition ${
                             isStartDay
                               ? 'rounded-l-xl border-l-2 border-y border-r-0 font-bold'
                               : 'rounded-none border-y border-x-0 font-medium opacity-95'
@@ -4032,7 +4090,7 @@ export default function RoadmapDashboard({
                         >
                           <div className="flex items-center gap-1 truncate">
                             {isStartDay && (
-                              <span className="px-1 py-0.2 rounded bg-slate-900/10 dark:bg-white/15 text-[8.5px] font-bold uppercase tracking-wide shrink-0">
+                              <span className={`px-1 py-0.2 rounded text-[8.5px] font-bold uppercase tracking-wide shrink-0 ${isExpandedModal ? 'bg-slate-900/10 dark:bg-white/15' : 'bg-white/15'}`}>
                                 Start
                               </span>
                             )}
@@ -4046,7 +4104,7 @@ export default function RoadmapDashboard({
                     })}
 
                     {coveringMilestones.length > 3 && (
-                      <div className="text-[9.5px] font-semibold text-amber-200 px-1.5 py-0.5 rounded bg-white/[0.06] backdrop-blur-xs">
+                      <div className={`text-[9.5px] font-semibold px-1.5 py-0.5 rounded backdrop-blur-xs ${isExpandedModal ? 'text-amber-700 dark:text-amber-200 bg-amber-100/80 dark:bg-white/[0.06]' : 'text-amber-200 bg-white/[0.06]'}`}>
                         +{coveringMilestones.length - 3} more in roadmap
                       </div>
                     )}
@@ -4060,8 +4118,12 @@ export default function RoadmapDashboard({
 
         {/* Bottom Roadmap Summary Strip for Currently Viewed Month — Frosted Glass */}
         {monthMilestones.length > 0 && (
-          <div className="relative z-10 bg-white/[0.035] backdrop-blur-2xl border border-white/[0.10] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)] rounded-2xl px-3.5 py-2 flex items-center gap-2.5 overflow-x-auto scrollbar-thin scrollbar-thumb-slate-800 shrink-0 text-xs">
-            <span className="text-[11px] font-bold text-slate-300 shrink-0">
+          <div className={`relative z-10 backdrop-blur-2xl rounded-2xl flex items-center gap-2.5 overflow-x-auto scrollbar-thin shrink-0 text-xs ${
+            isExpandedModal
+              ? 'px-3 py-1.5 bg-white/90 dark:bg-white/[0.035] border border-slate-200 dark:border-white/[0.10] shadow-xs dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)] scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-800'
+              : 'px-3.5 py-2 bg-white/[0.035] border border-white/[0.10] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)] scrollbar-thumb-slate-800'
+          }`}>
+            <span className={`text-[11px] font-bold shrink-0 ${isExpandedModal ? 'text-slate-700 dark:text-slate-300' : 'text-slate-300'}`}>
               {monthNames[viewMonth]} Roadmap ({monthMilestones.length}):
             </span>
             <div className="flex items-center gap-2">
@@ -4084,7 +4146,11 @@ export default function RoadmapDashboard({
                       borderColor: style.border,
                       backgroundColor: style.spanBg
                     }}
-                    className="px-3 py-1 rounded-xl border backdrop-blur-md shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)] text-[11px] font-semibold text-white flex items-center gap-2 shrink-0 cursor-pointer hover:brightness-110 transition tabular-nums"
+                    className={`px-3 py-1 rounded-xl border backdrop-blur-md text-[11px] font-semibold flex items-center gap-2 shrink-0 cursor-pointer hover:brightness-110 transition tabular-nums ${
+                      isExpandedModal
+                        ? 'text-slate-900 dark:text-white shadow-xs dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)]'
+                        : 'text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)]'
+                    }`}
                     title="Click to Edit Milestone"
                   >
                     <span
@@ -4092,11 +4158,17 @@ export default function RoadmapDashboard({
                       style={{ backgroundColor: style.hex }}
                     />
                     <span className="font-bold">{isFinalSprint ? `🏆 ${cleanName} Exam` : cleanName}</span>
-                    <span className="text-slate-300 text-[10px]">
-                      • {cleanCycle} (by <strong className="text-amber-200">{ms.effectiveEnd.slice(5)}</strong>)
+                    <span className={`text-[10px] ${isExpandedModal ? 'text-slate-700 dark:text-slate-300' : 'text-slate-300'}`}>
+                      • {cleanCycle} (by <strong className={isExpandedModal ? 'text-amber-700 dark:text-amber-200' : 'text-amber-200'}>{ms.effectiveEnd.slice(5)}</strong>)
                     </span>
                     <span className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-mono font-bold ${
-                      isDone ? 'bg-emerald-500/30 text-emerald-200' : 'bg-slate-950/60 text-amber-300'
+                      isDone
+                        ? isExpandedModal
+                          ? 'bg-emerald-600/20 text-emerald-800 dark:bg-emerald-500/30 dark:text-emerald-200'
+                          : 'bg-emerald-500/30 text-emerald-200'
+                        : isExpandedModal
+                          ? 'bg-slate-900/10 text-slate-900 dark:bg-slate-950/60 dark:text-amber-300'
+                          : 'bg-slate-950/60 text-amber-300'
                     }`}>
                       {isDone ? '✓ Done' : `${stats?.fillPercentage || 0}%`}
                     </span>
@@ -6660,42 +6732,42 @@ export default function RoadmapDashboard({
         {isExpandedViewOpen && (
           <ModalPortal>
           <div 
-            className="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[90] flex items-center justify-center p-3 sm:p-6 overflow-y-auto select-none"
+            className="fixed inset-0 bg-slate-900/60 dark:bg-slate-950/92 backdrop-blur-md z-[90] flex items-stretch justify-center p-1.5 sm:p-2.5 overflow-hidden select-none"
             onClick={(e) => {
               if (e.target === e.currentTarget) setIsExpandedViewOpen(false);
             }}
           >
             <motion.div
-              initial={{ scale: 0.96, opacity: 0 }}
+              initial={{ scale: 0.98, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.96, opacity: 0 }}
-              className="bg-[#0a0d1f] border border-amber-500/40 rounded-2xl max-w-6xl w-full p-4 sm:p-6 shadow-2xl relative space-y-4 max-h-[94vh] flex flex-col text-left my-auto"
+              exit={{ scale: 0.98, opacity: 0 }}
+              className="bg-white dark:bg-[#0a0d1f] text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-amber-500/40 rounded-2xl w-full h-full max-w-none p-2.5 sm:p-3.5 shadow-2xl relative flex flex-col gap-2 text-left overflow-hidden"
             >
               {/* Modal Header */}
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-amber-400/10 border border-amber-400/25 text-amber-400 flex items-center justify-center font-bold text-sm">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2 shrink-0 gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-400/10 border border-amber-200 dark:border-amber-400/25 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-sm shrink-0">
                     <CalendarDays className="h-4 w-4" />
                   </div>
-                  <div>
-                    <h3 className="text-sm font-black text-white font-mono uppercase tracking-wider flex items-center gap-2">
-                      <span>Milestone Preparation Calendar • Expanded View</span>
-                      <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  <div className="min-w-0">
+                    <h3 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white font-mono uppercase tracking-wider flex items-center gap-2 truncate">
+                      <span className="truncate">Milestone Preparation Calendar • Expanded View</span>
+                      <span className="hidden sm:inline text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 shrink-0">
                         Interactive Calendar
                       </span>
                     </h3>
-                    <p className="text-[10.5px] text-slate-400 font-mono">
+                    <p className="text-[10.5px] text-slate-500 dark:text-slate-400 font-mono truncate">
                       Full Date-Span & Target Milestone Highlights • {checkpoints.length} Checkpoint{checkpoints.length === 1 ? '' : 's'} • {examScheduleInfo.hasScheduledExam ? `${examCountdown.days}d ${examCountdown.hours}h to Exam` : 'No Scheduled Exam'}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   {!isLmrMode && (
                     <button
                       type="button"
                       onClick={() => setShowAddModal(true)}
-                      className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 text-slate-950 font-black text-xs font-mono transition cursor-pointer shadow-sm flex items-center gap-1"
+                      className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 text-slate-950 font-black text-xs font-mono transition cursor-pointer shadow-sm flex items-center gap-1 whitespace-nowrap shrink-0"
                     >
                       <Plus className="h-3.5 w-3.5 stroke-[3]" />
                       <span>+ Add Checkpoint</span>
@@ -6704,27 +6776,27 @@ export default function RoadmapDashboard({
                   <button
                     type="button"
                     onClick={() => setIsExpandedViewOpen(false)}
-                    className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer rounded-lg"
+                    className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition cursor-pointer rounded-lg shrink-0"
                   >
                     <X className="h-5 w-5" />
                   </button>
                 </div>
               </div>
 
-              {/* Scrollable Expanded Calendar Canvas */}
-              <div className="flex-1 relative overflow-y-auto overflow-x-hidden bg-[#070916] p-3 rounded-xl border border-slate-850 select-none scrollbar-thin scrollbar-thumb-slate-700 min-h-[520px] flex flex-col">
+              {/* Full-Height Expanded Calendar Canvas (Zero Vertical Scrollbar) */}
+              <div className="flex-1 min-h-0 relative overflow-hidden bg-slate-50 dark:bg-[#070916] p-2 rounded-xl border border-slate-200 dark:border-slate-800/80 select-none flex flex-col">
                 {renderMilestoneCalendarView(true)}
               </div>
 
               {/* Modal Footer */}
-              <div className="flex items-center justify-between border-t border-slate-800 pt-3 shrink-0 text-xs font-mono">
-                <span className="text-slate-400">
+              <div className="flex items-center justify-between border-t border-slate-200 dark:border-slate-800 pt-2 shrink-0 text-xs font-mono gap-2">
+                <span className="text-slate-500 dark:text-slate-400 truncate">
                   Click any highlighted milestone span to Edit/Inspect, or click any date cell to Add a new Milestone.
                 </span>
                 <button
                   type="button"
                   onClick={() => setIsExpandedViewOpen(false)}
-                  className="px-4 py-1.5 bg-slate-900 hover:bg-slate-850 text-slate-200 border border-slate-750 rounded-xl font-bold transition cursor-pointer"
+                  className="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-200 dark:border-slate-700 rounded-xl font-bold transition cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Close Expanded View
                 </button>

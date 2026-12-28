@@ -1076,23 +1076,16 @@ const RAW_CMA_CONCEPT_FLASHCARDS: RawCmaCard[] = [
   {
     id: 'fc-cma-tax-1',
     subjectId: 'CMAInterTax',
-    category: 'Direct and Indirect Taxation',
-    statutoryRef: 'Paper 7 · Presumptive Tax (Sec 44AD/ADA/AE) & GST Registration (Sec 22)',
+    category: 'Indirect Taxation (GST)',
+    statutoryRef: 'Paper 7B · GST Registration Thresholds (Sec 22 CGST Act)',
     examImportance: 'Critical',
-    question: 'Summarize Presumptive Taxation thresholds under Income Tax (Sec 44AD, 44ADA, 44AE) and GST Registration limits (Sec 22).',
+    question: 'Summarize GST Registration aggregate turnover threshold limits under Section 22 of the CGST Act, 2017.',
     answerHtml: `<div class="space-y-2 text-xs">
       <ul class="list-disc list-inside space-y-1.5 text-slate-300">
-        <li><span class="font-bold text-amber-400">Presumptive Taxation (Income-tax Act, 1961):</span>
-          <ul class="pl-4 list-disc space-y-0.5 mt-1">
-            <li><span class="text-white font-semibold">Sec 44AD (Business):</span> Turnover ≤ ₹2 Cr (₹3 Cr if cash receipts ≤ 5%). Deemed income = <span class="text-white font-bold">6%</span> (bank/digital) &amp; <span class="text-white font-bold">8%</span> (cash).</li>
-            <li><span class="text-white font-semibold">Sec 44ADA (Professionals):</span> Gross Receipts ≤ ₹50 Lakhs (₹75 Lakhs if cash receipts ≤ 5%). Deemed income = <span class="text-white font-bold">50%</span>.</li>
-            <li><span class="text-white font-semibold">Sec 44AE (≤ 10 Goods Carriages):</span> Heavy vehicle (&gt;12 MT GVW) = ₹1,000 per ton/month; Other vehicle = ₹7,500/month.</li>
-          </ul>
-        </li>
         <li><span class="font-bold text-sky-400">GST Registration Thresholds (Sec 22 CGST Act):</span> <span class="text-white font-bold">₹10 Lakhs</span> (Manipur, Mizoram, Nagaland, Tripura); <span class="text-white font-bold">₹20 Lakhs</span> (Services &amp; 6 special states); <span class="text-white font-bold">₹40 Lakhs</span> (Exclusive Goods in normal states).</li>
       </ul>
     </div>`,
-    summaryClean: 'Sec 44AD applies up to ₹2 Cr/₹3 Cr at 6%/8%, Sec 44ADA up to ₹50L/₹75L at 50%; GST registration thresholds are ₹10L, ₹20L, and ₹40L.'
+    summaryClean: 'GST registration aggregate turnover thresholds under Sec 22 CGST Act are ₹10L (4 special category states), ₹20L (services & 6 special states), and ₹40L (exclusive goods in normal states).'
   },
   {
     id: 'fc-cma-cost-1',
@@ -1205,22 +1198,6 @@ const RAW_CMA_CONCEPT_FLASHCARDS: RawCmaCard[] = [
       </ul>
     </div>`,
     summaryClean: 'IRP relates F/S to (1+Rd)/(1+Rf); Put-Call Parity is C + PV(X) = P + S0; Sharpe divides excess return by σp while Treynor divides by βp.'
-  },
-  {
-    id: 'fc-cma-final-3',
-    subjectId: 'CMAFinalDT',
-    category: 'Direct Tax Laws and International Taxation',
-    statutoryRef: 'CMA Final Paper 15 · Transfer Pricing (Sec 92C–94B) & MAT (Sec 115JB)',
-    examImportance: 'Critical',
-    question: 'Summarize Transfer Pricing Arm’s Length Range (35th–65th Percentile), Secondary Adjustment (Sec 92CE), and Thin Capitalization (Sec 94B).',
-    answerHtml: `<div class="space-y-2 text-xs">
-      <ul class="list-disc list-inside space-y-1.5 text-slate-300">
-        <li><span class="font-bold text-amber-400">ALP Range Concept (Rule 10CA):</span> Applies when ≥ <span class="text-white font-bold">6 comparable uncontrolled enterprises</span> exist using TNMM/RPM/CPM. Arm’s Length Range = <span class="text-white font-bold">35th to 65th Percentile</span>; if transaction price falls outside, ALP is taken as the <span class="text-white font-bold">Median (50th Percentile)</span>.</li>
-        <li><span class="font-bold text-sky-400">Secondary Adjustment (Sec 92CE):</span> Mandatory if Primary Adjustment exceeds <span class="text-white font-bold">₹1 Crore</span>; excess money not repatriated within 90 days is treated as deemed advance (or optional 18% + 12% surcharge additional tax).</li>
-        <li><span class="font-bold text-emerald-400">Thin Capitalization (Sec 94B):</span> Interest paid to Non-Resident AE &gt; ₹1 Crore capped at <span class="text-white font-bold">30% of EBITDA</span> (8-year carry-forward).</li>
-      </ul>
-    </div>`,
-    summaryClean: 'Transfer Pricing range (≥6 comparables) is 35th–65th percentile (median 50th); Sec 92CE applies above ₹1 Cr; Sec 94B caps NR AE interest at 30% of EBITDA.'
   },
   {
     id: 'fc-cma-final-4',

@@ -453,7 +453,7 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
             ref={inputRef}
             type="text"
             className="w-full bg-transparent pl-8 pr-16 text-sm text-slate-100 placeholder-slate-500 outline-none font-sans font-medium"
-            placeholder="Search MCQs, flashcards, chapters, sections, rates, or tools (e.g. 'Margin of Safety', 'Sec 43B', 'GST')..."
+            placeholder="Search MCQs, flashcards, chapters, sections, rates, or tools (e.g. 'Margin of Safety', 'Ind AS 115', 'GST')..."
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
@@ -618,14 +618,14 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
                 </span>
                 <div className="flex flex-wrap gap-1.5 px-1">
                   {[
-                    { q: 'Section 43B', label: 'Sec 43B MSME & Deductions' },
-                    { q: 'Section 44AD', label: 'Presumptive Tax (44AD)' },
                     { q: 'Reverse Charge', label: 'GST Reverse Charge (RCM)' },
-                    { q: 'Section 115BAC', label: 'Sec 115BAC Slab Rates' },
                     { q: 'Ind AS 115', label: 'Ind AS 115 Revenue' },
                     { q: 'Rule 86B', label: 'Rule 86B 1% Cash Ledger' },
                     { q: 'SA 701', label: 'SA 701 Key Audit Matters' },
-                    { q: 'Section 194Q', label: 'TDS on Goods (194Q)' }
+                    { q: 'Input Tax Credit', label: 'GST Input Tax Credit (ITC)' },
+                    { q: 'CARO 2020', label: 'CARO 2020 Clauses' },
+                    { q: 'Ind AS 116', label: 'Ind AS 116 Leases' },
+                    { q: 'Composition', label: 'GST Composition Scheme' }
                   ].map((item, idx) => (
                     <button
                       key={idx}

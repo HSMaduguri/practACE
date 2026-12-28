@@ -12,7 +12,7 @@ import {
   computeSubjectMilestoneRevisionCount,
   resolveLatestLogCompletionDate,
   getSubjectDynamicRevKeys
-} from '../components/RevisionPlanner';
+} from './revisionPlannerHelpers';
 import { db, auth } from '../lib/supabase';
 import { doc, getDoc, setDoc, deleteDoc } from '../lib/supabaseStore';
 import { resolveNextExamSprintInfo, isLmrModeCurrentlyOn } from '../components/LmrSprintBoard';

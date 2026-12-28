@@ -22,7 +22,7 @@ import {
 import { ModalPortal } from './ModalPortal';
 import { useCALevel, getActiveCALevel, getLevelConfig, getLevelSubjectIds } from '../data/curriculumLevels';
 import { useCoursePreference } from '../utils/levelStorage';
-import { SUBJECT_CHAPTERS, getCanonicalChapterKey } from './RevisionPlanner';
+import { SUBJECT_CHAPTERS, getCanonicalChapterKey } from '../utils/revisionPlannerHelpers';
 
 export interface TemplateTaskItemInput {
   title?: string;

@@ -212,3 +212,193 @@ export const playNotificationChime = (variant: 'approaching' | 'completed' = 'ap
   }
 };
 
+// ============================================================================
+// Gen 2 Smart Break Reminder: Escalating Audio, 30s Vibration & Push Engine
+// ============================================================================
+
+let smartBreakUrgentCtx: AudioContext | null = null;
+let smartBreakUrgentInterval: ReturnType<typeof setInterval> | null = null;
+let isSmartBreakUrgentPlaying = false;
+
+let vibrationChunkTimer: ReturnType<typeof setInterval> | null = null;
+let vibrationStopTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Plays a distinct, friendly harmonic chime when the Gen 2 Smart Break popup opens (5:00).
+ */
+export const playSmartBreakInitialChime = (): void => {
+  playNotificationChime('approaching');
+};
+
+/**
+ * Starts a repeating urgent high-priority Web Audio alarm for the final-minute (< 1:00) hard alert.
+ */
+export const startSmartBreakUrgentAlarm = (): void => {
+  if (isSmartBreakUrgentPlaying) return;
+  isSmartBreakUrgentPlaying = true;
+
+  try {
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    if (!smartBreakUrgentCtx || smartBreakUrgentCtx.state === 'closed') {
+      smartBreakUrgentCtx = new AudioContextClass();
+    }
+    if (smartBreakUrgentCtx.state === 'suspended') {
+      smartBreakUrgentCtx.resume().catch(() => {});
+    }
+
+    const playUrgentBurst = () => {
+      if (!smartBreakUrgentCtx || smartBreakUrgentCtx.state === 'closed') return;
+      try {
+        const now = smartBreakUrgentCtx.currentTime + 0.01;
+        const notes = [
+          { freq: 987.77, offset: 0.0, dur: 0.14 },   // B5
+          { freq: 1318.51, offset: 0.17, dur: 0.14 }, // E6
+          { freq: 987.77, offset: 0.34, dur: 0.14 },  // B5
+          { freq: 1318.51, offset: 0.51, dur: 0.24 }, // E6
+        ];
+
+        notes.forEach((n) => {
+          if (!smartBreakUrgentCtx) return;
+          const osc = smartBreakUrgentCtx.createOscillator();
+          const gain = smartBreakUrgentCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(n.freq, now + n.offset);
+
+          gain.gain.setValueAtTime(0.001, now + n.offset);
+          gain.gain.linearRampToValueAtTime(0.42, now + n.offset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + n.offset + n.dur);
+
+          osc.connect(gain);
+          gain.connect(smartBreakUrgentCtx.destination);
+          osc.start(now + n.offset);
+          osc.stop(now + n.offset + n.dur + 0.02);
+        });
+      } catch (e) {
+        console.warn('Smart Break urgent burst error:', e);
+      }
+    };
+
+    playUrgentBurst();
+    smartBreakUrgentInterval = setInterval(playUrgentBurst, 1400);
+  } catch (err) {
+    console.warn('Failed to start Smart Break urgent alarm:', err);
+  }
+};
+
+/**
+ * Stops the repeating urgent Smart Break alarm cleanly.
+ */
+export const stopSmartBreakUrgentAlarm = (): void => {
+  isSmartBreakUrgentPlaying = false;
+  if (smartBreakUrgentInterval) {
+    clearInterval(smartBreakUrgentInterval);
+    smartBreakUrgentInterval = null;
+  }
+  if (smartBreakUrgentCtx) {
+    try {
+      if (smartBreakUrgentCtx.state !== 'closed') {
+        smartBreakUrgentCtx.close().catch(() => {});
+      }
+    } catch (e) {}
+    smartBreakUrgentCtx = null;
+  }
+};
+
+/**
+ * Stops any ongoing Smart Break vibration sequence immediately.
+ */
+export const stopTimedVibration = (): void => {
+  if (vibrationChunkTimer) {
+    clearInterval(vibrationChunkTimer);
+    vibrationChunkTimer = null;
+  }
+  if (vibrationStopTimer) {
+    clearTimeout(vibrationStopTimer);
+    vibrationStopTimer = null;
+  }
+  try {
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      navigator.vibrate(0);
+    }
+  } catch (e) {}
+};
+
+/**
+ * Runs a rhythmic vibration sequence for the specified duration (default 30 seconds).
+ * Uses repeating 5-second chunks to stay compatible with mobile browsers that cap
+ * single-call vibration durations, and cancels cleanly via stopTimedVibration().
+ */
+export const startTimedVibration = (
+  durationMs: number = 30000,
+  intensity: 'normal' | 'urgent' = 'normal'
+): void => {
+  stopTimedVibration();
+  if (typeof navigator === 'undefined' || !('vibrate' in navigator)) return;
+
+  // Each chunk spans ~4.8s so re-triggering every 5s produces a seamless 30-second alert
+  const pattern =
+    intensity === 'urgent'
+      ? [550, 200, 550, 200, 550, 200, 550, 200, 550, 200, 550, 200] // sharp urgent bursts
+      : [400, 350, 400, 350, 400, 350, 400, 350, 400, 350, 400, 350]; // steady rhythmic pulses
+
+  const triggerChunk = () => {
+    try {
+      navigator.vibrate(pattern);
+    } catch (e) {}
+  };
+
+  triggerChunk();
+  if (durationMs > 5000) {
+    vibrationChunkTimer = setInterval(triggerChunk, 5000);
+  }
+  vibrationStopTimer = setTimeout(() => {
+    stopTimedVibration();
+  }, durationMs);
+};
+
+/**
+ * Stops both Smart Break urgent audio and ongoing vibration together.
+ */
+export const stopAllSmartBreakAlerts = (): void => {
+  stopSmartBreakUrgentAlarm();
+  stopTimedVibration();
+};
+
+/**
+ * Fires a high-visibility browser Notification for Smart Break stages.
+ */
+export const triggerSmartBreakBrowserNotification = (
+  title: string,
+  body: string,
+  options?: { urgent?: boolean; tag?: string }
+): void => {
+  if (typeof window === 'undefined' || !('Notification' in window)) return;
+
+  const fire = () => {
+    try {
+      const notifOptions: NotificationOptions = {
+        body,
+        icon: '/favicon.ico',
+        requireInteraction: true,
+        tag: options?.tag || (options?.urgent ? 'practace-smart-break-hard' : 'practace-smart-break-open'),
+      };
+      new Notification(title, notifOptions);
+    } catch (e) {
+      console.warn('Smart Break browser notification error:', e);
+    }
+  };
+
+  if (Notification.permission === 'granted') {
+    fire();
+  } else if (Notification.permission === 'default') {
+    Notification.requestPermission()
+      .then((perm) => {
+        if (perm === 'granted') fire();
+      })
+      .catch(() => {});
+  }
+};
+
+

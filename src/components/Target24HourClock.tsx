@@ -25,7 +25,7 @@ import {
 } from '../utils/taskCompletionSync';
 import { auth, db } from '../lib/supabase';
 import { doc as firestoreDoc, setDoc } from '../lib/supabaseStore';
-import { SUBJECT_CHAPTERS, getCanonicalChapterKey } from './RevisionPlanner';
+import { SUBJECT_CHAPTERS, getCanonicalChapterKey } from '../utils/revisionPlannerHelpers';
 import { ModalPortal } from './ModalPortal';
 import { AttractiveTimePicker } from './AttractiveDateTimePickers';
 import { formatStaticDuration } from '../utils/timeFormat';

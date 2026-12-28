@@ -18,7 +18,7 @@ import {
   resolveLatestLogCompletionDate,
   computeSubjectMilestoneRevisionCount,
   getSubjectDynamicRevKeys
-} from '../components/RevisionPlanner';
+} from './revisionPlannerHelpers';
 import {
   analyzeUserDayRationale,
   buildProtectedBlockedIntervals,

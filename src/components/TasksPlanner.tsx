@@ -52,14 +52,10 @@ import {
 } from 'lucide-react';
 import { auth, googleProvider, signInWithPopup, db, handleFirestoreError, OperationType, User, onAuthStateChanged, signOut } from '../lib/supabase';
 import { collection, doc as firestoreDoc, getDocs, setDoc, deleteDoc, onSnapshot } from '../lib/supabaseStore';
-import {
-  getWeakChaptersForSubjects,
-  scheduleWeakChapterRevisionTask,
-  WeakChapterSignal
-} from '../utils/weakAreaEngine';
+import SpacedRetentionHub from './SpacedRetentionHub';
 import TasksSummaryBoard from './TasksSummaryBoard';
 import { SUBJECTS_METADATA } from '../data/syllabus';
-import { SubjectId, getSubjectShortLabel } from '../types';
+import { FocusSession, SubjectId, getSubjectShortLabel } from '../types';
 import { useCALevel, getLevelConfig, getLevelSubjectIds } from '../data/curriculumLevels';
 import {
   getLevelScopedKey,
@@ -70,7 +66,8 @@ import {
   getAllLevelSubjectIds,
   itemMatchesCALevel
 } from '../utils/levelStorage';
-import { getCanonicalChapterKey, computeSubjectMilestoneRevisionCount, getSubjectDynamicRevKeys, SUBJECT_CHAPTERS as OFFICIAL_REVISION_CHAPTERS } from './RevisionPlanner';
+import { getCanonicalChapterKey, computeSubjectMilestoneRevisionCount, getSubjectDynamicRevKeys, SUBJECT_CHAPTERS as OFFICIAL_REVISION_CHAPTERS } from '../utils/revisionPlannerHelpers';
+import WeeklyReadOnlyReport from './WeeklyReadOnlyReport';
 import RoadmapDashboard, { UserCheckpoint, getMilestoneSubjectChapters } from './RoadmapDashboard';
 import { syncTaskCompletionAcrossAllLinks, normalizeKey, useTargetSystemSync, isMockTestTask, isSubjectLockedAfterFinalExam, getFirstUnlockedSubject } from '../utils/taskCompletionSync';
 import {
@@ -569,6 +566,8 @@ interface TasksPlannerProps {
   onCompleteLinkedTask?: (task: GoogleTask) => Promise<void> | void;
   onGoToClock?: () => void;
   onGoToRevisionReport?: () => void;
+  focusSessions?: FocusSession[];
+  dailyGoalMinutes?: number;
 }
 
 export default function TasksPlanner({ 
@@ -577,7 +576,9 @@ export default function TasksPlanner({
   onClearActiveFocusTask,
   onCompleteLinkedTask,
   onGoToClock,
-  onGoToRevisionReport
+  onGoToRevisionReport,
+  focusSessions = [],
+  dailyGoalMinutes = 360
 }: TasksPlannerProps = {}) {
   const caLevel = useCALevel();
   const coursePreference = useCoursePreference(caLevel);
@@ -617,37 +618,6 @@ export default function TasksPlanner({
   });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<'Synced' | 'Saving...' | 'Sync Error'>('Synced');
-  const [weakAreaSyncTick, setWeakAreaSyncTick] = useState<number>(0);
-  const [showWeakAreaDrawer, setShowWeakAreaDrawer] = useState<boolean>(true);
-  const [addedWeakKeys, setAddedWeakKeys] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    const syncWeak = () => setWeakAreaSyncTick(t => t + 1);
-    window.addEventListener('practca_weak_areas_updated', syncWeak);
-    window.addEventListener('practca_practice_attempts_updated', syncWeak);
-    window.addEventListener('storage', syncWeak);
-    return () => {
-      window.removeEventListener('practca_weak_areas_updated', syncWeak);
-      window.removeEventListener('practca_practice_attempts_updated', syncWeak);
-      window.removeEventListener('storage', syncWeak);
-    };
-  }, []);
-
-  const weakChapterSignals = useMemo<WeakChapterSignal[]>(() => {
-    return getWeakChaptersForSubjects(levelSubjectIds, caLevel);
-  }, [levelSubjectIds, caLevel, weakAreaSyncTick]);
-
-  const handleAddWeakChapterToToday = (sig: WeakChapterSignal) => {
-    scheduleWeakChapterRevisionTask({
-      subjectId: sig.subjectId,
-      chapterName: sig.chapterName,
-      reason: sig.reason,
-      level: caLevel
-    });
-    const key = `${sig.subjectId}::${sig.chapterName}`;
-    setAddedWeakKeys(prev => ({ ...prev, [key]: true }));
-  };
-
   const triggerLocalSaveStatus = () => {
     setSyncStatus('Saving...');
     const timer = setTimeout(() => {
@@ -664,7 +634,31 @@ export default function TasksPlanner({
   // Sorting & Filtering State
   const [sortBy, setSortBy] = useState<'urgency' | 'subject' | 'alphabetical' | 'manual'>('manual');
   const [filterSubject, setFilterSubject] = useState<'ALL' | SubjectId>('ALL');
-  const [viewFormat, setViewFormat] = useState<'daily' | 'weekly' | 'roadmap' | 'all-pending' | 'all-missed'>('roadmap');
+  const [viewFormat, setViewFormat] = useState<'daily' | 'weekly' | 'roadmap' | 'all-pending' | 'all-missed'>(() => {
+    try {
+      const requested = sessionStorage.getItem('practca_planner_initial_view');
+      if (requested === 'daily' || requested === 'weekly' || requested === 'roadmap') {
+        sessionStorage.removeItem('practca_planner_initial_view');
+        return requested;
+      }
+    } catch {}
+    return 'roadmap';
+  });
+
+  useEffect(() => {
+    const handleOpenPlannerView = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (detail?.view === 'daily' || detail?.view === 'weekly' || detail?.view === 'roadmap') {
+        setViewFormat(detail.view);
+      }
+      if (typeof detail?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(detail.date)) {
+        setSelectedDate(detail.date);
+      }
+    };
+    window.addEventListener('practca_open_planner_view', handleOpenPlannerView as EventListener);
+    return () =>
+      window.removeEventListener('practca_open_planner_view', handleOpenPlannerView as EventListener);
+  }, []);
   
   // Preparation Roadmap & Revision Slabs State
   const [roadmapPrepStartDate, setRoadmapPrepStartDate] = useState<string>(() => {
@@ -8439,7 +8433,7 @@ export default function TasksPlanner({
               </h1>
             </div>
             <div className="flex bg-[#061322]/90 border border-slate-700/80 p-1 rounded-xl max-w-full gap-1.5 flex-wrap items-center font-mono shadow-inner">
-              {/* Pillar 1: Roadmap */}
+              {/* Pillar 1: Checkpoints (Master Preparation Roadmap) */}
               <button
                 type="button"
                 onClick={() => setViewFormat('roadmap')}
@@ -8448,13 +8442,13 @@ export default function TasksPlanner({
                     ? 'bg-amber-400 text-slate-950 font-black shadow-xs'
                     : 'text-amber-400 hover:text-amber-300 hover:bg-amber-400/10'
                 }`}
-                title={lmrActiveFlag ? "1.5-Day LDR Exam Sprint Route" : "Master Preparation Roadmap"}
+                title={lmrActiveFlag ? "1.5-Day LDR Exam Sprint Route" : "Milestone Checkpoints & Preparation Roadmap"}
               >
                 <TrendingUp className="h-3.5 w-3.5 shrink-0" />
-                <span>{lmrActiveFlag ? '1.5D Exam Route' : 'Roadmap'}</span>
+                <span>{lmrActiveFlag ? '1.5D Exam Route' : 'Checkpoints'}</span>
               </button>
 
-              {/* Pillar 2: Schedule (Daily | Weekly) */}
+              {/* Pillar 2: Daily Planner | Weekly Report (Read-Only) */}
               <div
                 className={`flex items-center rounded-lg p-0.5 transition-all ${
                   viewFormat === 'daily' || viewFormat === 'weekly'
@@ -8470,10 +8464,10 @@ export default function TasksPlanner({
                       ? 'bg-cyan-400 text-slate-950 font-black shadow-2xs'
                       : 'text-slate-400 hover:text-white'
                   }`}
-                  title={lmrActiveFlag ? "1.5-Day Daily Sprint Checklist" : "Schedule — Daily Execution View"}
+                  title={lmrActiveFlag ? "1.5-Day Daily Sprint Checklist" : "Daily Planner — Schedule & Edit Day Targets"}
                 >
                   <Clock className="h-3 w-3 shrink-0" />
-                  <span>{lmrActiveFlag ? '1.5D Daily' : 'Schedule: Daily'}</span>
+                  <span>{lmrActiveFlag ? '1.5D Daily' : 'Daily Planner'}</span>
                 </button>
                 <button
                   type="button"
@@ -8483,10 +8477,10 @@ export default function TasksPlanner({
                       ? 'bg-cyan-400 text-slate-950 font-black shadow-2xs'
                       : 'text-slate-400 hover:text-white'
                   }`}
-                  title={lmrActiveFlag ? "1.5-Day Sprint Schedule" : "Schedule — Weekly Mon–Sun Overview"}
+                  title={lmrActiveFlag ? "1.5-Day Sprint Report" : "Weekly Report — Read-Only Mon–Sun Audit"}
                 >
                   <Calendar className="h-3 w-3 shrink-0" />
-                  <span>Weekly</span>
+                  <span>Weekly Report</span>
                 </button>
               </div>
 
@@ -9012,65 +9006,25 @@ export default function TasksPlanner({
         </div>
       )}
 
-        {/* Auto-Flagged Weak Chapters Strip (Driven by Practice Arena MCQs & Low-Confidence Flashcards) */}
-        {weakChapterSignals.length > 0 && (
-          <div className="weak-area-banner px-4 py-3 rounded-xl bg-rose-950/25 border border-rose-500/35 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
-                <span className="text-xs font-display font-bold text-rose-200">
-                  Auto-Flagged Weak Chapters ({weakChapterSignals.length})
-                </span>
-                <span className="text-[11px] text-slate-400 hidden sm:inline truncate">
-                  · Low MCQ accuracy, unresolved mistakes &amp; 1★–2★ flashcards
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowWeakAreaDrawer(prev => !prev)}
-                className="text-[11px] font-mono font-bold text-slate-300 hover:text-white cursor-pointer"
-              >
-                {showWeakAreaDrawer ? 'Hide' : 'Show'}
-              </button>
-            </div>
-
-            {showWeakAreaDrawer && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-                {weakChapterSignals.slice(0, 6).map((sig) => {
-                  const key = `${sig.subjectId}::${sig.chapterName}`;
-                  const isAdded = Boolean(addedWeakKeys[key]);
-                  return (
-                    <div
-                      key={key}
-                      className="px-3 py-2 rounded-lg bg-slate-950/75 border border-slate-800/90 flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-slate-100 truncate">
-                          <span className="font-mono text-amber-300 mr-1.5">{sig.subjectId}</span>
-                          {sig.chapterName}
-                        </div>
-                        <div className="text-[10px] font-mono text-rose-300/90 truncate">
-                          {sig.reason}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleAddWeakChapterToToday(sig)}
-                        className={`px-2.5 py-1.5 rounded-lg text-[10px] font-mono font-bold transition shrink-0 cursor-pointer ${
-                          isAdded
-                            ? 'bg-emerald-500/15 border border-emerald-500/35 text-emerald-300'
-                            : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
-                        }`}
-                      >
-                        {isAdded ? '✓ Added' : '+ Today'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
+        {/* Closed-Loop Spaced Retention & Weak-Area Queue */}
+        <SpacedRetentionHub
+          caLevel={caLevel}
+          subjectIds={levelSubjectIds}
+          variant="compact"
+          onStartStudyFocus={
+            onStartFocusForTask
+              ? (subId, chapterName, durationMinutes) =>
+                  onStartFocusForTask(
+                    subId,
+                    `[${subId}] Spaced Recall: ${chapterName}`,
+                    durationMinutes || 30,
+                    chapterName,
+                    'Revision',
+                    selectedDate
+                  )
+              : undefined
+          }
+        />
 
         <div className={viewFormat === 'roadmap' ? 'w-full flex flex-col' : 'space-y-3'}>
           {viewFormat === 'daily' ? (
@@ -12142,329 +12096,21 @@ export default function TasksPlanner({
             </div>
           </div>
           ) : viewFormat === 'weekly' ? (
-        /* WEEKLY VIEWPOINT MODULE (Row-wise Mon-Sun layout) */
-        <div className="space-y-3 animate-fadeIn">
-          {/* Columnar rows - Row-wise styling for days */}
-          <div className="flex flex-col gap-3">
-            {currentWeekDays.map((day) => {
-              const hasTasks = day.totalCount > 0;
-              
-              return (
-                <div
-                  key={day.dateStr}
-                  className={`rounded-2xl p-4 md:p-5 border-2 transition duration-200 ${
-                    day.isSelected 
-                      ? 'bg-gradient-to-r from-slate-900 to-indigo-950/20 border-indigo-500/40 shadow-lg shadow-indigo-500/5' 
-                      : 'bg-slate-900/40 border-slate-850 hover:border-slate-800'
-                  }`}
-                >
-                  <div className="flex flex-col md:flex-row gap-5">
-                    {/* Left side: Day Metadata and Completed Progress Meter */}
-                    <div className="md:w-64 shrink-0 flex flex-col justify-between border-b md:border-b-0 md:border-r border-slate-805/70 pb-4 md:pb-0 pr-0 md:pr-5">
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h3 className="font-extrabold text-base text-white tracking-tight flex items-center gap-1.5 leading-none font-display">
-                            <span>{day.dayName}</span>
-                            {day.isToday && (
-                              <span className="text-[8px] uppercase tracking-wider font-extrabold font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/15 px-1.5 py-0.5 rounded leading-none shrink-0 animate-pulse">
-                                TODAY
-                              </span>
-                            )}
-                          </h3>
-                          <span className="text-[10px] px-2 py-0.5 rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-bold font-mono uppercase block select-none">
-                            {day.monthLabel} {day.dayNum}
-                          </span>
-                        </div>
-
-                        {/* Status Count Summary Tags */}
-                        {hasTasks && (
-                          <div className="flex flex-wrap gap-1">
-                            <span className="text-[9px] px-2 py-0.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/15 rounded-md font-mono font-bold">
-                              ✓ {day.completedCount} Achieved
-                            </span>
-                            <span className="text-[9px] px-2 py-0.5 bg-amber-500/10 text-amber-400 border border-amber-500/15 rounded-md font-mono font-bold">
-                              ✦ {day.activeCount} Pending
-                            </span>
-                            {day.unachievedCount > 0 && (
-                              <span className="text-[9px] px-2 py-0.5 bg-rose-500/10 text-rose-400 border border-rose-500/15 rounded-md font-mono font-bold">
-                                ✗ {day.unachievedCount} Missed
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Completed Meter Beside the day detail row */}
-                      <div className="mt-4 space-y-2">
-                        <div className="flex justify-between items-center text-[11px] font-mono">
-                          <span className="font-bold text-slate-400 uppercase tracking-tight">
-                            Completed Meter
-                          </span>
-                          <span className="font-black text-indigo-400">
-                            {day.completionPercent}%
-                          </span>
-                        </div>
-                        
-                        {/* Progress Bar Track */}
-                        <div className="w-full h-2 bg-slate-950 rounded-full overflow-hidden p-0 relative border border-slate-850">
-                          <div 
-                            className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-400 transition-all duration-300"
-                            style={{ width: `${day.completionPercent}%` }}
-                          ></div>
-                        </div>
-                      </div>
-
-                      {/* Day Manage Action Button */}
-                      <div className="mt-4 flex gap-2">
-                        <button
-                          onClick={() => {
-                            setSelectedDate(day.dateStr);
-                            setViewFormat('daily');
-                          }}
-                          className={`px-3 py-1.5 rounded-lg border text-[10px] font-black transition cursor-pointer flex-1 text-center justify-center flex items-center gap-1.5 ${
-                            day.isSelected
-                              ? 'bg-indigo-500 text-white border-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.2)]'
-                              : 'bg-slate-950 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-white'
-                          }`}
-                          title="View and focus on this target day in Daily Board"
-                        >
-                          {day.isSelected ? "↳ Current Daily Board" : "📅 Formulate Targets"}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Right side: Row targets view */}
-                    <div className="flex-1 min-w-0">
-                      {!hasTasks ? (
-                        <div className="h-full flex flex-col justify-center items-center py-6 text-center bg-slate-950/20 border border-dashed border-slate-850 rounded-xl px-4 min-h-[100px]">
-                          <p className="text-xs text-slate-500 font-semibold italic">No Targets Planned for {day.dayName}</p>
-                          <button
-                            onClick={() => {
-                              setSelectedDate(day.dateStr);
-                              setViewFormat('daily');
-                            }}
-                            className="text-[10px] uppercase font-black text-indigo-400 hover:text-indigo-300 transition duration-150 mt-2.5 inline-flex items-center gap-1.5 font-mono hover:underline cursor-pointer"
-                          >
-                            + Set target for this day
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="space-y-2.5">
-                          {day.tasks.map((task, idx) => {
-                            const wkVisualStatus = getTaskCompletionVisualStatus(task);
-                            const isCompleted = task.status === 'completed' || wkVisualStatus === 'completed';
-                            const isMissed = task.status === 'unachieved' || wkVisualStatus === 'skipped';
-                            const isPartiallyDone = !isCompleted && !isMissed && wkVisualStatus === 'partially_done';
-                            const isHigh = task.relevance === 'Final Revision' || task.priority === 'High';
-                            const isLow = task.relevance === 'General' || task.priority === 'Low';
-                            
-                            const pillStyle = isHigh 
-                              ? 'bg-rose-500/10 border-rose-500/20 text-rose-455' 
-                              : isLow 
-                                ? 'bg-sky-505/10 border-sky-505/20 text-sky-455' 
-                                : 'bg-amber-500/10 border-amber-500/20 text-amber-455';
-                            
-                            return (
-                              <div 
-                                key={`${task.id || 'wk_task'}_${day.dateStr}_${idx}`}
-                                className={`p-3.5 rounded-xl border transition duration-150 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                                  isCompleted 
-                                    ? 'bg-emerald-500/15 border-emerald-500/40 shadow-[inset_0_0_12px_rgba(16,185,129,0.08)]' 
-                                    : isPartiallyDone
-                                      ? 'bg-amber-500/15 border-amber-500/45 shadow-[inset_0_0_12px_rgba(245,158,11,0.08)]'
-                                      : isMissed 
-                                        ? 'bg-rose-500/15 border-rose-500/40 shadow-[inset_0_0_12px_rgba(244,63,94,0.08)]' 
-                                        : 'bg-slate-950/50 border border-slate-850 hover:border-slate-800'
-                                }`}
-                              >
-                                <div className="flex items-start gap-3 min-w-0 flex-1">
-                                  <button
-                                    onClick={() => handleToggleTaskCompleted(task)}
-                                    className="text-slate-500 hover:text-indigo-400 shrink-0 mt-1 cursor-pointer flex items-center"
-                                    title={isCompleted ? "Reopen Target" : isPartiallyDone ? "Partly Completed — Click to Achieve Target" : "Achieve Target"}
-                                  >
-                                    {isCompleted ? (
-                                      <CheckSquare className="h-4.5 w-4.5 text-emerald-400 shrink-0" />
-                                    ) : isPartiallyDone ? (
-                                      <span className="h-4 w-4 rounded-[4px] bg-amber-400 border border-amber-300 shadow-[0_0_6px_rgba(251,191,36,0.45)] inline-block shrink-0" />
-                                    ) : isMissed ? (
-                                      <span className="h-4 w-4 rounded-[4px] bg-rose-400/40 border border-rose-400/80 inline-block shrink-0" />
-                                    ) : (
-                                      <Square className="h-4.5 w-4.5 text-slate-600 hover:text-indigo-400 shrink-0" />
-                                    )}
-                                  </button>
- 
-                                  <div className="min-w-0 flex-1 leading-normal">
-                                    <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                                      <span 
-                                        onClick={(e) => { e.stopPropagation(); startEditingTask(task); }}
-                                        className="text-[8px] font-black uppercase tracking-wider font-mono border border-slate-800 hover:border-slate-700 hover:text-[#00f3ff] text-slate-355 bg-slate-900 px-1.5 py-0.5 rounded shrink-0 cursor-pointer transition-colors"
-                                        title="Click to edit subject"
-                                      >
-                                        {getSubjectShortLabel(task.subjectCode)}
-                                      </span>
-                                      <span 
-                                        onClick={(e) => { e.stopPropagation(); startEditingTask(task); }}
-                                        className={`text-[7.5px] font-bold px-1.5 rounded font-mono shrink-0 uppercase border cursor-pointer hover:opacity-80 transition-opacity ${pillStyle}`}
-                                        title="Click to edit relevance/priority"
-                                      >
-                                        {isHigh ? 'L' : isLow ? 'G' : 'R'}
-                                      </span>
-                                      
-                                      {/* Marking Status Tags */}
-                                      {isCompleted ? (
-                                        <span className="text-[8px] py-0.5 px-2 bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 rounded-md font-bold font-mono">
-                                          ✓ Achieved (Complied)
-                                        </span>
-                                      ) : isPartiallyDone ? (
-                                        <span className="text-[8px] py-0.5 px-2 bg-amber-500/20 text-amber-200 border border-amber-500/40 rounded-md font-bold font-mono">
-                                          ◐ Partly Completed
-                                        </span>
-                                      ) : isMissed ? (
-                                        <span className="text-[8px] py-0.5 px-2 bg-rose-500/20 text-rose-300 border border-rose-500/35 rounded-md font-bold font-mono">
-                                          ✗ Skipped / Missed
-                                        </span>
-                                      ) : (
-                                        <span className="text-[8px] py-0.5 px-2 bg-amber-500/10 text-amber-400 border border-amber-500/15 rounded-md font-bold font-mono">
-                                          ✦ Pending (Active)
-                                        </span>
-                                      )}
-                                    </div>
-
-                                    <div className="flex items-start gap-1.5 group mt-1">
-                                      <p className={`font-extrabold break-words font-sans text-sm tracking-tight text-slate-100 flex-1 ${isCompleted ? 'line-through text-emerald-200/80 font-normal' : ''}`}>
-                                        {task.cleanTitle || task.title}
-                                      </p>
-                                      {!isCompleted && (
-                                        <button
-                                          onClick={(e) => { e.stopPropagation(); startEditingTask(task); }}
-                                          className="text-slate-500 hover:text-[#00f3ff] hover:bg-slate-900 transition p-1 rounded-md cursor-pointer shrink-0 mt-0.5"
-                                          title="Edit target details (subject, goal, notes, relevance)"
-                                        >
-                                          <Edit className="h-3 w-3" />
-                                        </button>
-                                      )}
-                                    </div>
-                                    {/* Study Notes Inline section */}
-                                    <div className="mt-2 pt-2 border-t border-slate-950/40">
-                                      {inlineNotesTaskId === task.id ? (
-                                        <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
-                                          <textarea
-                                            rows={2}
-                                            className="w-full bg-slate-950 border border-slate-800 focus:border-[#00f3ff] rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-slate-500 focus:outline-hidden font-sans resize-y"
-                                            placeholder="Jot down quick reminders, statutory thresholds, formulas, or rules..."
-                                            value={inlineNotesValue}
-                                            onChange={(e) => setInlineNotesValue(e.target.value)}
-                                            autoFocus
-                                          />
-                                          <div className="flex justify-end gap-1.5">
-                                            <button
-                                              onClick={() => setInlineNotesTaskId(null)}
-                                              className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] font-bold transition cursor-pointer"
-                                            >
-                                              Cancel
-                                            </button>
-                                            <button
-                                              onClick={() => handleSaveInlineNotes(task, inlineNotesValue)}
-                                              className="px-2 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-[10px] font-bold transition cursor-pointer"
-                                            >
-                                              Save Notes
-                                            </button>
-                                          </div>
-                                        </div>
-                                      ) : (
-                                        <div className="group/notes flex items-start justify-between gap-2">
-                                          {cleanTaskNotes(task.notes) ? (
-                                            <div 
-                                              onClick={() => {
-                                                setInlineNotesTaskId(task.id);
-                                                setInlineNotesValue(cleanTaskNotes(task.notes));
-                                              }}
-                                              className="text-[11px] text-slate-300 bg-slate-950/30 border border-slate-900/50 hover:border-slate-800 p-2 rounded-lg leading-relaxed flex-1 cursor-pointer transition-colors"
-                                              title="Click to edit study note"
-                                            >
-                                              <div className="text-[9px] font-black tracking-wider text-indigo-400 font-mono uppercase mb-0.5">Study Notes:</div>
-                                              <div className="whitespace-pre-wrap">{cleanTaskNotes(task.notes)}</div>
-                                            </div>
-                                          ) : (
-                                            <button
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                setInlineNotesTaskId(task.id);
-                                                setInlineNotesValue('');
-                                              }}
-                                              className="text-[10px] font-bold text-slate-500 hover:text-[#00f3ff] hover:bg-slate-955/30 border border-transparent hover:border-slate-900/50 px-2 py-1 rounded transition flex items-center gap-1 cursor-pointer"
-                                            >
-                                              <PlusCircle className="h-3.5 w-3.5" />
-                                              <span>Add Study Note</span>
-                                            </button>
-                                          )}
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* Target Management buttons inside vertical layout */}
-                                <div className="flex items-center gap-1.5 shrink-0 sm:self-center bg-slate-900 border border-slate-850 p-1.5 rounded-xl">
-                                  {/* Fast Toggle Action button */}
-                                  <button
-                                    onClick={() => handleToggleTaskCompleted(task)}
-                                    className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black transition cursor-pointer ${
-                                      isCompleted 
-                                        ? 'bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-white'
-                                        : 'bg-emerald-500/10 hover:bg-emerald-505 border border-emerald-500/15 hover:border-emerald-500 text-emerald-400 hover:text-white'
-                                    }`}
-                                  >
-                                    {isCompleted ? "Reopen" : "Achieve"}
-                                  </button>
-
-                                  {/* Mark Delay option */}
-                                  {!isCompleted && !isMissed && (
-                                    <button
-                                      onClick={() => handleMarkUnachieved(task)}
-                                      className="px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500 border border-rose-500/15 hover:border-rose-500 text-rose-455 hover:text-white rounded-lg text-[10px] font-black transition cursor-pointer"
-                                      title="Mark as Delayed / Missed"
-                                    >
-                                      Delay
-                                    </button>
-                                  )}
-
-                                  {/* Reschedule Button */}
-                                  <button
-                                    onClick={() => {
-                                      setRescheduleTask(task);
-                                      setRescheduleTargetDate(day.dateStr);
-                                    }}
-                                    className="px-2.5 py-1.5 hover:bg-slate-800 text-slate-400 hover:text-indigo-400 rounded-lg text-[10px] font-black transition cursor-pointer border border-slate-800"
-                                    title="Reschedule to another day"
-                                  >
-                                    Reschedule
-                                  </button>
-
-                                  <div className="h-4 w-[1px] bg-slate-800 mx-0.5"></div>
-
-                                  {/* Target Deletion option */}
-                                  <button
-                                    onClick={() => handleDeleteTask(task.id, task.cleanTitle || task.title)}
-                                    className="p-1.5 hover:bg-rose-500/10 text-slate-400 hover:text-rose-400 rounded-lg transition cursor-pointer"
-                                    title="Remove Target Permanently"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        /* STRICTLY READ-ONLY WEEKLY REPORT (Canonical Pipeline Reconciliation) */
+        <WeeklyReadOnlyReport
+          caLevel={caLevel}
+          weekDays={currentWeekDays as any}
+          weekRangeLabel={weeklyStats.label || 'Monday – Sunday'}
+          focusSessions={focusSessions}
+          dailyGoalMinutes={dailyGoalMinutes}
+          getTaskVisualStatus={getTaskCompletionVisualStatus as any}
+          onInspectDayInDailyPlanner={(dateStr) => {
+            setSelectedDate(dateStr);
+            setViewFormat('daily');
+          }}
+          onOpenStudyRoom={onGoToClock}
+          onOpenRevisionReport={onGoToRevisionReport}
+        />
       ) : viewFormat === 'all-pending' ? (
         <div className="space-y-6">
           {/* All Pending Hub Banner */}

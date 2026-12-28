@@ -333,18 +333,6 @@ export const FOUNDATION_INTER_QUIZ_QUESTIONS: Record<NonFinalSubjectId, QuizQues
     {
       type: 'general',
       data: {
-        id: 'TAX_G_01',
-        subjectId: 'Tax',
-        chapterName: 'Computation of Total Income and Tax Payable under Alternative Tax Regimes',
-        questionText: 'Under Default Regime Section 115BAC(1A) for AY 2026-27 / FY 2025-26, what is the Standard Deduction available to a salaried individual under Section 16(ia)?',
-        options: ['₹50,000', '₹75,000', '₹1,00,000', 'Nil'],
-        correctOptionIndex: 1,
-        explanation: 'Finance (No. 2) Act 2024 enhanced Standard Deduction u/s 16(ia) to ₹75,000 exclusively for taxpayers assessed under default regime Sec 115BAC(1A).'
-      }
-    },
-    {
-      type: 'general',
-      data: {
         id: 'TAX_G_02',
         subjectId: 'Tax',
         chapterName: 'Input Tax Credit (ITC) & Computation of GST Liability',
@@ -797,9 +785,6 @@ export const FOUNDATION_INTER_CHAPTERS_MAP: Record<NonFinalSubjectId, string[]> 
     'The Foreign Exchange Management Act, 1999'
   ],
   Tax: [
-    'Residential Status and Scope of Total Income',
-    'Heads of Income: Profits and Gains of Business or Profession (PGBP)',
-    'Computation of Total Income and Tax Payable under Alternative Tax Regimes',
     'Input Tax Credit (ITC) & Computation of GST Liability'
   ],
   Cost: [
@@ -887,28 +872,6 @@ export const FOUNDATION_INTER_PAST_PAPERS: ExtractedPastPaperQuestion[] = [
         'Cash to Equity Holders = (60,000 / 3) × ₹15 = ₹3,00,000.'
       ],
       conclusion: 'Under AS 14, only payments flowing directly to Preference and Equity Shareholders constitute Purchase Consideration; debenture settlements are NOT part of PC.'
-    }
-  },
-  {
-    id: 'qb-int-tax-1',
-    subjectCode: 'Tax',
-    attempt: 'May-26',
-    attemptLabel: 'May 2026',
-    questionNumber: 'Q1',
-    marks: 14,
-    chapterName: 'Computation of Total Income and Tax Payable under Alternative Tax Regimes',
-    topicTag: 'Total Income Computation under Sec 115BAC(1A) Default Regime',
-    questionText: [
-      'Mr. Vikram (resident, aged 42) earned Net Taxable Salary of ₹11,80,000 (before ₹75,000 Standard Deduction), Self-Occupied House Property interest paid ₹2,00,000, Bank Savings Interest ₹18,000, and invested ₹1,50,000 in PPF.'
-    ],
-    suggestedAnswer: {
-      provisionOrStandard: ['Section 115BAC(1A) Income-tax Act, 1961 (Default Regime)'],
-      analysisAndWorkings: [
-        'Salary after ₹75,000 Standard Deduction u/s 16(ia) = ₹11,05,000.',
-        'Self-occupied House Property loss u/s 24(b) (₹2,00,000) is NOT allowed under 115BAC(1A).',
-        'Bank Savings Interest ₹18,000 added to Income from Other Sources (80TTA & 80C PPF disallowed under 115BAC).'
-      ],
-      conclusion: 'Total Income = ₹11,23,000; Slab tax computed under Sec 115BAC(1A) rates plus 4% Health & Education Cess.'
     }
   },
   {
@@ -1047,18 +1010,6 @@ export const FOUNDATION_INTER_REVISION_VIDEOS: RevisionVideoReference[] = [
     duration: '50 mins',
     tags: ['Companies Act 2013', 'Sec 139', 'FEMA 1999'],
     description: 'Master all numerical limits under Accounts, Audit of Companies, and FEMA Current/Capital Account transactions.'
-  },
-  {
-    id: 'vid-int-tax-1',
-    subjectId: 'Tax',
-    chapterName: 'Computation of Total Income and Tax Payable under Alternative Tax Regimes',
-    facultyName: 'CA Inter Tax Marathon',
-    videoTitle: 'Section 115BAC(1A) Default Regime vs Old Regime Complete Revision',
-    youtubeUrl: 'https://www.youtube.com/watch?v=BBERU5rybeA',
-    youtubeVideoId: 'BBERU5rybeA',
-    duration: '65 mins',
-    tags: ['115BAC', 'Direct Tax', 'Rebate 87A'],
-    description: 'Latest slab rates, Marginal Relief, and GST ITC Sec 16/17(5) integration.'
   },
   {
     id: 'vid-int-cost-1',

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "VITE_SKIP_INLINE_ESBUILD=1 vite build && esbuild src/main.tsx --bundle --format=esm --target=es2020 --jsx=automatic --minify --legal-comments=none --define:process.env.NODE_ENV=\\\"production\\\" --alias:@=. --loader:.css=empty --outfile=dist/assets/app-main.js && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --outfile=dist/server.cjs",
+    "build": "VITE_SKIP_INLINE_ESBUILD=1 vite build && esbuild app-main=src/main.tsx --bundle --splitting --format=esm --target=es2020 --jsx=automatic --minify --legal-comments=none --define:process.env.NODE_ENV=\\\"production\\\" --alias:@=. --loader:.css=empty --outdir=dist/assets --entry-names=[name] --chunk-names=chunks/[name]-[hash] --public-path=/assets/ && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --outfile=dist/server.cjs",
     "start": "node server.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",

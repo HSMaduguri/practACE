@@ -8,6 +8,8 @@ import { SubjectId, FlashcardRating, ConfidenceRatingValue } from '../types';
 import { HIGH_YIELD_FLASHCARDS, Flashcard } from '../data/flashcards';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/supabase';
 import { doc, setDoc, onSnapshot, collection } from '../lib/supabaseStore';
+import { getSelectedCALevel } from '../data/curriculumLevels';
+import { recordRetentionSignal } from '../utils/spacedRetentionEngine';
 import { 
   CheckCircle2, 
   RotateCcw, 
@@ -338,7 +340,7 @@ export default function FlashcardsView({ subjectId, subjectName }: FlashcardsVie
       return updated;
     });
 
-    // Mirror to session lists
+    // Mirror to session lists & feed closed-loop spaced-retention engine
     if (ratingValue >= 4) {
       setMasteredIds(prev => new Set([...prev, card.id]));
       setNeedsReviewIds(prev => {
@@ -346,12 +348,28 @@ export default function FlashcardsView({ subjectId, subjectName }: FlashcardsVie
         next.delete(card.id);
         return next;
       });
+      recordRetentionSignal({
+        subjectId,
+        chapterName: card.category || 'General',
+        source: 'flashcard_low_confidence',
+        outcome: 'reinforce',
+        note: `Flashcard rated ${ratingValue}/5`,
+        level: getSelectedCALevel()
+      });
     } else if (ratingValue <= 2) {
       setNeedsReviewIds(prev => new Set([...prev, card.id]));
       setMasteredIds(prev => {
         const next = new Set(prev);
         next.delete(card.id);
         return next;
+      });
+      recordRetentionSignal({
+        subjectId,
+        chapterName: card.category || 'General',
+        source: 'flashcard_low_confidence',
+        outcome: ratingValue === 1 ? 'lapse' : 'weak',
+        note: `Flashcard rated ${ratingValue}/5 (${card.statutoryRef || card.category})`,
+        level: getSelectedCALevel()
       });
     }
 

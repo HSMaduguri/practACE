@@ -21,6 +21,7 @@ import {
   getMistakeQuestionIds,
   clearMistakesForSubject
 } from '../utils/weakAreaEngine';
+import { recordRetentionSignal } from '../utils/spacedRetentionEngine';
 import IcaExamPalette, { PaletteItem, QuestionExamStatus } from './quiz/IcaExamPalette';
 import SplitCaseWorkspace from './quiz/SplitCaseWorkspace';
 import ExamResultScorecard, { EvaluatedQuestion } from './quiz/ExamResultScorecard';
@@ -313,14 +314,34 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
   const recordPracticeAttemptAndSync = (attempt: PracticeAttempt) => {
     onRecordPractice(attempt);
     setPracticeAttemptsHistory(prev => [...prev, attempt]);
+    const activeLevel = getSelectedCALevel();
     const outcome = recordMcqOutcome({
       questionId: attempt.questionId,
       subjectId: attempt.subjectId || subjectId,
       chapterName: attempt.chapterName || 'General',
       isCorrect: attempt.isCorrect,
-      level: getSelectedCALevel()
+      level: activeLevel
     });
-    setMistakeIds(getMistakeQuestionIds(subjectId, getSelectedCALevel()));
+    if (!attempt.isCorrect) {
+      recordRetentionSignal({
+        subjectId: (attempt.subjectId || subjectId) as SubjectId,
+        chapterName: attempt.chapterName || 'General',
+        source: 'mcq_mistake',
+        outcome: 'lapse',
+        note: 'Missed MCQ in Practice Arena',
+        level: activeLevel
+      });
+    } else if (outcome.resolvedFromQueue) {
+      recordRetentionSignal({
+        subjectId: (attempt.subjectId || subjectId) as SubjectId,
+        chapterName: attempt.chapterName || 'General',
+        source: 'mcq_mistake',
+        outcome: 'reinforce',
+        note: 'Resolved mistake in Practice Arena',
+        level: activeLevel
+      });
+    }
+    setMistakeIds(getMistakeQuestionIds(subjectId, activeLevel));
     if (outcome.resolvedFromQueue) {
       setResolvedMistakeNotice(`Mistake resolved! ${outcome.remainingCount} remaining in ${subjectId} queue.`);
       window.setTimeout(() => setResolvedMistakeNotice(null), 3500);

@@ -38,12 +38,6 @@ export const INTERMEDIATE_PROSPECTUS_PDFS: Record<IntermediateSubjectId, Prospec
   ],
   Tax: [
     {
-      label: 'Section A: Income-Tax Law Syllabus',
-      url: '/assets/aistudio/Incometax_99b46ec2.pdf',
-      marks: '50 Marks',
-      pages: 'ICAI Prospectus Page 36',
-    },
-    {
       label: 'Section B: Goods and Services Tax (GST) Syllabus',
       url: '/assets/aistudio/GST_8a57a08d.pdf',
       marks: '50 Marks',
@@ -144,18 +138,6 @@ export const INTERMEDIATE_SUBJECTS_METADATA: Record<IntermediateSubjectId, Subje
     name: 'Taxation (DT & GST)',
     fullName: 'Taxation — Income-Tax Law & GST (Paper 3)',
     chapters: [
-      'Basic Concepts (Income-Tax Law, Person, Assessee, PY/AY, Agricultural Income & Basis of Charge)',
-      'Residential Status and Scope of Total Income',
-      'Heads of Income: Salaries',
-      'Heads of Income: Income from House Property',
-      'Heads of Income: Profits and Gains of Business or Profession (PGBP)',
-      'Heads of Income: Capital Gains',
-      'Heads of Income: Income from Other Sources',
-      'Clubbing of Income, Set-Off and Carry Forward of Losses',
-      'Deductions from Gross Total Income',
-      'Advance Tax, Tax Deduction at Source (TDS) and Tax Collection at Source (TCS)',
-      'Provisions for Filing Return of Income and Self-Assessment',
-      'Computation of Total Income and Tax Payable under Alternative Tax Regimes',
       'GST Laws: An Introduction including Constitutional Aspects',
       'Levy and Collection of CGST and IGST (Supply, Composite/Mixed, RCM, Exemptions & Composition)',
       'Basic Concepts: Classification, Place of Supply, Time of Supply & Value of Supply',
@@ -167,7 +149,7 @@ export const INTERMEDIATE_SUBJECTS_METADATA: Record<IntermediateSubjectId, Subje
     ],
     hasSections: true,
     hasLimits: true,
-    hasFormulas: true,
+    hasFormulas: false,
     hasStandards: false,
     group: 'Group I',
     paperNumber: 'Paper 3',
@@ -630,161 +612,6 @@ export const INTERMEDIATE_CHAPTER_SUMMARIES: Record<IntermediateSubjectId, Chapt
   // PAPER 3: TAXATION (SECTION A: INCOME TAX 50M + SECTION B: GST 50M)
   // =========================================================================
   Tax: [
-    {
-      chapterName: 'Basic Concepts (Income-Tax Law, Person, Assessee, PY/AY, Agricultural Income & Basis of Charge)',
-      keyPrinciples: [
-        {
-          title: 'Person u/s 2(31), Previous Year Exceptions, Agricultural Income (Sec 10(1) & Rule 7/7A/7B/8) & Surcharge/Marginal Relief',
-          description: 'Sec 4 levies income-tax at rates of the Annual Finance Act on Total Income of the Previous Year in the Assessment Year. Five exceptions where PY income is taxed in the SAME PY: Shipping business of NR (Sec 172 — 7.5% of freight), Persons leaving India (Sec 174), AOP/BOI/AJP formed for particular event (Sec 174A), Transfer of property to avoid tax (Sec 175), and Discontinued business (Sec 176 — discretionary). Partial Integration of Agricultural Income applies to Individuals/HUF/AOP/BOI/AJP if Net Agricultural Income > ₹5,000 AND Non-Agricultural Income exceeds basic exemption limit (₹3L under 115BAC; ₹2.5L/₹3L/₹5L under Old Regime).',
-          exception: 'Agro-business split rules: Tea (Rule 8) = 60% Agri / 40% Business; Rubber (Rule 7A) = 65% Agri / 35% Business; Coffee grown & cured (Rule 7B(1)) = 75% Agri / 25% Business; Coffee grown, cured, roasted & grounded (Rule 7B(1A)) = 60% Agri / 40% Business.',
-          example: 'Under Default Regime Sec 115BAC(1A), maximum Surcharge rate is capped at 25% (even if Total Income > ₹5 Crore), whereas Old Regime levies 37% surcharge above ₹5 Crore on non-dividend/non-111A/112/112A income.'
-        }
-      ]
-    },
-    {
-      chapterName: 'Residential Status and Scope of Total Income',
-      keyPrinciples: [
-        {
-          title: 'Sec 6 Residential Status (Individual, HUF, Firm, Company) & Sec 5/9 Scope of Total Income',
-          description: 'Individual Basic Conditions u/s 6(1): (a) >=182 days in PY, OR (b) >=60 days in PY AND >=365 days in 4 preceding PYs. Condition (b) is ignored (182 days required) for Indian citizen leaving India for employment/crew of Indian ship, or Indian citizen/PIO visiting India (120 days + 365 days applies if Indian-source income > ₹15 Lakhs, resulting in RNOR). Additional Conditions u/s 6(6) for ROR: Resident in >=2 out of 10 preceding PYs AND stay >=730 days in 7 preceding PYs. HUF/Firm is Resident unless control & management is situated WHOLLY outside India.',
-          exception: 'Sec 6(1A) Deemed Resident: An Indian citizen having Total Income (other than foreign sources) > ₹15 Lakhs who is not liable to tax in any other country by reason of domicile/residence is deemed Resident but Not Ordinarily Resident (RNOR) regardless of zero days stay in India.',
-          example: 'Foreign business income controlled from India is taxable for ROR and RNOR, but NOT taxable for a Non-Resident (Sec 5).'
-        }
-      ]
-    },
-    {
-      chapterName: 'Heads of Income: Salaries',
-      keyPrinciples: [
-        {
-          title: 'Allowances (HRA Sec 10(13A)), Retirement Benefits (Gratuity, Pension, Leave Encashment) & Perquisites (Sec 17(2))',
-          description: 'Gratuity u/s 10(10): Govt = 100% exempt; Non-Govt covered by Gratuity Act = least of ₹20L, Actual, or (15/26 × Last Basic+DA × Completed yrs/part >6m); Not covered = least of ₹20L, Actual, or (1/2 × 10m Avg Salary × Completed yrs). Commuted Pension u/s 10(10A): Govt = 100% exempt; Non-Govt = 1/3rd of full commuted value exempt if gratuity received, 1/2 if no gratuity. Leave Encashment on retirement u/s 10(10AA): Govt = 100% exempt; Non-Govt ceiling enhanced to ₹25,00,000. Rent-Free Accommodation (Rule 3(1) revised): 10% of salary (>40L population), 7.5% (>15L–40L), 5% (<=15L).',
-          exception: 'Under Default Regime Sec 115BAC(1A), Standard Deduction u/s 16(ia) is ₹75,000 (₹50,000 under Old Regime), while HRA, LTA, Entertainment Allowance, and Professional Tax u/s 16(iii) are NOT allowed (Transport allowance for disabled @ ₹3,200/m and Official Tour/Conveyance allowances remain exempt).',
-          example: 'Employer contribution to RPF > 12% of salary is taxable; combined employer contribution to RPF + NPS + Superannuation > ₹7,50,000 is taxable as perquisite u/s 17(2)(vii).'
-        }
-      ]
-    },
-    {
-      chapterName: 'Heads of Income: Income from House Property',
-      keyPrinciples: [
-        {
-          title: 'GAV Determination (Sec 23), Municipal Taxes, Standard Deduction (30% of NAV) & Interest u/s 24(b)',
-          description: 'Expected Rent = Higher of Municipal Value or Fair Rent, restricted to Standard Rent. GAV = Higher of Expected Rent or Actual Rent Received/Receivable (unless actual rent is lower solely due to Vacancy). Municipal Taxes paid by owner during PY are deducted from GAV to arrive at NAV. Sec 24(a) grants flat 30% Standard Deduction on NAV; Sec 24(b) deducts interest on borrowed capital (including 1/5th of pre-construction period interest for 5 years). Up to 2 Self-Occupied Properties (SOP) have Nil NAV.',
-          exception: 'Under Default Regime Sec 115BAC(1A), Interest u/s 24(b) on Self-Occupied Property is NOT deductible (Nil loss), whereas for Let-Out Property interest u/s 24(b) is allowed without any ₹2,00,000 ceiling (though any resulting House Property loss cannot be set off against other heads under 115BAC).',
-          example: 'Unrealised rent recovered or arrears of rent received u/s 25A are taxed in the year of receipt after a flat 30% deduction, even if the assessee no longer owns the property.'
-        }
-      ]
-    },
-    {
-      chapterName: 'Heads of Income: Profits and Gains of Business or Profession (PGBP)',
-      keyPrinciples: [
-        {
-          title: 'Depreciation (Sec 32), Scientific Research (Sec 35), Disallowances (Sec 40/40A/43B) & Presumptive Taxation (44AD/44ADA/44AE)',
-          description: 'Depreciation u/s 32 is computed on WDV of Block of Assets (50% rate if acquired and put to use <180 days in PY). Additional Depreciation @ 20% (10% if <180 days, balance 10% next year) applies to new P&M for manufacturing/power under Old Regime ONLY (disallowed under 115BAC). Sec 40(a)(ia) disallows 30% of resident payments where TDS was not deducted or not deposited by Sec 139(1) due date. Sec 40A(3) disallows 100% of cash payment > ₹10,000/day/person (₹35,000 for goods transport). Sec 43B(h) mandates actual payment within 15 days (no written agreement) or max 45 days (written agreement) for sums payable to Micro and Small Enterprises (MSEs).',
-          exception: 'Partner Remuneration ceiling u/s 40(b)(v) (amended by Finance (No. 2) Act, 2024): On first ₹6,00,000 of Book Profit (or loss) = ₹3,00,000 or 90% of Book Profit, whichever is higher; on balance Book Profit = 60%.',
-          example: 'Presumptive Turnover limits u/s 44AD (₹2 Cr -> ₹3 Cr) and 44ADA (₹50L -> ₹75L) apply when aggregate cash receipts during the PY do not exceed 5% of total turnover/gross receipts.'
-        }
-      ]
-    },
-    {
-      chapterName: 'Heads of Income: Capital Gains',
-      keyPrinciples: [
-        {
-          title: 'Holding Period, Post-23.07.2024 Tax Rates (Sec 111A/112/112A), Slump Sale (Sec 50B), SDV (Sec 50C) & Exemptions (Sec 54–54F)',
-          description: 'Effective 23.07.2024 (Finance (No. 2) Act, 2024), Holding Period is uniform two-tier: 12 months for all Listed Securities (Shares, Bonds, Units of Equity Oriented MF, Business Trust) and 24 months for all other Capital Assets (Unlisted Shares, Land & Building, Gold). Tax Rates from 23.07.2024: STCG u/s 111A = 20% (15% before 23.7.24); LTCG u/s 112A = 12.5% above ₹1,25,000 aggregate exemption; LTCG u/s 112 = 12.5% WITHOUT Indexation (Resident Individuals/HUFs receive grandfathering for Land/Building acquired before 23.07.2024 to pay lower of 12.5% without indexation or 20% with indexation for tax liability calculation).',
-          exception: 'Sec 50C adopts Stamp Duty Value (SDV) as Full Value of Consideration for Land/Building ONLY if SDV > 110% of actual sale consideration. Sec 54 and Sec 54F cap the cost of new residential house eligible for exemption at ₹10 Crore.',
-          example: 'Sec 54EC allows exemption up to ₹50 Lakhs on LTCG from Land or Building if invested within 6 months in NHAI/REC/PFC/IRFC bonds (5-year lock-in).'
-        }
-      ],
-      visualBreakdown: {
-        type: 'table',
-        title: 'Capital Gains Tax Regime (Pre vs Post 23rd July 2024 — Finance (No. 2) Act, 2024)',
-        headers: ['Capital Asset / Section', 'Transfer Before 23.07.2024', 'Transfer On or After 23.07.2024'],
-        rows: [
-          ['STCG u/s 111A (STT-Paid Equity / Equity MF)', '15% Flat Rate', '20% Flat Rate'],
-          ['LTCG u/s 112A (STT-Paid Equity / Equity MF)', '10% above ₹1,00,000', '12.5% above ₹1,25,000 (Combined annual threshold ₹1.25L)'],
-          ['LTCG u/s 112 (Land, Building & Other Assets)', '20% with Indexation', '12.5% without Indexation (Res. Ind/HUF Land/Bldg pre-23.7.24: Lower of 12.5% no-index or 20% with index)'],
-          ['Buy-Back of Shares by Domestic Co', 'Exempt u/s 10(34A) for shareholder', 'From 01.10.2024: Gross payout taxed as Dividend u/s 2(22)(f); Cost of shares becomes Capital Loss u/s 46A']
-        ]
-      }
-    },
-    {
-      chapterName: 'Heads of Income: Income from Other Sources',
-      keyPrinciples: [
-        {
-          title: 'Dividends, Casual Income (Sec 115BB/115BBJ), Gifts/Inadequate Consideration (Sec 56(2)(x)) & Family Pension (Sec 57(iia))',
-          description: 'Sec 56(2)(x) taxes: (1) Sum of money without consideration if aggregate > ₹50,000 (whole sum taxable); (2) Immovable property without consideration if SDV > ₹50,000 per property; (3) Immovable property for inadequate consideration if (SDV − Consideration) > Higher of ₹50,000 AND 10% of consideration; (4) Specified Movable Property (shares, jewellery, paintings, bullion, VDA) if aggregate FMV/discount > ₹50,000. Exempt gifts include receipts from Relatives, on Marriage, under Will/Inheritance, or from 10(23C)/12AB trusts.',
-          exception: 'Family Pension deduction u/s 57(iia) is 1/3rd of pension or ₹25,000, whichever is less, under Default Regime Sec 115BAC(1A) (₹15,000 under Old Regime). Interest expense against Dividend income is capped at 20% of dividend u/s 57.',
-          example: 'Effective 01.10.2024, any sum received on Buy-Back of shares from a domestic company is taxed as deemed dividend u/s 2(22)(f) in the hands of the shareholder without any deduction for expenses.'
-        }
-      ]
-    },
-    {
-      chapterName: 'Clubbing of Income, Set-Off and Carry Forward of Losses',
-      keyPrinciples: [
-        {
-          title: 'Sec 60–64 Clubbing (Spouse & Minor Child) & Sec 70–80 Set-Off / Carry Forward Matrix',
-          description: 'Revocable transfer (Sec 61), Spouse’s substantial interest remuneration without technical qualification (Sec 64(1)(ii)), Assets transferred to spouse/son’s wife for inadequate consideration (Sec 64(1)(iv)/(vi)), and Minor Child’s income (Sec 64(1A) — clubbed with parent having higher income; ₹1,500/child exemption ONLY under Old Regime, NOT under 115BAC; manual work/skill/80U disabled minor not clubbed). Set-off Hierarchy: LTCG loss sets off ONLY against LTCG; Speculation loss (4 yrs) only against Speculation profit; Specified Business 35AD loss (unlimited yrs) only against 35AD profit; Owning/Maintaining Race Horses (4 yrs) only against same source; PGBP loss cannot set off against Salary.',
-          exception: 'Under Old Regime, House Property loss can be set off against other heads up to ₹2,00,000 in the same year; under Default Regime Sec 115BAC(1A), House Property loss CANNOT be set off against any other head nor carried forward.',
-          example: 'Unabsorbed Depreciation u/s 32(2) can be carried forward indefinitely, even if the return of income is filed belatedly beyond Sec 139(1) due date (unlike Business/Capital Losses which mandate timely filing u/s 80).'
-        }
-      ]
-    },
-    {
-      chapterName: 'Deductions from Gross Total Income',
-      keyPrinciples: [
-        {
-          title: 'Chapter VI-A Deductions: 80C/80CCC/80CCD, 80CCH, 80D, 80DD/80U, 80E, 80G, 80JJAA & 80TTA/80TTB',
-          description: 'Combined limit u/s 80CCE (80C + 80CCC + 80CCD(1)) is ₹1,50,000 plus additional ₹50,000 employee NPS u/s 80CCD(1B). Employer NPS contribution u/s 80CCD(2) is allowed up to 14% of Salary (Basic + DA) under Default Regime Sec 115BAC(1A) for ALL employees (Govt & Non-Govt), and 10% for Non-Govt / 14% for Govt under Old Regime. Sec 80D Medical Insurance: ₹25,000 for Self/Family + ₹25,000 for Parents (₹50,000 if Senior Citizen >=60 yrs; includes ₹5,000 preventive health check-up). Sec 80JJAA grants 30% of additional employee cost for 3 years (emoluments <= ₹25,000/month, employed >=240 days or >=150 days for apparel/footwear/leather).',
-          exception: 'Under Default Regime Sec 115BAC(1A), ONLY three Chapter VI-A deductions are permissible: Sec 80CCD(2) (Employer NPS up to 14%), Sec 80CCH(2) (Central Govt contribution to Agniveer Corpus Fund), and Sec 80JJAA (Additional Employee Cost). All other deductions (80C, 80D, 80G, 80TTA, 80TTB) are allowed ONLY if opting out of 115BAC.',
-          example: 'Sec 80TTA grants up to ₹10,000 savings interest deduction to Non-Senior Individuals/HUF; Sec 80TTB grants up to ₹50,000 savings + FD interest deduction to Resident Senior Citizens (>=60 yrs) under Old Regime.'
-        }
-      ]
-    },
-    {
-      chapterName: 'Advance Tax, Tax Deduction at Source (TDS) and Tax Collection at Source (TCS)',
-      keyPrinciples: [
-        {
-          title: 'Key TDS Sections (192–194T), TCS (Sec 206C) & Advance Tax Instalments (Sec 208–211 & 234B/234C)',
-          description: 'Effective 01.10.2024 (Finance (No. 2) Act, 2024): Sec 194D (Insurance Commission), 194G (Lottery), 194H (Commission/Brokerage >₹15k), 194-IB (Rent by Ind/HUF >₹50k/m), and 194M (Contract/Prof by Ind/HUF >₹50L) TDS rates reduced from 5% to 2%. Sec 194C (1% Ind/HUF, 2% others; >₹30k single / >₹1L aggregate), Sec 194I (2% P&M, 10% Land/Bldg >₹2.40L), Sec 194IA (1% on Higher of Consideration or SDV if >=₹50L aggregate across all transferors/transferees), Sec 194J (2% Technical/Call Centre/Royalty on films, 10% Professional >₹30k), Sec 194Q (0.1% on Goods Purchase >₹50L if buyer turnover >₹10 Cr).',
-          exception: 'Advance Tax is payable if tax liability >= ₹10,000 (Resident Senior Citizens >=60 yrs having NO PGBP income are exempt u/s 207). Instalments: 15th June (15%), 15th Sep (45%), 15th Dec (75%), 15th March (100%); 44AD/44ADA pay 100% by 15th March. Under Sec 234C, no interest on June/Sep shortfall if >=12% / >=36% paid.',
-          example: 'Sec 206C(1H) TCS (0.1% on sale of goods >₹50L) does NOT apply where Buyer is liable to deduct TDS u/s 194Q.'
-        }
-      ]
-    },
-    {
-      chapterName: 'Provisions for Filing Return of Income and Self-Assessment',
-      keyPrinciples: [
-        {
-          title: 'Mandatory Return Filing (Sec 139(1) & 7th Proviso), Belated/Revised/Updated Return (Sec 139(4)/(5)/(8A)) & Sec 140A',
-          description: 'Due Dates u/s 139(1): 31st July (Non-Audit Assessees), 31st October (Audit cases, Partners of audited firms, Companies), 30th November (Transfer Pricing Sec 92E). Seventh Proviso + Rule 12AB mandates filing even if income < basic exemption when: Current A/c deposit > ₹1 Cr, Foreign travel > ₹2L, Electricity > ₹1L, Business Turnover > ₹60L, Profession Receipts > ₹10L, TDS/TCS >= ₹25,000 (₹50,000 Senior Citizen), or Savings A/c deposit >= ₹50L. Belated (139(4)) & Revised (139(5)) Returns can be filed up to 31st December of AY (or 3 months before end of AY).',
-          exception: 'Updated Return u/s 139(8A) (ITR-U) can be filed within 24 months from the end of the relevant Assessment Year with 25% additional tax + interest (if filed within 12 months) or 50% additional tax + interest (if filed between 12 and 24 months), but CANNOT be a loss return or reduce tax liability/increase refund.',
-          example: 'Under Sec 140A(1), if self-assessment payment falls short of aggregate Tax + Interest + Fee, the amount paid is first adjusted towards Fee (234F), then Interest (234A/B/C), and the balance towards Tax.'
-        }
-      ]
-    },
-    {
-      chapterName: 'Computation of Total Income and Tax Payable under Alternative Tax Regimes',
-      keyPrinciples: [
-        {
-          title: 'Comparative Tax Optimization: Default Regime u/s 115BAC(1A) vs Optional Old Regime & AMT (Sec 115JC)',
-          description: 'Sec 115BAC(1A) is the DEFAULT tax regime for Individuals/HUF/AOP/BOI/AJP: Slabs are 0–₹3L (Nil), ₹3L–₹7L (5%), ₹7L–₹10L (10%), ₹10L–₹12L (15%), ₹12L–₹15L (20%), >₹15L (30%). Rebate u/s 87A is up to ₹25,000 if Total Income <= ₹7,00,000 (with Marginal Relief above ₹7L where incremental tax exceeds incremental income over ₹7L), compared to ₹12,500 up to ₹5,00,000 under Old Regime. Assessees WITH PGBP income can switch out of 115BAC and back ONLY ONCE; Assessees WITHOUT PGBP income can choose every year.',
-          exception: 'Alternate Minimum Tax (AMT) u/s 115JC (@ 18.5% of Adjusted Total Income when ATI > ₹20 Lakhs due to 10AA / 35AD / 80JJAA / 80QQB / 80RRB) DOES NOT APPLY to an assessee taxed under Default Regime Sec 115BAC(1A).',
-          example: 'Rebate u/s 87A is NEVER allowed against LTCG u/s 112A (taxed @ 12.5% above ₹1.25L), though it IS allowed against STCG u/s 111A and LTCG u/s 112.'
-        }
-      ],
-      visualBreakdown: {
-        type: 'table',
-        title: 'Sec 115BAC(1A) Default Regime vs Optional Old Tax Regime — Master Decision Matrix',
-        headers: ['Parameter', 'Default Regime u/s 115BAC(1A)', 'Optional Old Tax Regime'],
-        rows: [
-          ['Basic Exemption Limit', 'Uniform ₹3,00,000 (Regardless of Age)', '₹2,50,000 (<60 yrs) | ₹3,00,000 (60 to <80 yrs) | ₹5,00,000 (>=80 yrs)'],
-          ['Rebate u/s 87A (Res. Individual)', 'Up to ₹25,000 if Total Income <= ₹7,00,000 (+ Marginal Relief)', 'Up to ₹12,500 if Total Income <= ₹5,00,000 (No Marginal Relief)'],
-          ['Salary Standard Deduction u/s 16(ia)', '₹75,000', '₹50,000'],
-          ['House Property Interest u/s 24(b)', 'SOP = Not Allowed | LOP = Allowed (No HP loss set-off against other heads)', 'SOP = Allowed up to ₹2,00,000 | LOP = Allowed (Set-off against other heads capped at ₹2L)'],
-          ['Permissible Chapter VI-A Deductions', 'ONLY 80CCD(2) (14% NPS), 80CCH(2) & 80JJAA', 'All eligible deductions: 80C, 80CCD(1B), 80D, 80E, 80G, 80TTA/80TTB, etc.']
-        ]
-      }
-    },
     {
       chapterName: 'GST Laws: An Introduction including Constitutional Aspects',
       keyPrinciples: [
@@ -1445,36 +1272,7 @@ export const INTERMEDIATE_FORM_ITEMS: Partial<Record<IntermediateSubjectId, Form
       ]
     }
   ],
-  Tax: [
-    {
-      chapterName: 'Heads of Income: Profits and Gains of Business or Profession (PGBP)',
-      formulaName: 'Working Partner Remuneration Ceiling u/s 40(b)(v) (Amended by Finance (No. 2) Act, 2024)',
-      equation: 'Max Remuneration = [Higher of ₹3,00,000 or 90% of first ₹6,00,000 Book Profit] + [60% of Balance Book Profit > ₹6,00,000]',
-      context: 'Computes maximum deductible remuneration to working partners authorized by the Partnership Deed.',
-      variables: [
-        { name: 'Book Profit', desc: 'Net PGBP profit before partner remuneration (after deducting allowable partner interest <= 12% p.a. and current depreciation)' }
-      ],
-      workedExample: {
-        scenario: 'Partnership firm reports Book Profit of ₹10,00,000 for AY 2025-26 / 2026-27.',
-        calculation: 'On first ₹6,00,000 @ 90% (or ₹3,00,000) = ₹5,40,000\nOn balance ₹4,00,000 @ 60% = ₹2,40,000\nTotal Permissible Remuneration = ₹5,40,000 + ₹2,40,000 = ₹7,80,000',
-        output: '₹7,80,000'
-      }
-    },
-    {
-      chapterName: 'Computation of Total Income and Tax Payable under Alternative Tax Regimes',
-      formulaName: 'Sec 87A Marginal Relief under Default Regime Sec 115BAC(1A)',
-      equation: 'Net Tax Payable (before 4% Cess) = Min(Computed Slab Tax, Total Income − ₹7,00,000)',
-      context: 'Grants marginal relief to Resident Individuals under Sec 115BAC(1A) whose Total Income marginally exceeds ₹7,00,000 (up to ₹7,27,770).',
-      variables: [
-        { name: 'Computed Slab Tax', desc: 'Tax calculated at 115BAC(1A) slab rates (₹20,000 on first ₹7L + 10% on excess above ₹7L)' }
-      ],
-      workedExample: {
-        scenario: 'Resident individual has Total Income of ₹7,15,000 under Sec 115BAC(1A).',
-        calculation: 'Slab Tax = ₹20,000 (on ₹3L–₹7L @ 5%) + ₹1,500 (10% on ₹15,000) = ₹21,500\nExcess Income above ₹7,00,000 = ₹15,000\nMarginal Relief = ₹21,500 − ₹15,000 = ₹6,500\nTax + 4% Cess = ₹15,000 × 1.04 = ₹15,600',
-        output: '₹15,600 (Marginal Relief ₹6,500)'
-      }
-    }
-  ],
+  Tax: [],
   Cost: [
     {
       chapterName: 'Material Cost (Procurement, GeM/ERP Digital Costing, EOQ, Inventory Control & Losses)',
@@ -1660,26 +1458,6 @@ export const INTERMEDIATE_STATUTORY_SECTIONS: Record<string, StatutorySection[]>
   ],
   Tax: [
     {
-      number: 'Sec 4, 5, 6, 9 & 10(1) (Income-tax Act, 1961)',
-      heading: 'Basis of Charge, Residential Status (ROR/RNOR/NR), Deemed Income & Agricultural Income',
-      purpose: 'Establishes 182-day / 60+365 day residency tests, 120-day ₹15L visit rule, Sec 6(1A) Deemed Resident RNOR, global vs Indian scope of income u/s 5, and Rule 7/7A/7B/8 agro-business split.'
-    },
-    {
-      number: 'Sec 15–17, Sec 22–27 & Sec 28–44ADA (Income-tax Act, 1961)',
-      heading: 'Salaries, Income from House Property & Profits and Gains of Business or Profession (PGBP)',
-      purpose: 'Covers Salary allowances/perquisites & ₹75k/₹50k Std Deduction; HP GAV/NAV, 30% Std Deduction & Sec 24(b) Interest; and PGBP Depreciation (Sec 32), Sec 40(a)(ia) 30% TDS disallowance, Sec 40A(3) ₹10k cash cap, Sec 40(b) revised ₹6L/90% partner remuneration, Sec 43B(h) MSE 15/45-day payment, and 44AD/44ADA/44AE presumptive schemes.'
-    },
-    {
-      number: 'Sec 45–55A, Sec 56–59, Sec 60–64 & Sec 70–80 (Income-tax Act, 1961)',
-      heading: 'Capital Gains (Post-23.07.2024 Regime), Other Sources, Clubbing & Set-Off of Losses',
-      purpose: 'Governs 12m/24m holding periods, STCG 111A @ 20%, LTCG 112A @ 12.5% (>₹1.25L), LTCG 112 @ 12.5% without indexation, Sec 50C (110% SDV), Sec 54/54EC/54F exemptions, Sec 56(2)(x) ₹50k gift/SDV rules, Sec 64 Clubbing, and Sec 70–80 Set-Off & Carry Forward.'
-    },
-    {
-      number: 'Sec 80C–80U, Sec 115BAC(1A), Sec 139 & Sec 192–206C (Income-tax Act, 1961)',
-      heading: 'Chapter VI-A Deductions, Default Regime 115BAC(1A), Return Filing & TDS/TCS/Advance Tax',
-      purpose: 'Covers Chapter VI-A (80CCD(2) 14% NPS, 80JJAA, 80C, 80D, etc.), Sec 115BAC(1A) slabs & Sec 87A ₹25k rebate up to ₹7L, ITR-U u/s 139(8A), Advance Tax instalments, and updated 2% TDS rates u/s 194D/194G/194H/194-IB/194M.'
-    },
-    {
       number: 'Sec 7, 8, 9, 10 & 11 (CGST Act) & Sec 5, 10, 12 (IGST Act)',
       heading: 'GST Scope of Supply, Composite/Mixed Supply, Reverse Charge, Composition & Place of Supply',
       purpose: 'Covers Sec 7 Supply + Schedules I/II/III, Sec 8 Composite/Mixed Supply, Sec 9(3) RCM (incl. unregistered commercial renting to registered person), Sec 10 Composition (₹1.5Cr/₹75L & ₹50L u/s 10(2A)), and IGST Place of Supply.'
@@ -1742,11 +1520,6 @@ export const INTERMEDIATE_LIMITS_RATES: Record<string, LimitRateItem[]> = {
     { item: 'FEMA 1999 Schedule III — Liberalised Remittance Scheme (LRS) Limit', limitRate: 'USD 2,50,000 per Financial Year (Resident Individuals)', remarks: 'Remittances beyond USD 2,50,000 require prior RBI approval (except bona fide medical/university estimates).' }
   ],
   Tax: [
-    { item: 'Income Tax Sec 115BAC(1A) — Default Slabs, Std Deduction & Sec 87A Rebate', limitRate: '₹3L Basic | ₹75,000 Std Ded. | ₹25,000 Rebate up to ₹7,00,000', remarks: 'Max Surcharge capped at 25% under 115BAC(1A). Employer NPS u/s 80CCD(2) allowed up to 14% of Salary.' },
-    { item: 'Income Tax Sec 40(b)(v) — Working Partner Remuneration Ceiling', limitRate: 'First ₹6L Book Profit: Higher of ₹3L or 90% | Balance: 60%', remarks: 'Amended by Finance (No. 2) Act, 2024. Partner capital interest u/s 40(b)(iv) capped at 12% p.a.' },
-    { item: 'Income Tax Sec 40A(3), 43B(h) & 44AD/44ADA — PGBP Thresholds', limitRate: 'Cash: ₹10k (₹35k GTA) | MSE: 15/45 Days | 44AD: ₹2Cr/3Cr | 44ADA: ₹50L/75L', remarks: 'Enhanced ₹3Cr / ₹75L presumptive limit applies if aggregate cash receipts <= 5% of total turnover/receipts.' },
-    { item: 'Income Tax Sec 111A, 112 & 112A — Post-23.07.2024 Capital Gains Rates', limitRate: 'STCG 111A: 20% | LTCG 112A: 12.5% (>₹1.25L) | LTCG 112: 12.5% (No Index)', remarks: 'Holding period: 12 months for all listed securities; 24 months for unlisted shares, land & building, and gold.' },
-    { item: 'Income Tax TDS — Reduced 2% Rate Sections (w.e.f. 01.10.2024)', limitRate: '2% TDS on Sec 194D, 194G, 194H, 194-IB & 194M', remarks: 'Sec 194IA (1% on Immovable Property >= ₹50L) checks ₹50L threshold on aggregate consideration across all buyers/sellers.' },
     { item: 'GST Sec 22 & Sec 10 — Registration & Composition Turnover Thresholds', limitRate: 'Reg: ₹10L / ₹20L / ₹40L | Composition: ₹1.5 Cr (₹75L Spec.) & ₹50L (10(2A))', remarks: 'Composition rates: Manufacturers 1%, Restaurants 5%, Traders 1% of taxable supplies, Service providers u/s 10(2A) 6%.' },
     { item: 'GST Sec 16(2), 16(4), Rule 48(4) & Rule 138 — Operational Thresholds', limitRate: '180-Day Vendor Pay | 30th Nov ITC Cut-Off | ₹5Cr E-Invoice | ₹50k E-Way Bill', remarks: 'E-Way Bill validity: 1 day per 200 km (normal cargo) and 1 day per 20 km (Over-Dimensional Cargo).' }
   ],

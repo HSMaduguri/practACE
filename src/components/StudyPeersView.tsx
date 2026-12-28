@@ -237,8 +237,8 @@ const SUBJECT_CIRCLES: SubjectCircle[] = [
     subjectId: 'DT',
     paperNo: 'Paper 4',
     name: 'Direct Tax Laws & International Taxation',
-    description: 'PGBP, MAT/AMT, Assessment, TDS/TCS, Non-Resident Taxation, DTAA & Transfer Pricing.',
-    activeTopics: ['PGBP Adjustments', 'Transfer Pricing', 'DTAA & Equalization'],
+    description: 'Content cleared and awaiting fresh updates under the new Income-tax Act.',
+    activeTopics: ['New Income-tax Act Updates'],
     accentBg: 'bg-rose-500/15',
     accentText: 'text-rose-300',
     accentBorder: 'border-rose-500/35'
@@ -278,17 +278,6 @@ const DEFAULT_STUDY_ROOMS: StudyRoom[] = [
     creatorName: 'ICAI Peer Desk',
     memberIds: [],
     createdAt: '2026-05-01T08:00:00.000Z'
-  },
-  {
-    id: 'room_dt_tp_dtaa',
-    name: 'International Tax & Transfer Pricing Vault',
-    subjectId: 'DT',
-    topic: 'Sec 92–92F Arm’s Length Price & DTAA Relief Computations',
-    isPrivate: false,
-    creatorId: 'system',
-    creatorName: 'ICAI Peer Desk',
-    memberIds: [],
-    createdAt: '2026-05-01T09:00:00.000Z'
   },
   {
     id: 'room_audit_ethics',

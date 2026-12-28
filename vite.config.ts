@@ -22,10 +22,14 @@ function fastEsbuildProductionPlugin(): Plugin {
         return;
       }
       await esbuild.build({
-        entryPoints: [mainEntry],
+        entryPoints: { 'app-main': mainEntry },
         bundle: true,
+        splitting: true,
         write: true,
-        outfile: path.resolve(__dirname, 'dist/assets/app-main.js'),
+        outdir: path.resolve(__dirname, 'dist/assets'),
+        entryNames: '[name]',
+        chunkNames: 'chunks/[name]-[hash]',
+        publicPath: '/assets/',
         format: 'esm',
         target: 'es2020',
         jsx: 'automatic',

@@ -7,6 +7,12 @@ import { doc, getDoc, setDoc, fetchMistakeQueueFromSupabase, syncMistakeQueueToS
 import { auth, db, handleFirestoreError, OperationType } from '../lib/supabase';
 import { loadMistakeBank, saveMistakeBank, type MistakeBankEntry } from './weakAreaEngine';
 import {
+  SPACED_RETENTION_UPDATED_EVENT,
+  loadSpacedRetentionCards,
+  saveSpacedRetentionCards,
+  type SpacedRetentionCard,
+} from './spacedRetentionEngine';
+import {
   ALL_CA_LEVELS,
   CALevel,
   extractDateFromClockSlotsKey,
@@ -14,11 +20,26 @@ import {
   getLevelScopedKey,
   getSelectedCALevel,
 } from './levelStorage';
+import {
+  STUDY_PIPELINE_EVENT,
+  type ActiveTimerSnapshot,
+  type PipelineSyncMeta,
+  readActiveTimerSnapshot,
+  readPipelineSyncMeta,
+  stampPipelineDomainUpdated,
+} from './studyPipelineStore';
 
 let isHydratingFromCloud = false;
 let syncDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 const lastSyncedLevelHashes: Record<string, string> = {};
 let lastSyncedGlobalHash = '';
+let lastFocusHydrateMs = 0;
+
+function parseIsoMs(iso?: string | null): number {
+  if (!iso) return 0;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : 0;
+}
 
 function safeJsonParse<T>(raw: string | null, fallback: T): T {
   if (!raw) return fallback;
@@ -50,8 +71,10 @@ export interface GlobalPrefsPayload {
     calmChimesEnabled?: string | null;
     smartBreakEnabled?: string | null;
     smartBreakThreshold?: string | null;
+    smartBreakDefaultContinueMins?: string | null;
     smartBreakAlertType?: string | null;
   };
+  activeTimerSnapshot?: ActiveTimerSnapshot;
   updatedAt: string;
 }
 
@@ -73,6 +96,9 @@ export interface LevelPrefsPayload {
     manualOffSig?: string | null;
   };
   studyMilestones: any[];
+  roadmapCheckpoints?: any[];
+  spacedRetentionCards?: Record<string, SpacedRetentionCard>;
+  syncMeta?: PipelineSyncMeta;
   updatedAt: string;
 }
 
@@ -86,6 +112,8 @@ function collectGlobalPrefsFromLocal(): Omit<GlobalPrefsPayload, 'updatedAt'> {
     []
   );
 
+  const activeTimerSnapshot = readActiveTimerSnapshot();
+
   return {
     videoWatchHistory: Array.isArray(videoWatchHistory) ? videoWatchHistory.slice(0, 100) : [],
     hydrationSettings: {
@@ -96,7 +124,13 @@ function collectGlobalPrefsFromLocal(): Omit<GlobalPrefsPayload, 'updatedAt'> {
       calmChimesEnabled: localStorage.getItem('practca_calm_chimes_enabled'),
       smartBreakEnabled: localStorage.getItem('practca_smart_break_enabled'),
       smartBreakThreshold: localStorage.getItem('practca_smart_break_threshold'),
+      smartBreakDefaultContinueMins: localStorage.getItem('practca_smart_break_default_continue_mins'),
       smartBreakAlertType: localStorage.getItem('practca_smart_break_alert_type'),
+    },
+    activeTimerSnapshot: {
+      ...activeTimerSnapshot,
+      // Omit volatile per-call updatedAt from hash comparisons by pinning to startIso or mode
+      updatedAt: activeTimerSnapshot.startIso || activeTimerSnapshot.mode,
     },
   };
 }
@@ -139,7 +173,10 @@ function collectLevelPrefsFromLocal(level: CALevel): Omit<LevelPrefsPayload, 'up
     .slice(0, 90)
     .forEach(({ dateStr, key }) => {
       const parsed = safeJsonParse<any>(localStorage.getItem(key), null);
-      if (parsed && ((Array.isArray(parsed) && parsed.length > 0) || (!Array.isArray(parsed) && Object.keys(parsed).length > 0))) {
+      // Preserve explicit empty arrays so cross-device deletion tombstones propagate cleanly
+      if (Array.isArray(parsed)) {
+        clockSlotsByDate[dateStr] = parsed;
+      } else if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
         clockSlotsByDate[dateStr] = parsed;
       }
     });
@@ -148,6 +185,14 @@ function collectLevelPrefsFromLocal(level: CALevel): Omit<LevelPrefsPayload, 'up
     localStorage.getItem(getLevelScopedKey('practca_study_milestones', level)),
     []
   );
+
+  const roadmapCheckpoints = safeJsonParse<any[]>(
+    localStorage.getItem(getLevelScopedKey('practca_roadmap_user_checkpoints', level)),
+    []
+  );
+
+  const spacedRetentionCards = loadSpacedRetentionCards(level);
+  const syncMeta = readPipelineSyncMeta(level);
 
   return {
     caLevel: level,
@@ -167,6 +212,9 @@ function collectLevelPrefsFromLocal(level: CALevel): Omit<LevelPrefsPayload, 'up
       manualOffSig: localStorage.getItem(getLevelScopedKey('practca_lmr_manual_off_sig', level)),
     },
     studyMilestones: Array.isArray(studyMilestones) ? studyMilestones.slice(-200) : [],
+    roadmapCheckpoints: Array.isArray(roadmapCheckpoints) ? roadmapCheckpoints.slice(-200) : [],
+    spacedRetentionCards,
+    syncMeta,
   };
 }
 
@@ -203,6 +251,7 @@ function applyGlobalPrefsToLocal(cloud: Partial<GlobalPrefsPayload>): boolean {
     setIfMissingOrCloud('practca_calm_chimes_enabled', hs.calmChimesEnabled);
     setIfMissingOrCloud('practca_smart_break_enabled', hs.smartBreakEnabled);
     setIfMissingOrCloud('practca_smart_break_threshold', hs.smartBreakThreshold);
+    setIfMissingOrCloud('practca_smart_break_default_continue_mins', hs.smartBreakDefaultContinueMins);
     setIfMissingOrCloud('practca_smart_break_alert_type', hs.smartBreakAlertType);
 
     if (Array.isArray(hs.history) && hs.history.length > 0) {
@@ -227,10 +276,18 @@ function applyGlobalPrefsToLocal(cloud: Partial<GlobalPrefsPayload>): boolean {
 
 function applyLevelPrefsToLocal(cloud: Partial<LevelPrefsPayload>, level: CALevel): boolean {
   let changed = false;
+  const localMeta = readPipelineSyncMeta(level);
+  const cloudFallbackMs = parseIsoMs(cloud.updatedAt);
+
+  const isCloudNewerForDomain = (domain: string): boolean => {
+    const cloudDomainMs = parseIsoMs(cloud.syncMeta?.domains?.[domain]) || cloudFallbackMs;
+    const localDomainMs = parseIsoMs(localMeta.domains[domain]);
+    return localDomainMs === 0 || cloudDomainMs >= localDomainMs;
+  };
 
   if (typeof cloud.coursePreference === 'string' && cloud.coursePreference) {
     const key = getLevelScopedKey('practca_course_preference', level);
-    if (localStorage.getItem(key) !== cloud.coursePreference) {
+    if (localStorage.getItem(key) !== cloud.coursePreference && isCloudNewerForDomain('preferences')) {
       localStorage.setItem(key, cloud.coursePreference);
       changed = true;
     }
@@ -239,7 +296,9 @@ function applyLevelPrefsToLocal(cloud: Partial<LevelPrefsPayload>, level: CALeve
   if (cloud.subjectHourlyTargets && typeof cloud.subjectHourlyTargets === 'object' && Object.keys(cloud.subjectHourlyTargets).length > 0) {
     const key = getLevelScopedKey('practca_subject_hourly_targets', level);
     const localObj = safeJsonParse<Record<string, any>>(localStorage.getItem(key), {});
-    const merged = { ...cloud.subjectHourlyTargets, ...localObj };
+    const merged = isCloudNewerForDomain('preferences')
+      ? { ...localObj, ...cloud.subjectHourlyTargets }
+      : { ...cloud.subjectHourlyTargets, ...localObj };
     const nextStr = JSON.stringify(merged);
     if (localStorage.getItem(key) !== nextStr) {
       localStorage.setItem(key, nextStr);
@@ -250,7 +309,9 @@ function applyLevelPrefsToLocal(cloud: Partial<LevelPrefsPayload>, level: CALeve
   if (cloud.subjectFinalExamDates && typeof cloud.subjectFinalExamDates === 'object' && Object.keys(cloud.subjectFinalExamDates).length > 0) {
     const key = getLevelScopedKey('practca_subject_final_exam_dates', level);
     const localObj = safeJsonParse<Record<string, any>>(localStorage.getItem(key), {});
-    const merged = { ...cloud.subjectFinalExamDates, ...localObj };
+    const merged = isCloudNewerForDomain('preferences')
+      ? { ...localObj, ...cloud.subjectFinalExamDates }
+      : { ...cloud.subjectFinalExamDates, ...localObj };
     const nextStr = JSON.stringify(merged);
     if (localStorage.getItem(key) !== nextStr) {
       localStorage.setItem(key, nextStr);
@@ -261,7 +322,9 @@ function applyLevelPrefsToLocal(cloud: Partial<LevelPrefsPayload>, level: CALeve
   if (cloud.dailyGoalsHistory && typeof cloud.dailyGoalsHistory === 'object' && Object.keys(cloud.dailyGoalsHistory).length > 0) {
     const key = getLevelScopedKey('practca_daily_goals_history', level);
     const localObj = safeJsonParse<Record<string, number>>(localStorage.getItem(key), {});
-    const merged = { ...cloud.dailyGoalsHistory, ...localObj };
+    const merged = isCloudNewerForDomain('preferences')
+      ? { ...localObj, ...cloud.dailyGoalsHistory }
+      : { ...cloud.dailyGoalsHistory, ...localObj };
     const nextStr = JSON.stringify(merged);
     if (localStorage.getItem(key) !== nextStr) {
       localStorage.setItem(key, nextStr);
@@ -293,13 +356,24 @@ function applyLevelPrefsToLocal(cloud: Partial<LevelPrefsPayload>, level: CALeve
 
   if (cloud.clockSlotsByDate && typeof cloud.clockSlotsByDate === 'object') {
     Object.entries(cloud.clockSlotsByDate).forEach(([dateStr, cloudVal]) => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !cloudVal) return;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || cloudVal === undefined || cloudVal === null) return;
       const slotKey = getClockSlotsStorageKey(dateStr, level);
       const localVal = safeJsonParse<any>(localStorage.getItem(slotKey), null);
-      if (!localVal || (Array.isArray(localVal) && localVal.length === 0)) {
-        localStorage.setItem(slotKey, JSON.stringify(cloudVal));
-        changed = true;
-      } else if (Array.isArray(localVal) && Array.isArray(cloudVal)) {
+      const cloudDateMs =
+        parseIsoMs(cloud.syncMeta?.clockSlotDates?.[dateStr]) ||
+        parseIsoMs(cloud.syncMeta?.domains?.clock_slots) ||
+        cloudFallbackMs;
+      const localDateMs = parseIsoMs(localMeta.clockSlotDates[dateStr]);
+
+      // Timestamp-aware conflict resolution prevents zombie slots when deleted on another device
+      if (localVal === null || localDateMs === 0 || cloudDateMs > localDateMs) {
+        const nextStr = JSON.stringify(cloudVal);
+        if (localStorage.getItem(slotKey) !== nextStr) {
+          localStorage.setItem(slotKey, nextStr);
+          stampPipelineDomainUpdated('clock_slots', level, dateStr, cloud.syncMeta?.clockSlotDates?.[dateStr] || cloud.updatedAt);
+          changed = true;
+        }
+      } else if (Array.isArray(localVal) && Array.isArray(cloudVal) && cloudDateMs === localDateMs) {
         const slotMap = new Map<string, any>();
         cloudVal.forEach((s: any) => {
           if (s) slotMap.set(String(s.id || `${s.startHour}_${s.endHour}_${s.title}`), s);
@@ -319,31 +393,79 @@ function applyLevelPrefsToLocal(cloud: Partial<LevelPrefsPayload>, level: CALeve
 
   if (cloud.lmrPreferences && typeof cloud.lmrPreferences === 'object') {
     const lmr = cloud.lmrPreferences;
-    const setIfPresent = (k: string, val?: string | null) => {
-      if (typeof val === 'string' && localStorage.getItem(k) == null) {
+    const preferCloud = isCloudNewerForDomain('preferences');
+    const setIfNeeded = (k: string, val?: string | null) => {
+      if (typeof val === 'string' && (preferCloud || localStorage.getItem(k) == null) && localStorage.getItem(k) !== val) {
         localStorage.setItem(k, val);
         changed = true;
       }
     };
-    setIfPresent(getLevelScopedKey('practca_lmr_mode_active', level), lmr.modeActive);
-    setIfPresent(getLevelScopedKey('practca_lmr_mode_disabled', level), lmr.modeDisabled);
-    setIfPresent('practca_lmr_selected_subject', lmr.selectedSubject);
-    setIfPresent('practca_lmr_sort_by', lmr.sortBy);
-    setIfPresent('practca_lmr_sprint_mode', lmr.sprintMode);
-    setIfPresent(getLevelScopedKey('practca_lmr_manual_off_sig', level), lmr.manualOffSig);
-    if (lmr.customOrder && localStorage.getItem('practca_lmr_custom_order') == null) {
-      localStorage.setItem('practca_lmr_custom_order', JSON.stringify(lmr.customOrder));
+    setIfNeeded(getLevelScopedKey('practca_lmr_mode_active', level), lmr.modeActive);
+    setIfNeeded(getLevelScopedKey('practca_lmr_mode_disabled', level), lmr.modeDisabled);
+    setIfNeeded('practca_lmr_selected_subject', lmr.selectedSubject);
+    setIfNeeded('practca_lmr_sort_by', lmr.sortBy);
+    setIfNeeded('practca_lmr_sprint_mode', lmr.sprintMode);
+    setIfNeeded(getLevelScopedKey('practca_lmr_manual_off_sig', level), lmr.manualOffSig);
+    if (lmr.customOrder && (preferCloud || localStorage.getItem('practca_lmr_custom_order') == null)) {
+      const nextStr = JSON.stringify(lmr.customOrder);
+      if (localStorage.getItem('practca_lmr_custom_order') !== nextStr) {
+        localStorage.setItem('practca_lmr_custom_order', nextStr);
+        changed = true;
+      }
+    }
+  }
+
+  if (Array.isArray(cloud.studyMilestones)) {
+    const key = getLevelScopedKey('practca_study_milestones', level);
+    const localMs = safeJsonParse<any[]>(localStorage.getItem(key), []);
+    if (
+      (cloud.studyMilestones.length > 0 && (!Array.isArray(localMs) || localMs.length === 0)) ||
+      isCloudNewerForDomain('checkpoints')
+    ) {
+      const nextStr = JSON.stringify(cloud.studyMilestones);
+      if (localStorage.getItem(key) !== nextStr) {
+        localStorage.setItem(key, nextStr);
+        changed = true;
+      }
+    }
+  }
+
+  if (Array.isArray(cloud.roadmapCheckpoints)) {
+    const key = getLevelScopedKey('practca_roadmap_user_checkpoints', level);
+    const localCp = safeJsonParse<any[]>(localStorage.getItem(key), []);
+    if (
+      (cloud.roadmapCheckpoints.length > 0 && (!Array.isArray(localCp) || localCp.length === 0)) ||
+      isCloudNewerForDomain('checkpoints')
+    ) {
+      const nextStr = JSON.stringify(cloud.roadmapCheckpoints);
+      if (localStorage.getItem(key) !== nextStr) {
+        localStorage.setItem(key, nextStr);
+        stampPipelineDomainUpdated('checkpoints', level, undefined, cloud.syncMeta?.domains?.checkpoints || cloud.updatedAt);
+        changed = true;
+      }
+    }
+  }
+
+  if (cloud.spacedRetentionCards && typeof cloud.spacedRetentionCards === 'object') {
+    const localCards = loadSpacedRetentionCards(level);
+    const mergedCards: Record<string, SpacedRetentionCard> = { ...localCards };
+    let cardsChanged = false;
+    Object.entries(cloud.spacedRetentionCards).forEach(([cardId, cloudCard]) => {
+      if (!cloudCard || typeof cloudCard !== 'object') return;
+      const prev = mergedCards[cardId];
+      if (!prev || parseIsoMs(cloudCard.updatedAt) > parseIsoMs(prev.updatedAt)) {
+        mergedCards[cardId] = cloudCard;
+        cardsChanged = true;
+      }
+    });
+    if (cardsChanged) {
+      saveSpacedRetentionCards(mergedCards, level, { silent: true });
       changed = true;
     }
   }
 
-  if (Array.isArray(cloud.studyMilestones) && cloud.studyMilestones.length > 0) {
-    const key = getLevelScopedKey('practca_study_milestones', level);
-    const localMs = safeJsonParse<any[]>(localStorage.getItem(key), []);
-    if (!Array.isArray(localMs) || localMs.length === 0) {
-      localStorage.setItem(key, JSON.stringify(cloud.studyMilestones));
-      changed = true;
-    }
+  if (changed && cloud.updatedAt) {
+    stampPipelineDomainUpdated('preferences', level, undefined, cloud.updatedAt);
   }
 
   return changed;
@@ -498,6 +620,7 @@ export async function hydrateAllUserDataFromFirestore(
       window.dispatchEvent(new Event('practca_course_preference_updated'));
       window.dispatchEvent(new Event('practca_target_system_synced'));
       window.dispatchEvent(new Event('practca_weak_areas_updated'));
+      window.dispatchEvent(new CustomEvent(STUDY_PIPELINE_EVENT, { detail: { domain: 'all', level: caLevel, source: 'cloud_hydrate' } }));
     }
   } finally {
     isHydratingFromCloud = false;
@@ -549,10 +672,30 @@ export function registerAutoCloudSyncListeners(
   getUid: () => string | null | undefined,
   getLevel: () => CALevel
 ): () => void {
-  const triggerDebounced = () => {
+  const triggerDebounced = (ev?: Event) => {
+    const activeLevel = getLevel();
+    const evType = ev?.type || '';
+    if (!isHydratingFromCloud && evType && evType !== 'storage') {
+      if (evType === 'practca_clock_slots_update') {
+        const selectedDate = localStorage.getItem('practca_selected_clock_date') || undefined;
+        stampPipelineDomainUpdated('clock_slots', activeLevel, selectedDate);
+      } else if (evType === 'practca_target_system_synced') {
+        stampPipelineDomainUpdated('checkpoints', activeLevel);
+        stampPipelineDomainUpdated('tasks', activeLevel);
+      } else if (evType === 'practca_pomo_logs_update' || evType === 'practca_pomo_mode_change') {
+        stampPipelineDomainUpdated('focus_sessions', activeLevel);
+      } else if (
+        evType === 'practca_exam_date_updated' ||
+        evType === 'practca_subject_hourly_targets_updated' ||
+        evType === 'practca_course_preference_updated' ||
+        evType === 'practca_lmr_preference_updated'
+      ) {
+        stampPipelineDomainUpdated('preferences', activeLevel);
+      }
+    }
     const uid = getUid();
     if (!uid || !isRealAuthenticatedUser(uid)) return;
-    scheduleUserDataCloudSync(uid, getLevel(), 1200);
+    scheduleUserDataCloudSync(uid, activeLevel, 1200);
   };
 
   const handleVisibilityChange = () => {
@@ -564,8 +707,28 @@ export function registerAutoCloudSyncListeners(
     }
   };
 
+  const handleOnlineRecovery = () => {
+    const uid = getUid();
+    if (uid && isRealAuthenticatedUser(uid)) {
+      void hydrateAllUserDataFromFirestore(uid, getLevel());
+    }
+  };
+
+  const handleWindowFocusRefresh = () => {
+    const now = Date.now();
+    // Throttle cross-device cloud re-hydration on tab focus to once per 60 seconds (quota-safe)
+    if (now - lastFocusHydrateMs < 60000) return;
+    lastFocusHydrateMs = now;
+    const uid = getUid();
+    if (uid && isRealAuthenticatedUser(uid)) {
+      void hydrateAllUserDataFromFirestore(uid, getLevel());
+    }
+  };
+
   const eventNames = [
+    STUDY_PIPELINE_EVENT,
     'practca_pomo_logs_update',
+    'practca_pomo_mode_change',
     'practca_clock_slots_update',
     'practca_exam_date_updated',
     'practca_subject_hourly_targets_updated',
@@ -575,12 +738,15 @@ export function registerAutoCloudSyncListeners(
     'practca_course_preference_updated',
     'practca_target_system_synced',
     'practca_weak_areas_updated',
+    SPACED_RETENTION_UPDATED_EVENT,
     'practca_user_data_dirty',
     'storage',
   ];
 
   eventNames.forEach((ev) => window.addEventListener(ev, triggerDebounced));
   document.addEventListener('visibilitychange', handleVisibilityChange);
+  window.addEventListener('online', handleOnlineRecovery);
+  window.addEventListener('focus', handleWindowFocusRefresh);
 
   // Also periodically check dirty hash every 30s for keys written without custom events (hydration, video history)
   const intervalId = window.setInterval(() => {
@@ -597,6 +763,8 @@ export function registerAutoCloudSyncListeners(
     }
     eventNames.forEach((ev) => window.removeEventListener(ev, triggerDebounced));
     document.removeEventListener('visibilitychange', handleVisibilityChange);
+    window.removeEventListener('online', handleOnlineRecovery);
+    window.removeEventListener('focus', handleWindowFocusRefresh);
     window.clearInterval(intervalId);
   };
 }

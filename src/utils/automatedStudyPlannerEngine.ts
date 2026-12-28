@@ -826,252 +826,14 @@ function classifyDefaultChapterICAI(subjectId: SubjectId, chapterName: string): 
   // PAPER 4: DIRECT TAX LAWS & INTERNATIONAL TAXATION (100 Marks | Sec I, II, III)
   // =========================================================================
   if (subjectId === 'DT') {
-    // Section I(i) (20% - 23% | ~22 Marks): Comprehensive Computation of Income-Tax Liabilities
-    if (ch.includes('profits and gains')) {
-      return {
-        icaiSectionCode: 'Sec I(i)',
-        icaiSectionName: 'Computation of Total Income: Profits & Gains of Business or Profession (PGBP)',
-        icaiWeightageRange: '20% - 23%',
-        icaiWeightageMarks: 8,
-        abcCategory: 'A',
-        baseStudyMinutes: 350,
-        examFocusNote: 'Compulsory Q1 (14M) PGBP computation, Sec 32/35/36/37/40(a)/40A/43B(h) MSME & ICDS adjustments.'
-      };
-    }
-    if (ch.includes('various entities')) {
-      return {
-        icaiSectionCode: 'Sec I(i)',
-        icaiSectionName: 'Computation under Alternative Tax Regimes: Assessment of Various Entities',
-        icaiWeightageRange: '20% - 23%',
-        icaiWeightageMarks: 5,
-        abcCategory: 'A',
-        baseStudyMinutes: 240,
-        examFocusNote: 'Sec 115JB MAT vs Sec 115BAA/115BAB/115BAC/115BAD/115BAE, Partnership Sec 40(b)/9B/45(4), Buyback & Tonnage Tax.'
-      };
-    }
-    if (ch.includes('capital gains')) {
-      return {
-        icaiSectionCode: 'Sec I(i)',
-        icaiSectionName: 'Computation of Total Income: Capital Gains',
-        icaiWeightageRange: '20% - 23%',
-        icaiWeightageMarks: 3.5,
-        abcCategory: 'A',
-        baseStudyMinutes: 195,
-        examFocusNote: 'Sec 50B Slump Sale, Sec 45(4)/9B firm reconstitution, Sec 50C/43CA, Sec 112A/111A & Sec 54 exemptions.'
-      };
-    }
-    if (ch.includes('set off') || ch.includes('deductions from gross')) {
-      return {
-        icaiSectionCode: 'Sec I(i)',
-        icaiSectionName: 'Computation of Total Income: Set-Off of Losses & Chapter VI-A Deductions',
-        icaiWeightageRange: '20% - 23%',
-        icaiWeightageMarks: 1.5,
-        abcCategory: 'B',
-        baseStudyMinutes: 120,
-        examFocusNote: 'Sec 72A amalgamation losses, Sec 79 change in shareholding, Sec 80JJAA, Sec 80M & Sec 10AA SEZ.'
-      };
-    }
-    if (ch.includes('other sources')) {
-      return {
-        icaiSectionCode: 'Sec I(i)',
-        icaiSectionName: 'Computation of Total Income: Income from Other Sources',
-        icaiWeightageRange: '20% - 23%',
-        icaiWeightageMarks: 1,
-        abcCategory: 'C',
-        baseStudyMinutes: 90,
-        examFocusNote: 'Sec 56(2)(x) gifts/immovable property, Sec 2(22)(e) deemed dividend & Sec 56(2)(xii) specified unit sums.'
-      };
-    }
-    if (ch.includes('basic concepts') || ch.includes('do not form part') || ch.includes('other persons')) {
-      return {
-        icaiSectionCode: 'Sec I(i)',
-        icaiSectionName: 'Basic Concepts, Exempt Incomes & Clubbing of Income',
-        icaiWeightageRange: '20% - 23%',
-        icaiWeightageMarks: 0.5,
-        abcCategory: 'C',
-        baseStudyMinutes: 75,
-        examFocusNote: 'Surcharge & marginal relief, Sec 60–64 clubbing provisions & agricultural income integration.'
-      };
-    }
-
-    // Section I(ii), (iii), (iv) (20% - 22% | ~21 Marks): Special Entities, Anti-Avoidance & Digital Transactions
-    if (ch.includes('trusts')) {
-      return {
-        icaiSectionCode: 'Sec I(ii)',
-        icaiSectionName: 'Special Entities: Trusts & Institutions, Political Parties, Securitisation Trusts, REIT/InvIT/AIF',
-        icaiWeightageRange: '20% - 22%',
-        icaiWeightageMarks: 8.5,
-        abcCategory: 'A',
-        baseStudyMinutes: 270,
-        examFocusNote: 'Sec 11–13 Charitable Trusts (85% application, corpus/loan rules), Sec 115TD Exit Tax & REIT/InvIT/AIF pass-through.'
-      };
-    }
-    if (ch.includes('tax planning')) {
-      return {
-        icaiSectionCode: 'Sec I(iii)',
-        icaiSectionName: 'Anti-Avoidance Provisions: Tax Planning, Tax Avoidance & GAAR',
-        icaiWeightageRange: '20% - 22%',
-        icaiWeightageMarks: 6.5,
-        abcCategory: 'A',
-        baseStudyMinutes: 210,
-        examFocusNote: 'Chapter X-A GAAR (Sec 95–102 Impermissible Avoidance Arrangement), Sec 94 dividend/bonus stripping & thin cap.'
-      };
-    }
-    if (ch.includes('digital transactions')) {
-      return {
-        icaiSectionCode: 'Sec I(iv)',
-        icaiSectionName: 'Taxation of Digital Transactions (VDA Sec 115BBH/194S, Equalisation Levy & E-Commerce)',
-        icaiWeightageRange: '20% - 22%',
-        icaiWeightageMarks: 6,
-        abcCategory: 'A',
-        baseStudyMinutes: 190,
-        examFocusNote: 'Sec 115BBH Virtual Digital Assets (30% tax, no set-off), Sec 194S TDS, Sec 194-O E-commerce & Equalisation Levy.'
-      };
-    }
-
-    // Section II (20% - 30% | ~25 Marks): Tax Administration and Appellate Mechanism
-    if (ch.includes('deduction, collection')) {
-      return {
-        icaiSectionCode: 'Sec II',
-        icaiSectionName: 'Tax Administration: Deduction, Collection and Recovery of Tax (TDS & TCS)',
-        icaiWeightageRange: '20% - 30%',
-        icaiWeightageMarks: 7,
-        abcCategory: 'A',
-        baseStudyMinutes: 260,
-        examFocusNote: 'Sec 194C/194H/194I/194J/194N/194-O/194Q/194R/194S/194BA, Sec 195 NR TDS & Sec 206C(1G)/(1H) TCS.'
-      };
-    }
-    if (ch.includes('assessment procedure')) {
-      return {
-        icaiSectionCode: 'Sec II',
-        icaiSectionName: 'Tax Administration: Return Filing & Assessment Procedure',
-        icaiWeightageRange: '20% - 30%',
-        icaiWeightageMarks: 4.5,
-        abcCategory: 'B',
-        baseStudyMinutes: 190,
-        examFocusNote: 'Sec 139(8A) Updated Return, Sec 143(3)/144B Faceless Assessment, Sec 147/148/148A Reassessment & Search Block Assessment.'
-      };
-    }
-    if (ch.includes('unethical')) {
-      return {
-        icaiSectionCode: 'Sec II',
-        icaiSectionName: 'Tax Administration: Penalties, Offences, Prosecution & Black Money Act',
-        icaiWeightageRange: '20% - 30%',
-        icaiWeightageMarks: 3.5,
-        abcCategory: 'B',
-        baseStudyMinutes: 155,
-        examFocusNote: 'Sec 270A under-reporting vs misreporting, Sec 270AA immunity, Sec 269SS/269ST/269T & Black Money Act.'
-      };
-    }
-    if (ch.includes('appeals')) {
-      return {
-        icaiSectionCode: 'Sec II',
-        icaiSectionName: 'Appellate Mechanism: Appeals and Revision',
-        icaiWeightageRange: '20% - 30%',
-        icaiWeightageMarks: 3,
-        abcCategory: 'B',
-        baseStudyMinutes: 145,
-        examFocusNote: 'JCIT(A)/CIT(A), ITAT powers & rectification u/s 254(2), High Court/Supreme Court & Sec 263/264 Revision.'
-      };
-    }
-    if (ch.includes('tax audit')) {
-      return {
-        icaiSectionCode: 'Sec II',
-        icaiSectionName: 'Tax Audit (Sec 44AB / Form 3CD) and Ethical Compliances',
-        icaiWeightageRange: '20% - 30%',
-        icaiWeightageMarks: 3,
-        abcCategory: 'B',
-        baseStudyMinutes: 145,
-        examFocusNote: 'Sec 44AB threshold limits (1 Cr / 10 Cr), Form 3CD critical reporting clauses & ethical responsibility.'
-      };
-    }
-    if (ch.includes('dispute')) {
-      return {
-        icaiSectionCode: 'Sec II',
-        icaiSectionName: 'Appellate Mechanism: Dispute Resolution Committee (Sec 245MA)',
-        icaiWeightageRange: '20% - 30%',
-        icaiWeightageMarks: 2,
-        abcCategory: 'B',
-        baseStudyMinutes: 115,
-        examFocusNote: 'DRC eligibility conditions (returned income <= 50L, variation <= 10L), disqualifications & penalty waiver.'
-      };
-    }
-    if (ch.includes('authorities') || ch.includes('miscellaneous')) {
-      return {
-        icaiSectionCode: 'Sec II',
-        icaiSectionName: 'Tax Administration: Income Tax Authorities (Search & Seizure) & Misc Provisions',
-        icaiWeightageRange: '20% - 30%',
-        icaiWeightageMarks: 1,
-        abcCategory: 'C',
-        baseStudyMinutes: 85,
-        examFocusNote: 'Sec 132 Search & Seizure powers, Sec 133A Survey, Sec 281B provisional attachment & Sec 282 service of notice.'
-      };
-    }
-
-    // Section III (30% - 35% | ~32 Marks): International Taxation
-    if (ch.includes('transfer pricing')) {
-      return {
-        icaiSectionCode: 'Sec III',
-        icaiSectionName: 'International Taxation: Transfer Pricing & Anti-Avoidance',
-        icaiWeightageRange: '30% - 35%',
-        icaiWeightageMarks: 9,
-        abcCategory: 'A',
-        baseStudyMinutes: 320,
-        examFocusNote: 'Sec 92A Associated Enterprises, 6 ALP Methods, Range Concept, APA, Safe Harbour, Sec 92CE Secondary Adj & Sec 94B.'
-      };
-    }
-    if (ch.includes('non resident')) {
-      return {
-        icaiSectionCode: 'Sec III',
-        icaiSectionName: 'International Taxation: Non-Resident Taxation',
-        icaiWeightageRange: '30% - 35%',
-        icaiWeightageMarks: 9,
-        abcCategory: 'A',
-        baseStudyMinutes: 320,
-        examFocusNote: 'Sec 6(1A)/POEM, Sec 9(1)(i)–(vii) Business Connection/Royalty/FTS, Sec 44B–44BBB Presumptive NR, Sec 115A & Chapter XII-A.'
-      };
-    }
-    if (ch.includes('double taxation')) {
-      return {
-        icaiSectionCode: 'Sec III',
-        icaiSectionName: 'International Taxation: Double Taxation Relief (Sec 90, 90A, 91)',
-        icaiWeightageRange: '30% - 35%',
-        icaiWeightageMarks: 4.5,
-        abcCategory: 'B',
-        baseStudyMinutes: 180,
-        examFocusNote: 'Bilateral relief u/s 90, Unilateral relief u/s 91, Rule 128 Foreign Tax Credit & TRC/Form 10F.'
-      };
-    }
-    if (ch.includes('advance rulings')) {
-      return {
-        icaiSectionCode: 'Sec III',
-        icaiSectionName: 'International Taxation: Advance Rulings (Board for Advance Rulings)',
-        icaiWeightageRange: '30% - 35%',
-        icaiWeightageMarks: 2.5,
-        abcCategory: 'B',
-        baseStudyMinutes: 120,
-        examFocusNote: 'BAR applicant categories u/s 245N, rejection bars u/s 245R(2) & High Court appeal u/s 245W.'
-      };
-    }
-    if (ch.includes('model tax') || ch.includes('beps') || ch.includes('interpretation of tax treaties')) {
-      return {
-        icaiSectionCode: 'Sec III',
-        icaiSectionName: 'International Taxation: Tax Treaties, OECD/UN Models & BEPS Action Plans',
-        icaiWeightageRange: '30% - 35%',
-        icaiWeightageMarks: 2,
-        abcCategory: 'B',
-        baseStudyMinutes: 115,
-        examFocusNote: 'OECD vs UN Model Articles 4/5/7/12/13, Vienna Convention, MLI PPT/LOB & BEPS Pillar 1 & Pillar 2 GloBE.'
-      };
-    }
     return {
-      icaiSectionCode: 'Sec III',
-      icaiSectionName: 'International Taxation: Latest Developments in International Taxation',
-      icaiWeightageRange: '30% - 35%',
-      icaiWeightageMarks: 1,
-      abcCategory: 'C',
-      baseStudyMinutes: 85,
-      examFocusNote: 'Pillar One Amount A/B, Pillar Two 15% Global Minimum Tax (IIR, UTPR, QDMTT) & Subject to Tax Rule (STTR).'
+      icaiSectionCode: 'Pending Update',
+      icaiSectionName: 'Direct Tax Laws & International Taxation (New Income-tax Act Pending)',
+      icaiWeightageRange: 'TBD',
+      icaiWeightageMarks: 0,
+      abcCategory: 'B',
+      baseStudyMinutes: 120,
+      examFocusNote: 'Direct Taxation syllabus and study content have been cleared pending updates under the new Income-tax Act.'
     };
   }
 
@@ -1439,25 +1201,25 @@ function classifyDefaultChapterICAI(subjectId: SubjectId, chapterName: string): 
   }
 
   if (subjectId === 'Tax') {
-    if (ch.includes('profits and gains') || ch.includes('total income') || ch.includes('salaries') || ch.includes('capital gains') || ch.includes('input tax credit') || ch.includes('value of supply')) {
+    if (ch.includes('input tax credit') || ch.includes('value of supply') || ch.includes('supply under gst') || ch.includes('charge of gst')) {
       return {
-        icaiSectionCode: 'Sec A & B Core',
-        icaiSectionName: 'Core Income Tax Heads, Total Income (Sec 115BAC) & GST ITC/Valuation',
+        icaiSectionCode: 'Sec B Core',
+        icaiSectionName: 'GST Supply, Charge, Valuation & Input Tax Credit (ITC)',
         icaiWeightageRange: '55% - 65%',
         icaiWeightageMarks: 9,
         abcCategory: 'A',
         baseStudyMinutes: 240,
-        examFocusNote: 'Default regime u/s 115BAC vs old regime, PGBP/Salary/Capital Gains & GST ITC blocked credits/tax liability.'
+        examFocusNote: 'GST Supply u/s 7, Charge & RCM, Valuation u/s 15, and Input Tax Credit Sec 16/17(5) blocked credits.'
       };
     }
     return {
-      icaiSectionCode: 'Sec A & B Allied',
-      icaiSectionName: 'Residential Status, Deductions, TDS/TCS, GST Supply, Registration & Returns',
+      icaiSectionCode: 'Sec B Allied',
+      icaiSectionName: 'GST Exemptions, Time & Place of Supply, Registration & Returns',
       icaiWeightageRange: '35% - 45%',
       icaiWeightageMarks: 5,
       abcCategory: 'B',
       baseStudyMinutes: 150,
-      examFocusNote: 'House property, clubbing/set-off, Chapter VI-A, TDS/Advance Tax & GST Time/Place of Supply, Registration & E-Invoicing.'
+      examFocusNote: 'GST Time & Place of Supply, Exemptions, Registration u/s 22-24, Tax Invoice, E-Way Bill & Returns.'
     };
   }
 

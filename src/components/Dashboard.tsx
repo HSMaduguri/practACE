@@ -53,7 +53,7 @@ import {
 import { formatStaticDuration } from '../utils/timeFormat';
 import { syncTaskCompletionAcrossAllLinks, normalizeKey } from '../utils/taskCompletionSync';
 import { SUBJECTS_METADATA, CHAPTER_SUMMARIES } from '../data/syllabus';
-import { SUBJECT_CHAPTERS } from './RevisionPlanner';
+import { SUBJECT_CHAPTERS } from '../utils/revisionPlannerHelpers';
 import { User, db } from '../lib/supabase';
 import { doc, setDoc } from '../lib/supabaseStore';
 import BrandMark from './BrandMark';
@@ -80,6 +80,7 @@ import {
 } from 'recharts';
 import { ConfettiOverlay } from './ConfettiOverlay';
 import { autoCompleteFinalExamMilestonesAfter5PM } from '../utils/taskCompletionSync';
+import SpacedRetentionHub from './SpacedRetentionHub';
 
 interface DashboardProps {
   practiceAttempts: PracticeAttempt[];
@@ -104,6 +105,7 @@ interface DashboardProps {
     chapterName: string,
     relevance: 'Final Revision'
   ) => void;
+  onOpenPracticeForSubject?: (subjectId: SubjectId) => void;
 }
 
 const CustomTooltip = ({ active, payload }: any) => {
@@ -613,7 +615,8 @@ export default function Dashboard({
   pendingPeersCount = 0,
   sleepSessions = [],
   examDate,
-  onStartQuickStudy
+  onStartQuickStudy,
+  onOpenPracticeForSubject
 }: DashboardProps) {
   const caLevel = useCALevel();
   const coursePreference = useCoursePreference(caLevel);
@@ -2546,6 +2549,40 @@ export default function Dashboard({
               </motion.div>
             </div>
           </div>
+
+          {/* Closed-Loop Weak-Area & Spaced-Retention Hub */}
+          <motion.div variants={itemVariants}>
+            <SpacedRetentionHub
+              caLevel={caLevel}
+              subjectIds={levelSubjectIds}
+              variant="full"
+              onStartStudyFocus={
+                onStartQuickStudy
+                  ? (subId, chapterName, durationMinutes) =>
+                      onStartQuickStudy(
+                        subId,
+                        `Spaced Recall: ${chapterName}`,
+                        durationMinutes || 30,
+                        chapterName,
+                        'Final Revision'
+                      )
+                  : undefined
+              }
+              onOpenPracticeSubject={(subId) => {
+                if (onOpenPracticeForSubject) {
+                  onOpenPracticeForSubject(subId);
+                } else {
+                  setView?.('practice');
+                }
+              }}
+              onOpenDailyPlanner={() => {
+                try {
+                  sessionStorage.setItem('practca_planner_initial_view', 'daily');
+                } catch {}
+                setView?.('tasks');
+              }}
+            />
+          </motion.div>
 
           {/* Row 4: Subject Study Hours & Target Progress (Read-Only Presentation) */}
           <motion.div

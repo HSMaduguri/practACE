@@ -3,29 +3,48 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import Header from './components/Header';
 import BrandMark from './components/BrandMark';
 import BrandFooter, { AppViewKey, VIEW_TO_PATH, PATH_TO_VIEW, VIEW_TITLES } from './components/BrandFooter';
-import Dashboard from './components/Dashboard';
-import SubjectView from './components/SubjectView';
-import TasksPlanner from './components/TasksPlanner';
-import RevisionPlanner, {
+import {
   SUBJECT_CHAPTERS,
   resolveLatestLogCompletionDate,
   computeSubjectMilestoneRevisionCount,
   getSubjectDynamicRevKeys
-} from './components/RevisionPlanner';
+} from './utils/revisionPlannerHelpers';
 import { deleteLinkedLogEverywhere, deduplicateSessionLogs, syncStudySessionToRevisionPlanner } from './utils/logSyncEngine';
-import PastPapersView from './components/PastPapersView';
-import PracticeArenaView from './components/PracticeArenaView';
-import RevisionReferencesView from './components/RevisionReferencesView';
 import PractAceLibraryHeader from './components/PractAceLibraryHeader';
 import { StudyVaultTabId } from './components/StudyVaultInterconnectBar';
-import UniversalSearch from './components/UniversalSearch';
 import FinalExamDatesModal, { loadStoredSubjectExamDates, addDaysToDateStr } from './components/FinalExamDatesModal';
 import { AttractiveDatePicker } from './components/AttractiveDateTimePickers';
+
+const Dashboard = lazy(() => import('./components/Dashboard'));
+const SubjectView = lazy(() => import('./components/SubjectView'));
+const TasksPlanner = lazy(() => import('./components/TasksPlanner'));
+const RevisionPlanner = lazy(() => import('./components/RevisionPlanner'));
+const PastPapersView = lazy(() => import('./components/PastPapersView'));
+const PracticeArenaView = lazy(() => import('./components/PracticeArenaView'));
+const RevisionReferencesView = lazy(() => import('./components/RevisionReferencesView'));
+const UniversalSearch = lazy(() => import('./components/UniversalSearch'));
+const ProfileView = lazy(() => import('./components/ProfileView'));
+const HomeView = lazy(() => import('./components/HomeView'));
+const StudyPeersView = lazy(() => import('./components/StudyPeersView'));
+const MentalWellbeingView = lazy(() => import('./components/MentalWellbeingView'));
+const DigitalPomodora = lazy(() => import('./components/DigitalPomodora'));
+
+const RouteViewFallback: React.FC = () => (
+  <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-4 animate-pulse" aria-label="Loading view">
+    <div className="h-8 w-56 rounded-xl bg-slate-200 dark:bg-slate-800/80" />
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="h-32 rounded-2xl bg-slate-200/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800" />
+      <div className="h-32 rounded-2xl bg-slate-200/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800" />
+      <div className="h-32 rounded-2xl bg-slate-200/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800" />
+    </div>
+    <div className="h-64 rounded-2xl bg-slate-200/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800" />
+  </div>
+);
 import { 
   BarChart3, 
   BookOpen, 
@@ -65,8 +84,6 @@ import {
 } from 'lucide-react';
 import ShareStudyProgressModal from './components/ShareStudyProgressModal';
 import { SubjectId, PracticeAttempt, BookmarkedSection, BookmarkedQuestion, FocusSession, RevisionCycleKey, ScheduledPracticeSessionRecord } from './types';
-import ProfileView from './components/ProfileView';
-import HomeView from './components/HomeView';
 import CourseLevelOnboardingModal from './components/CourseLevelOnboardingModal';
 import ScheduledPracticeQuestionModal from './components/ScheduledPracticeQuestionModal';
 import TimedPracticeNotificationModal from './components/TimedPracticeNotificationModal';
@@ -78,12 +95,10 @@ import {
   dismissTimedPracticeNotification,
   loadUserPracticeTimePreference
 } from './utils/scheduledPracticeWorkflow';
-import StudyPeersView from './components/StudyPeersView';
-import MentalWellbeingView from './components/MentalWellbeingView';
-import DigitalPomodora from './components/DigitalPomodora';
 import StudyPictureInPicture from './components/StudyPictureInPicture';
 import { RestSelectionModal } from './components/RestSelectionModal';
 import { PowerNapAlarmModal } from './components/PowerNapAlarmModal';
+import { GlobalSmartBreakController } from './components/GlobalSmartBreakController';
 import { ModalPortal } from './components/ModalPortal';
 import { ConfettiOverlay, triggerFinalRevisionConfetti } from './components/ConfettiOverlay';
 import {
@@ -4284,80 +4299,45 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Navigation Grouped Links */}
+              {/* Navigation Grouped Links — Unified Plan -> Execute -> Review Workflow */}
               <nav className="flex-1 overflow-y-auto px-3 py-3.5 space-y-4 scrollbar-none">
-                {/* Group 1: Prep & Grind */}
+                {/* Stage 1 & 2: Daily Study Workflow (Plan -> Study Room -> Review) */}
                 <div>
                   <div className="px-2.5 mb-1.5">
                     <span className="text-[10.5px] uppercase font-mono font-black text-sky-300 tracking-widest block">
-                      Prep &amp; Focus
+                      Study Workflow
                     </span>
                   </div>
 
                   <div className="space-y-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setView('dashboard');
-                        setIsNavOverlayOpen(false);
-                      }}
-                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-black tracking-tight transition-all duration-150 cursor-pointer border ${
-                        currentView === 'dashboard'
-                          ? 'bg-gradient-to-r from-sky-500/32 via-[#203a5a] to-[#192f4a] text-white border-sky-300/95 shadow-md shadow-sky-500/20 ring-1 ring-sky-300/50'
-                          : 'bg-gradient-to-r from-sky-500/18 via-[#182e49] to-[#14273e] border-sky-400/55 text-white hover:from-sky-500/28 hover:via-[#1f3a5c] hover:border-sky-300/85 shadow-sm'
-                      }`}
-                      title="Dashboard"
-                    >
-                      <span className="h-7 w-7 rounded-lg bg-sky-500/25 border border-sky-300/55 flex items-center justify-center shrink-0 shadow-xs">
-                        <BarChart3 className="h-4 w-4 text-sky-200 shrink-0" />
-                      </span>
-                      <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
-                        Dashboard
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setView('revision');
-                        setIsNavOverlayOpen(false);
-                      }}
-                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-black tracking-tight transition-all duration-150 cursor-pointer border ${
-                        currentView === 'revision'
-                          ? 'bg-gradient-to-r from-cyan-500/32 via-[#203a5a] to-[#192f4a] text-white border-cyan-300/95 shadow-md shadow-cyan-500/20 ring-1 ring-cyan-300/50'
-                          : 'bg-gradient-to-r from-cyan-500/18 via-[#182e49] to-[#14273e] border-cyan-400/55 text-white hover:from-cyan-500/28 hover:via-[#1f3a5c] hover:border-cyan-300/85 shadow-sm'
-                      }`}
-                      title="Revision Report"
-                    >
-                      <span className="h-7 w-7 rounded-lg bg-cyan-500/25 border border-cyan-300/55 flex items-center justify-center shrink-0 shadow-xs">
-                        <Calendar className="h-4 w-4 text-cyan-200 shrink-0" />
-                      </span>
-                      <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
-                        Revision Report
-                      </span>
-                    </button>
-
+                    {/* 1. Plan */}
                     <button
                       type="button"
                       onClick={() => {
                         setView('tasks');
                         setIsNavOverlayOpen(false);
                       }}
-                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-black tracking-tight transition-all duration-150 cursor-pointer border ${
+                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 cursor-pointer border ${
                         currentView === 'tasks'
                           ? 'bg-gradient-to-r from-emerald-500/32 via-[#203a5a] to-[#192f4a] text-white border-emerald-300/95 shadow-md shadow-emerald-500/20 ring-1 ring-emerald-300/50'
                           : 'bg-gradient-to-r from-emerald-500/18 via-[#182e49] to-[#14273e] border-emerald-400/55 text-white hover:from-emerald-500/28 hover:via-[#1f3a5c] hover:border-emerald-300/85 shadow-sm'
                       }`}
-                      title="Study Planner"
+                      title="Study Planner — Checkpoints, Daily Planner & Read-Only Weekly Report"
                     >
                       <span className="h-7 w-7 rounded-lg bg-emerald-500/25 border border-emerald-300/55 flex items-center justify-center shrink-0 shadow-xs">
                         <ListTodo className="h-4 w-4 text-emerald-200 shrink-0" />
                       </span>
-                      <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
-                        Study Planner
-                      </span>
+                      <div className="min-w-0">
+                        <span className="font-display text-[14px] font-black tracking-tight text-white block leading-tight truncate">
+                          01. Study Planner
+                        </span>
+                        <span className="text-[10px] font-medium text-emerald-200/85 block leading-tight truncate">
+                          Checkpoints · Daily · Weekly Report
+                        </span>
+                      </div>
                     </button>
 
+                    {/* 2. Execute */}
                     <button
                       type="button"
                       id="nav-pomodora-button"
@@ -4365,19 +4345,76 @@ export default function App() {
                         setView('pomodora');
                         setIsNavOverlayOpen(false);
                       }}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[14px] font-black tracking-tight transition-all duration-150 cursor-pointer border ${
+                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 cursor-pointer border ${
                         currentView === 'pomodora'
                           ? 'bg-gradient-to-r from-amber-500/32 via-[#203a5a] to-[#192f4a] text-white border-amber-300/95 shadow-md shadow-amber-500/20 ring-1 ring-amber-300/50'
                           : 'bg-gradient-to-r from-amber-500/18 via-[#182e49] to-[#14273e] border-amber-400/55 text-white hover:from-amber-500/28 hover:via-[#1f3a5c] hover:border-amber-300/85 shadow-sm'
                       }`}
-                      title="Focus Timer"
+                      title="Study Room — Live Focus Timer, 24-Hour Clock & Daily Targets"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="h-7 w-7 rounded-lg bg-amber-500/25 border border-amber-300/55 flex items-center justify-center shrink-0 shadow-xs">
-                          <Clock className="h-4 w-4 text-amber-200 shrink-0" />
+                      <span className="h-7 w-7 rounded-lg bg-amber-500/25 border border-amber-300/55 flex items-center justify-center shrink-0 shadow-xs">
+                        <Clock className="h-4 w-4 text-amber-200 shrink-0" />
+                      </span>
+                      <div className="min-w-0">
+                        <span className="font-display text-[14px] font-black tracking-tight text-white block leading-tight truncate">
+                          02. Study Room
                         </span>
-                        <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
-                          Focus Timer
+                        <span className="text-[10px] font-medium text-amber-200/85 block leading-tight truncate">
+                          Focus Timer · 24h Clock · Targets
+                        </span>
+                      </div>
+                    </button>
+
+                    {/* 3. Review — Dashboard */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setView('dashboard');
+                        setIsNavOverlayOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 cursor-pointer border ${
+                        currentView === 'dashboard'
+                          ? 'bg-gradient-to-r from-sky-500/32 via-[#203a5a] to-[#192f4a] text-white border-sky-300/95 shadow-md shadow-sky-500/20 ring-1 ring-sky-300/50'
+                          : 'bg-gradient-to-r from-sky-500/18 via-[#182e49] to-[#14273e] border-sky-400/55 text-white hover:from-sky-500/28 hover:via-[#1f3a5c] hover:border-sky-300/85 shadow-sm'
+                      }`}
+                      title="Dashboard — Analytics, Pace Charts & Study Trends"
+                    >
+                      <span className="h-7 w-7 rounded-lg bg-sky-500/25 border border-sky-300/55 flex items-center justify-center shrink-0 shadow-xs">
+                        <BarChart3 className="h-4 w-4 text-sky-200 shrink-0" />
+                      </span>
+                      <div className="min-w-0">
+                        <span className="font-display text-[14px] font-black tracking-tight text-white block leading-tight truncate">
+                          03. Dashboard
+                        </span>
+                        <span className="text-[10px] font-medium text-sky-200/85 block leading-tight truncate">
+                          Analytics · Pace &amp; Consistency
+                        </span>
+                      </div>
+                    </button>
+
+                    {/* 4. Review — Revision Report */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setView('revision');
+                        setIsNavOverlayOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 cursor-pointer border ${
+                        currentView === 'revision'
+                          ? 'bg-gradient-to-r from-cyan-500/32 via-[#203a5a] to-[#192f4a] text-white border-cyan-300/95 shadow-md shadow-cyan-500/20 ring-1 ring-cyan-300/50'
+                          : 'bg-gradient-to-r from-cyan-500/18 via-[#182e49] to-[#14273e] border-cyan-400/55 text-white hover:from-cyan-500/28 hover:via-[#1f3a5c] hover:border-cyan-300/85 shadow-sm'
+                      }`}
+                      title="Revision Report — Subject Matrix & Cumulative Hours"
+                    >
+                      <span className="h-7 w-7 rounded-lg bg-cyan-500/25 border border-cyan-300/55 flex items-center justify-center shrink-0 shadow-xs">
+                        <Calendar className="h-4 w-4 text-cyan-200 shrink-0" />
+                      </span>
+                      <div className="min-w-0">
+                        <span className="font-display text-[14px] font-black tracking-tight text-white block leading-tight truncate">
+                          04. Revision Report
+                        </span>
+                        <span className="text-[10px] font-medium text-cyan-200/85 block leading-tight truncate">
+                          Syllabus Coverage · Logged Hours
                         </span>
                       </div>
                     </button>
@@ -5007,6 +5044,7 @@ export default function App() {
           className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden bg-cav-bg transition-colors relative flex flex-col justify-between pb-20 md:pb-0"
         >
           <div className="flex-1 min-w-0 w-full max-w-full">
+          <Suspense fallback={<RouteViewFallback />}>
           {currentView === 'home' ? (
             <div key="view-home" className="w-full overflow-x-hidden">
               <HomeView
@@ -5075,6 +5113,10 @@ export default function App() {
                 pendingPeersCount={pendingPeersCount}
                 sleepSessions={sleepSessions}
                 examDate={examDate}
+                onOpenPracticeForSubject={(subId) => {
+                  syncLibrarySubject(subId);
+                  setView('practice');
+                }}
                 onStartQuickStudy={(subjectCode, title, durationMinutes, chapterName, relevance) => {
                   const todayStr = new Date().toISOString().split('T')[0];
                   const newTask = {
@@ -5258,6 +5300,8 @@ export default function App() {
                 onCompleteLinkedTask={handleCompleteLinkedTask}
                 onGoToClock={() => setView('pomodora')}
                 onGoToRevisionReport={() => setView('revision')}
+                focusSessions={focusSessions}
+                dailyGoalMinutes={dailyGoalMinutes}
               />
             ) : currentView === 'pomodora' ? (
               <DigitalPomodora
@@ -5447,6 +5491,7 @@ export default function App() {
             )}
           </div>
           )}
+          </Suspense>
           </div>
 
           <div className="w-full">
@@ -5491,9 +5536,9 @@ export default function App() {
           <div className="grid grid-cols-5 gap-1 max-w-lg mx-auto">
             {[
               { id: 'home' as const, label: 'Home', icon: Home },
-              { id: 'dashboard' as const, label: 'Dashboard', icon: BarChart3 },
-              { id: 'practice' as const, label: 'Practice', icon: Target },
               { id: 'tasks' as const, label: 'Planner', icon: ListTodo },
+              { id: 'pomodora' as const, label: 'Study Room', icon: Clock },
+              { id: 'dashboard' as const, label: 'Dashboard', icon: BarChart3 },
               { id: 'menu' as const, label: 'More', icon: Menu },
             ].map((item) => {
               const Icon = item.icon;
@@ -5531,11 +5576,15 @@ export default function App() {
         </nav>
       </div>
 
-      <UniversalSearch 
-        isOpen={isSearchOpen}
-        onClose={() => setIsSearchOpen(false)}
-        onNavigate={handleSearchNavigate}
-      />
+      {isSearchOpen && (
+        <Suspense fallback={null}>
+          <UniversalSearch
+            isOpen={isSearchOpen}
+            onClose={() => setIsSearchOpen(false)}
+            onNavigate={handleSearchNavigate}
+          />
+        </Suspense>
+      )}
 
       {/* EXAM COUNTDOWN SELECTOR MODAL */}
       {showExamModal && (
@@ -6398,6 +6447,29 @@ export default function App() {
         powerNapTargetMins={powerNapTargetMins}
         onWakeUpAndLog={handleStopPowerNap}
         onSnooze={handleSnoozePowerNap}
+      />
+
+      {/* Gen 2 Global Smart Break Reminder (triggers over any open page after threshold study mins) */}
+      <GlobalSmartBreakController
+        activePomoMode={activePomoMode}
+        focusSessions={focusSessions}
+        activeFocusTask={activeFocusTask}
+        onCommitStudySession={async (sessionData) => {
+          await handleAllocateSession(sessionData);
+        }}
+        onTimerModeTransitioned={(nextMode, meta) => {
+          setPomoPausedState(null);
+          setActivePomoMode(nextMode);
+          setActivePomoSeconds(0);
+          if (nextMode === 'break' && meta?.breakTargetMins) {
+            setActivePomoBreakTargetMins(meta.breakTargetMins);
+            setActivePomoRoutineName('');
+          } else if (nextMode === 'routine' && meta?.routineName) {
+            setActivePomoRoutineName(meta.routineName);
+          } else {
+            setActivePomoRoutineName('');
+          }
+        }}
       />
 
       <ShareStudyProgressModal
