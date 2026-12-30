@@ -240,7 +240,7 @@ export const SmartBreakReminderModal: React.FC<SmartBreakReminderModalProps> = (
                   <div
                     role="tablist"
                     aria-label="Study continuation duration"
-                    className="grid grid-cols-4 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                    className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
                   >
                     {SMART_BREAK_CONTINUE_TABS.map((mins) => {
                       const isSelected = selectedContinueMins === mins;
@@ -346,7 +346,7 @@ export const SmartBreakReminderModal: React.FC<SmartBreakReminderModalProps> = (
                   {/* Desk Break Sub-Mode Panel */}
                   {switchModeTab === 'break' && (
                     <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-3">
-                      <div className="grid grid-cols-5 gap-1.5">
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
                         {SMART_BREAK_DESK_BREAK_PRESETS.map((mins) => {
                           const isSelected =
                             customBreakInput.trim() === '' && selectedBreakMins === mins;

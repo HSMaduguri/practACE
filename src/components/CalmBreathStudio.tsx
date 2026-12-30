@@ -810,8 +810,8 @@ export const CalmBreathStudio: React.FC<CalmBreathStudioProps> = ({
         <div className="fixed inset-0 z-[130] bg-[#050b14]/98 backdrop-blur-2xl flex flex-col justify-between p-4 sm:p-8 overflow-y-auto animate-fadeIn">
           {/* Ambient Background Glows */}
           <div className="pointer-events-none fixed inset-0 overflow-hidden">
-            <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] h-[480px] bg-teal-500/10 rounded-full blur-[130px]" />
-            <div className="absolute bottom-1/4 left-1/3 w-[380px] h-[380px] bg-violet-500/10 rounded-full blur-[120px]" />
+            <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(480px,90vw)] h-[min(480px,90vw)] bg-teal-500/10 rounded-full blur-[130px]" />
+            <div className="absolute bottom-1/4 left-1/3 w-[min(380px,80vw)] h-[min(380px,80vw)] bg-violet-500/10 rounded-full blur-[120px]" />
           </div>
 
           {/* Zen Top Bar */}

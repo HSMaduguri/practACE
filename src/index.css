@@ -85,10 +85,13 @@ body,
   text-rendering: optimizeLegibility;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  width: 100%;
   max-width: 100%;
   overflow-x: hidden;
+  overflow-x: clip;
   overscroll-behavior-x: none;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -4808,6 +4811,55 @@ pre {
 
 /* Mobile & Small-Screen Display Fit (< 768px) */
 @media (max-width: 767px) {
+  /* Zero horizontal overflow guarantee across every page while preserving inner horizontal table/formula scrollers */
+  #app-main-viewport {
+    max-width: 100vw;
+    overflow-x: clip;
+    padding-bottom: calc(4.6rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  #app-main-viewport > div,
+  #app-main-viewport section,
+  #app-main-viewport article {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  /* Constrain embedded media, SVGs, canvases, and code blocks to viewport width */
+  #app-main-viewport img,
+  #app-main-viewport video,
+  #app-main-viewport canvas,
+  #app-main-viewport iframe,
+  #app-main-viewport svg {
+    max-width: 100%;
+  }
+
+  #app-main-viewport pre {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  /* Prevent unbreakable statutory strings, formulas, or URLs from pushing cards past 100vw */
+  #app-main-viewport h1,
+  #app-main-viewport h2,
+  #app-main-viewport h3,
+  #app-main-viewport h4,
+  #app-main-viewport p,
+  #app-main-viewport li {
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+
+  /* Recharts responsive charts & tooltips never bleed off mobile screens */
+  .recharts-wrapper,
+  .recharts-responsive-container {
+    max-width: 100% !important;
+  }
+
+  .recharts-tooltip-wrapper {
+    max-width: calc(100vw - 24px) !important;
+  }
+
   /* Stack 2-column statutory citation tables cleanly on narrow phones */
   .statutory-matrix-table thead {
     display: none;
@@ -4835,11 +4887,6 @@ pre {
   .statutory-matrix-col-content {
     width: 100% !important;
     padding: 4px 12px 10px !important;
-  }
-
-  /* Keep main scroll region cleared above bottom navigation + safe-area home bar */
-  #app-main-viewport {
-    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
   }
 }
 

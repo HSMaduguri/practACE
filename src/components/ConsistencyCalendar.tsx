@@ -518,21 +518,21 @@ export default function ConsistencyCalendar({
               onChange={(e) => setTempGoalMinutes(parseInt(e.target.value, 10))}
               className="w-full h-2 rounded-lg bg-slate-800 appearance-none cursor-pointer accent-amber-400"
             />
-            <div className="flex justify-between text-[10px] font-mono text-slate-500">
+            <div className="flex justify-between gap-1 text-[9px] sm:text-[10px] font-mono text-slate-500">
               <span>30m (Quick)</span>
-              <span>2h (Standard)</span>
-              <span>4h (CA Finals)</span>
-              <span>8h (Intensive)</span>
+              <span>2h (Std)</span>
+              <span>4h (Finals)</span>
+              <span>8h (Max)</span>
             </div>
 
             {/* Preset buttons */}
-            <div className="grid grid-cols-4 gap-2 pt-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
               {[60, 120, 180, 240].map(mins => (
                 <button
                   key={mins}
                   type="button"
                   onClick={() => setTempGoalMinutes(mins)}
-                  className={`py-1.5 px-2 rounded-xl text-xs font-mono font-bold transition border cursor-pointer ${
+                  className={`min-h-[40px] sm:min-h-0 py-1.5 px-2 rounded-xl text-xs font-mono font-bold transition border cursor-pointer ${
                     tempGoalMinutes === mins 
                       ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' 
                       : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'

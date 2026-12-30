@@ -8761,7 +8761,7 @@ export default function TasksPlanner({
               placeholder="New Goal Board Name (e.g. CA Final IDT Targets)..."
               value={newListName}
               onChange={(e) => setNewListName(e.target.value)}
-              className="flex-1 min-w-[200px] bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-indigo-400"
+              className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-indigo-400"
             />
             <button
               type="button"
@@ -9628,7 +9628,7 @@ export default function TasksPlanner({
                                                     setMilestoneCustomDaysOverride(null);
                                                     setSelectedWorkloadDayFilter('ALL');
                                                   }}
-                                                  className="bg-slate-950 border border-slate-700 text-white rounded-xl px-3 py-1.5 text-xs font-bold focus:outline-none focus:border-amber-400 cursor-pointer flex-1 min-w-[220px]"
+                                                  className="bg-slate-950 border border-slate-700 text-white rounded-xl px-3 py-1.5 text-xs font-bold focus:outline-none focus:border-amber-400 cursor-pointer flex-1 w-full sm:w-auto min-w-0 max-w-full sm:min-w-[220px]"
                                                 >
                                                   {sortedRoadmapCheckpoints.map((cpItem, idx) => (
                                                     <option key={cpItem.id} value={cpItem.id} className="bg-slate-950 text-white">
@@ -10851,7 +10851,7 @@ export default function TasksPlanner({
                                           /* VIEW TAB 2: FINE-TUNE CHAPTERS TABLE (Search + Bulk Set + Relevance + Day Dropdown) */
                                           <div className="rounded-xl border border-slate-800 bg-slate-900/50 overflow-hidden font-mono">
                                             <div className="p-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[10px]">
-                                              <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+                                              <div className="flex items-center gap-2 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px]">
                                                 <input
                                                   type="text"
                                                   value={allocatorChapterSearch}
@@ -13240,7 +13240,7 @@ export default function TasksPlanner({
                               <label className="text-[10px] font-mono uppercase font-bold text-slate-400 block">
                                 1. Select CA Final Paper:
                               </label>
-                              <div className="grid grid-cols-6 gap-1.5">
+                              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                                 {levelSubjectIds.map(sub => {
                                   const isLocked = isSubjectLockedAfterFinalExam(sub);
                                   return (
@@ -13387,7 +13387,7 @@ export default function TasksPlanner({
                             <div className="space-y-3">
                               {/* Active Milestone Header & Selector */}
                               <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
-                                <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+                                <div className="flex items-center gap-2 flex-1 min-w-0 w-full sm:w-auto">
                                   <span className="px-2 py-1 rounded-lg bg-amber-400/10 text-amber-300 border border-amber-400/30 font-mono font-black text-[10px] shrink-0 flex items-center gap-1">
                                     <Flag className="h-3 w-3 text-amber-400" />
                                     <span>Active Milestone</span>

@@ -933,7 +933,7 @@ export default function AutomatedStudyPlannerWorkbench({
                         </div>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-7 gap-1.5">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-1.5">
                         {DAYS_OF_WEEK_ORDER.map((dayKey) => (
                           <div key={dayKey} className="bg-slate-950/60 backdrop-blur-md border border-white/10 rounded-xl p-2 text-center">
                             <span className="text-[11px] font-semibold text-slate-300 block">{dayKey}</span>

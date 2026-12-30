@@ -5200,11 +5200,11 @@ export default function BlueprintView({ subjectId, activeTab, bookmarkedSections
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-500/5 dark:bg-slate-900/30 border border-slate-200/50 dark:border-slate-800 relative">
           
           {/* Chapter selector dropdown */}
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <button
               id="chapter-filter-dropdown-btn"
               onClick={() => setIsChapterDropdownOpen(!isChapterDropdownOpen)}
-              className="flex items-center justify-between gap-2 px-4 py-2 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-white uppercase tracking-wider cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900 min-w-[200px]"
+              className="flex items-center justify-between gap-2 px-4 py-2 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-white uppercase tracking-wider cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900 w-full sm:w-auto sm:min-w-[200px] max-w-full"
             >
               <span className="truncate">{selectedChapter === 'all' ? 'All Chapters' : selectedChapter}</span>
               <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
@@ -5213,7 +5213,7 @@ export default function BlueprintView({ subjectId, activeTab, bookmarkedSections
             {isChapterDropdownOpen && (
               <>
                 <div className="fixed inset-0 z-35 bg-transparent" onClick={() => setIsChapterDropdownOpen(false)} />
-                <div className="absolute left-0 mt-1.5 w-72 max-h-60 overflow-y-auto bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg z-40 p-1.5 divide-y divide-slate-100 dark:divide-slate-900">
+                <div className="absolute left-0 mt-1.5 w-[min(18rem,calc(100vw-2.5rem))] max-h-60 overflow-y-auto bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg z-40 p-1.5 divide-y divide-slate-100 dark:divide-slate-900">
                   <button
                     onClick={() => {
                       setSelectedChapter('all');

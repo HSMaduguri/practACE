@@ -2157,7 +2157,7 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
                 <BookmarkCheck className="h-5 w-5 text-emerald-300 shrink-0" />
               </div>
               <h2 className="text-xl sm:text-2xl font-display font-black text-white tracking-tight flex items-center gap-2">
-                <span>Revision Report</span>
+                <span>Study Reports</span>
               </h2>
               <div className="h-5 w-px bg-slate-700 hidden sm:block" />
               <div className="flex items-center gap-2 flex-wrap text-xs font-mono text-slate-300 tabular-nums">
@@ -2239,10 +2239,10 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
           {/* Slim Subject Selector Strip */}
           <div className={`relative z-10 header-diminish-row grid ${
             activeGroupSubjects.length <= 3
-              ? 'grid-cols-3'
+              ? 'grid-cols-2 sm:grid-cols-3'
               : activeGroupSubjects.length === 4
               ? 'grid-cols-2 sm:grid-cols-4'
-              : 'grid-cols-3 sm:grid-cols-6'
+              : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-6'
           } gap-1.5 pt-2 border-t border-slate-700/70`}>
             {activeGroupSubjects.map((subId, subIdx) => {
               const isActive = activeSubjectId === subId;
@@ -2528,8 +2528,8 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
             <p className="text-xs font-medium text-slate-400">Loading revision report...</p>
           </div>
         ) : (
-          <div className="w-full overflow-hidden">
-            <table className="w-full text-left border-collapse table-fixed">
+          <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[680px] lg:min-w-0 text-left border-collapse lg:table-fixed">
               <thead>
                 <tr className="bg-slate-950/90 border-b border-slate-800">
                   <th className="py-2.5 px-3 text-[11px] font-mono font-bold text-slate-300 uppercase tracking-wider w-[34%] lg:w-[36%] border-r border-slate-800/90">

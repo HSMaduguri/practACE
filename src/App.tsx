@@ -3656,7 +3656,7 @@ export default function App() {
       const credential = await createUserWithEmailAndPassword(auth, email, pword, name);
       if (credential.requiresEmailConfirmation) {
         setAuthSuccessMessage(
-          `Account created for ${email}. Please check your inbox and click the confirmation link from Supabase, then sign in.`
+          `Account created for ${email}. Please check your inbox and click the confirmation link, then sign in.`
         );
         setAuthModalMode('signin');
         return;
@@ -4263,7 +4263,7 @@ export default function App() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -10, scale: 0.98 }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="fixed top-[62px] sm:top-[76px] md:top-[82px] left-2 sm:left-5 z-50 w-[288px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-74px)] sm:max-h-[calc(100dvh-94px)] flex flex-col rounded-2xl bg-[#081728]/98 border border-sky-400/35 text-cav-sidebar-text shadow-[0_24px_64px_rgba(2,8,20,0.88)] backdrop-blur-xl overflow-hidden"
+              className="fixed top-[56px] sm:top-[76px] md:top-[82px] left-2 sm:left-5 z-50 w-[min(300px,calc(100vw-16px))] max-h-[calc(100dvh-68px)] sm:max-h-[calc(100dvh-94px)] flex flex-col rounded-2xl bg-[#081728]/98 border border-sky-400/35 text-cav-sidebar-text shadow-[0_24px_64px_rgba(2,8,20,0.88)] backdrop-blur-xl overflow-hidden"
             >
               {/* Top Section: Executive Home Action + Close Button */}
               <div className="px-3.5 py-4 border-b border-cav-border flex items-center justify-between gap-2.5 relative z-10 bg-[#051424]/70">
@@ -4279,14 +4279,9 @@ export default function App() {
                   <span className="h-8 w-8 rounded-lg bg-amber-400/25 border border-amber-300/60 flex items-center justify-center shrink-0">
                     <Home className="h-4.5 w-4.5 text-amber-200 shrink-0" />
                   </span>
-                  <div className="min-w-0">
-                    <span className="font-display text-[14px] font-black tracking-tight text-white block leading-tight truncate">
-                      Executive Home
-                    </span>
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300/90 block leading-tight">
-                      Overview Board
-                    </span>
-                  </div>
+                  <span className="font-display text-[14px] font-black tracking-tight text-white block leading-tight truncate">
+                    Executive Home
+                  </span>
                 </button>
 
                 <button
@@ -4299,220 +4294,180 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Navigation Grouped Links — Unified Plan -> Execute -> Review Workflow */}
-              <nav className="flex-1 overflow-y-auto px-3 py-3.5 space-y-4 scrollbar-none">
-                {/* Stage 1 & 2: Daily Study Workflow (Plan -> Study Room -> Review) */}
-                <div>
-                  <div className="px-2.5 mb-1.5">
-                    <span className="text-[10.5px] uppercase font-mono font-black text-sky-300 tracking-widest block">
-                      Study Workflow
+              {/* Navigation Links — Clean Flat Order, No Subtitles */}
+              <nav className="flex-1 overflow-y-auto px-3 py-3.5 space-y-2 scrollbar-none">
+                {/* 1. Dashboard */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setView('dashboard');
+                    setIsNavOverlayOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 cursor-pointer border ${
+                    currentView === 'dashboard'
+                      ? 'bg-gradient-to-r from-sky-500/32 via-[#203a5a] to-[#192f4a] text-white border-sky-300/95 shadow-md shadow-sky-500/20 ring-1 ring-sky-300/50'
+                      : 'bg-gradient-to-r from-sky-500/18 via-[#182e49] to-[#14273e] border-sky-400/55 text-white hover:from-sky-500/28 hover:via-[#1f3a5c] hover:border-sky-300/85 shadow-sm'
+                  }`}
+                  title="Dashboard"
+                >
+                  <span className="h-7 w-7 rounded-lg bg-sky-500/25 border border-sky-300/55 flex items-center justify-center shrink-0 shadow-xs">
+                    <BarChart3 className="h-4 w-4 text-sky-200 shrink-0" />
+                  </span>
+                  <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
+                    1. Dashboard
+                  </span>
+                </button>
+
+                {/* 2. Study Planner */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setView('tasks');
+                    setIsNavOverlayOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 cursor-pointer border ${
+                    currentView === 'tasks'
+                      ? 'bg-gradient-to-r from-emerald-500/32 via-[#203a5a] to-[#192f4a] text-white border-emerald-300/95 shadow-md shadow-emerald-500/20 ring-1 ring-emerald-300/50'
+                      : 'bg-gradient-to-r from-emerald-500/18 via-[#182e49] to-[#14273e] border-emerald-400/55 text-white hover:from-emerald-500/28 hover:via-[#1f3a5c] hover:border-emerald-300/85 shadow-sm'
+                  }`}
+                  title="Study Planner"
+                >
+                  <span className="h-7 w-7 rounded-lg bg-emerald-500/25 border border-emerald-300/55 flex items-center justify-center shrink-0 shadow-xs">
+                    <ListTodo className="h-4 w-4 text-emerald-200 shrink-0" />
+                  </span>
+                  <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
+                    2. Study Planner
+                  </span>
+                </button>
+
+                {/* 3. Study Desk */}
+                <button
+                  type="button"
+                  id="nav-pomodora-button"
+                  onClick={() => {
+                    setView('pomodora');
+                    setIsNavOverlayOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 cursor-pointer border ${
+                    currentView === 'pomodora'
+                      ? 'bg-gradient-to-r from-amber-500/32 via-[#203a5a] to-[#192f4a] text-white border-amber-300/95 shadow-md shadow-amber-500/20 ring-1 ring-amber-300/50'
+                      : 'bg-gradient-to-r from-amber-500/18 via-[#182e49] to-[#14273e] border-amber-400/55 text-white hover:from-amber-500/28 hover:via-[#1f3a5c] hover:border-amber-300/85 shadow-sm'
+                  }`}
+                  title="Study Desk"
+                >
+                  <span className="h-7 w-7 rounded-lg bg-amber-500/25 border border-amber-300/55 flex items-center justify-center shrink-0 shadow-xs">
+                    <Clock className="h-4 w-4 text-amber-200 shrink-0" />
+                  </span>
+                  <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
+                    3. Study Desk
+                  </span>
+                </button>
+
+                {/* 4. Study Reports */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setView('revision');
+                    setIsNavOverlayOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 cursor-pointer border ${
+                    currentView === 'revision'
+                      ? 'bg-gradient-to-r from-cyan-500/32 via-[#203a5a] to-[#192f4a] text-white border-cyan-300/95 shadow-md shadow-cyan-500/20 ring-1 ring-cyan-300/50'
+                      : 'bg-gradient-to-r from-cyan-500/18 via-[#182e49] to-[#14273e] border-cyan-400/55 text-white hover:from-cyan-500/28 hover:via-[#1f3a5c] hover:border-cyan-300/85 shadow-sm'
+                  }`}
+                  title="Study Reports"
+                >
+                  <span className="h-7 w-7 rounded-lg bg-cyan-500/25 border border-cyan-300/55 flex items-center justify-center shrink-0 shadow-xs">
+                    <Calendar className="h-4 w-4 text-cyan-200 shrink-0" />
+                  </span>
+                  <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
+                    4. Study Reports
+                  </span>
+                </button>
+
+                <div className="my-2 border-t border-slate-800/80" />
+
+                {/* practACE Library */}
+                <button
+                  type="button"
+                  id="nav-practace-library-button"
+                  onClick={() => {
+                    setView(lastLibraryPillar);
+                    setIsNavOverlayOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-150 text-left cursor-pointer border ${
+                    currentView === 'subjects' ||
+                    currentView === 'references' ||
+                    currentView === 'practice' ||
+                    currentView === 'pastpapers'
+                      ? 'bg-gradient-to-r from-amber-500/35 via-[#213855] to-[#1c2f47] text-white border-amber-300/95 shadow-md shadow-amber-500/20 ring-1 ring-amber-400/45'
+                      : 'bg-gradient-to-r from-amber-500/24 via-[#1a314c] to-[#152840] border-amber-400/70 text-amber-100 hover:text-white hover:from-amber-500/32 hover:border-amber-300/90 shadow-sm'
+                  }`}
+                  title="practACE Library"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="h-7 w-7 rounded-lg bg-amber-400/30 border border-amber-300/60 flex items-center justify-center shrink-0 shadow-xs">
+                      <Library className="h-4 w-4 text-amber-200 shrink-0" />
+                    </span>
+                    <span className="font-display text-[14px] font-black tracking-tight truncate">
+                      practACE Library
                     </span>
                   </div>
+                </button>
 
-                  <div className="space-y-1.5">
-                    {/* 1. Plan */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setView('tasks');
-                        setIsNavOverlayOpen(false);
-                      }}
-                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 cursor-pointer border ${
-                        currentView === 'tasks'
-                          ? 'bg-gradient-to-r from-emerald-500/32 via-[#203a5a] to-[#192f4a] text-white border-emerald-300/95 shadow-md shadow-emerald-500/20 ring-1 ring-emerald-300/50'
-                          : 'bg-gradient-to-r from-emerald-500/18 via-[#182e49] to-[#14273e] border-emerald-400/55 text-white hover:from-emerald-500/28 hover:via-[#1f3a5c] hover:border-emerald-300/85 shadow-sm'
-                      }`}
-                      title="Study Planner — Checkpoints, Daily Planner & Read-Only Weekly Report"
-                    >
-                      <span className="h-7 w-7 rounded-lg bg-emerald-500/25 border border-emerald-300/55 flex items-center justify-center shrink-0 shadow-xs">
-                        <ListTodo className="h-4 w-4 text-emerald-200 shrink-0" />
-                      </span>
-                      <div className="min-w-0">
-                        <span className="font-display text-[14px] font-black tracking-tight text-white block leading-tight truncate">
-                          01. Study Planner
-                        </span>
-                        <span className="text-[10px] font-medium text-emerald-200/85 block leading-tight truncate">
-                          Checkpoints · Daily · Weekly Report
-                        </span>
-                      </div>
-                    </button>
-
-                    {/* 2. Execute */}
-                    <button
-                      type="button"
-                      id="nav-pomodora-button"
-                      onClick={() => {
-                        setView('pomodora');
-                        setIsNavOverlayOpen(false);
-                      }}
-                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 cursor-pointer border ${
-                        currentView === 'pomodora'
-                          ? 'bg-gradient-to-r from-amber-500/32 via-[#203a5a] to-[#192f4a] text-white border-amber-300/95 shadow-md shadow-amber-500/20 ring-1 ring-amber-300/50'
-                          : 'bg-gradient-to-r from-amber-500/18 via-[#182e49] to-[#14273e] border-amber-400/55 text-white hover:from-amber-500/28 hover:via-[#1f3a5c] hover:border-amber-300/85 shadow-sm'
-                      }`}
-                      title="Study Room — Live Focus Timer, 24-Hour Clock & Daily Targets"
-                    >
-                      <span className="h-7 w-7 rounded-lg bg-amber-500/25 border border-amber-300/55 flex items-center justify-center shrink-0 shadow-xs">
-                        <Clock className="h-4 w-4 text-amber-200 shrink-0" />
-                      </span>
-                      <div className="min-w-0">
-                        <span className="font-display text-[14px] font-black tracking-tight text-white block leading-tight truncate">
-                          02. Study Room
-                        </span>
-                        <span className="text-[10px] font-medium text-amber-200/85 block leading-tight truncate">
-                          Focus Timer · 24h Clock · Targets
-                        </span>
-                      </div>
-                    </button>
-
-                    {/* 3. Review — Dashboard */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setView('dashboard');
-                        setIsNavOverlayOpen(false);
-                      }}
-                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 cursor-pointer border ${
-                        currentView === 'dashboard'
-                          ? 'bg-gradient-to-r from-sky-500/32 via-[#203a5a] to-[#192f4a] text-white border-sky-300/95 shadow-md shadow-sky-500/20 ring-1 ring-sky-300/50'
-                          : 'bg-gradient-to-r from-sky-500/18 via-[#182e49] to-[#14273e] border-sky-400/55 text-white hover:from-sky-500/28 hover:via-[#1f3a5c] hover:border-sky-300/85 shadow-sm'
-                      }`}
-                      title="Dashboard — Analytics, Pace Charts & Study Trends"
-                    >
-                      <span className="h-7 w-7 rounded-lg bg-sky-500/25 border border-sky-300/55 flex items-center justify-center shrink-0 shadow-xs">
-                        <BarChart3 className="h-4 w-4 text-sky-200 shrink-0" />
-                      </span>
-                      <div className="min-w-0">
-                        <span className="font-display text-[14px] font-black tracking-tight text-white block leading-tight truncate">
-                          03. Dashboard
-                        </span>
-                        <span className="text-[10px] font-medium text-sky-200/85 block leading-tight truncate">
-                          Analytics · Pace &amp; Consistency
-                        </span>
-                      </div>
-                    </button>
-
-                    {/* 4. Review — Revision Report */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setView('revision');
-                        setIsNavOverlayOpen(false);
-                      }}
-                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 cursor-pointer border ${
-                        currentView === 'revision'
-                          ? 'bg-gradient-to-r from-cyan-500/32 via-[#203a5a] to-[#192f4a] text-white border-cyan-300/95 shadow-md shadow-cyan-500/20 ring-1 ring-cyan-300/50'
-                          : 'bg-gradient-to-r from-cyan-500/18 via-[#182e49] to-[#14273e] border-cyan-400/55 text-white hover:from-cyan-500/28 hover:via-[#1f3a5c] hover:border-cyan-300/85 shadow-sm'
-                      }`}
-                      title="Revision Report — Subject Matrix & Cumulative Hours"
-                    >
-                      <span className="h-7 w-7 rounded-lg bg-cyan-500/25 border border-cyan-300/55 flex items-center justify-center shrink-0 shadow-xs">
-                        <Calendar className="h-4 w-4 text-cyan-200 shrink-0" />
-                      </span>
-                      <div className="min-w-0">
-                        <span className="font-display text-[14px] font-black tracking-tight text-white block leading-tight truncate">
-                          04. Revision Report
-                        </span>
-                        <span className="text-[10px] font-medium text-cyan-200/85 block leading-tight truncate">
-                          Syllabus Coverage · Logged Hours
-                        </span>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Group 2: Highlighted Main Heading Button — practACE Library */}
-                <div>
-                  <button
-                    type="button"
-                    id="nav-practace-library-button"
-                    onClick={() => {
-                      setView(lastLibraryPillar);
-                      setIsNavOverlayOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl transition-all duration-150 text-left cursor-pointer border ${
-                      currentView === 'subjects' ||
-                      currentView === 'references' ||
-                      currentView === 'practice' ||
-                      currentView === 'pastpapers'
-                        ? 'bg-gradient-to-r from-amber-500/35 via-[#213855] to-[#1c2f47] text-white border-amber-300/95 shadow-md shadow-amber-500/20 ring-1 ring-amber-400/45'
-                        : 'bg-gradient-to-r from-amber-500/24 via-[#1a314c] to-[#152840] border-amber-400/70 text-amber-100 hover:text-white hover:from-amber-500/32 hover:border-amber-300/90 shadow-sm'
-                    }`}
-                    title="practACE Library — Knowledge Hub, Revision Studio, Practice Arena & Question Bank"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="h-7 w-7 rounded-lg bg-amber-400/30 border border-amber-300/60 flex items-center justify-center shrink-0 shadow-xs">
-                        <Library className="h-4 w-4 text-amber-200 shrink-0" />
-                      </span>
-                      <span className="font-display text-[15px] font-black tracking-tight truncate">
-                        practACE Library
-                      </span>
+                {/* Peer Lounge */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setView('peers');
+                    setIsNavOverlayOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[14px] font-black tracking-tight transition-all duration-150 cursor-pointer border ${
+                    currentView === 'peers'
+                      ? 'bg-gradient-to-r from-indigo-500/32 via-[#203a5a] to-[#192f4a] text-white border-indigo-300/95 shadow-md shadow-indigo-500/20 ring-1 ring-indigo-300/50'
+                      : 'bg-gradient-to-r from-indigo-500/18 via-[#182e49] to-[#14273e] border-indigo-400/55 text-white hover:from-indigo-500/28 hover:via-[#1f3a5c] hover:border-indigo-300/85 shadow-sm'
+                  }`}
+                  title="Peer Lounge"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="relative shrink-0 h-7 w-7 rounded-lg bg-indigo-500/25 border border-indigo-300/55 flex items-center justify-center shadow-xs">
+                      <Users className="h-4 w-4 text-indigo-200" />
                     </div>
-                  </button>
-                </div>
-
-                {/* Group 3: Crew & Mindset */}
-                <div>
-                  <div className="px-2.5 mb-1.5">
-                    <span className="text-[10.5px] uppercase font-mono font-black text-indigo-300 tracking-widest block">
-                      Crew &amp; Mindset
+                    <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
+                      Peer Lounge
                     </span>
                   </div>
+                  {pendingPeersCount > 0 && (
+                    <span className="bg-rose-500 text-white font-mono tabular-nums font-black text-[10px] px-2 py-0.5 rounded-full shadow-xs">
+                      {pendingPeersCount}
+                    </span>
+                  )}
+                </button>
 
-                  <div className="space-y-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setView('peers');
-                        setIsNavOverlayOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[14px] font-black tracking-tight transition-all duration-150 cursor-pointer border ${
-                        currentView === 'peers'
-                          ? 'bg-gradient-to-r from-indigo-500/32 via-[#203a5a] to-[#192f4a] text-white border-indigo-300/95 shadow-md shadow-indigo-500/20 ring-1 ring-indigo-300/50'
-                          : 'bg-gradient-to-r from-indigo-500/18 via-[#182e49] to-[#14273e] border-indigo-400/55 text-white hover:from-indigo-500/28 hover:via-[#1f3a5c] hover:border-indigo-300/85 shadow-sm'
-                      }`}
-                      title="Peer Lounge"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="relative shrink-0 h-7 w-7 rounded-lg bg-indigo-500/25 border border-indigo-300/55 flex items-center justify-center shadow-xs">
-                          <Users className="h-4 w-4 text-indigo-200" />
-                        </div>
-                        <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
-                          Peer Lounge
-                        </span>
-                      </div>
-                      {pendingPeersCount > 0 && (
-                        <span className="bg-rose-500 text-white font-mono tabular-nums font-black text-[10px] px-2 py-0.5 rounded-full shadow-xs">
-                          {pendingPeersCount}
-                        </span>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      id="nav-wellbeing-button"
-                      onClick={() => {
-                        setView('wellbeing');
-                        setIsNavOverlayOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[14px] font-black tracking-tight transition-all duration-150 cursor-pointer border ${
-                        currentView === 'wellbeing'
-                          ? 'bg-gradient-to-r from-rose-500/32 via-[#203a5a] to-[#192f4a] text-white border-rose-300/95 shadow-md shadow-rose-500/20 ring-1 ring-rose-300/50'
-                          : 'bg-gradient-to-r from-rose-500/18 via-[#182e49] to-[#14273e] border-rose-400/55 text-white hover:from-rose-500/28 hover:via-[#1f3a5c] hover:border-rose-300/85 shadow-sm'
-                      }`}
-                      title="Mind Space"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="h-7 w-7 rounded-lg bg-rose-500/25 border border-rose-300/55 flex items-center justify-center shrink-0 shadow-xs">
-                          <Heart className="h-4 w-4 text-rose-200 shrink-0" />
-                        </span>
-                        <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
-                          Mind Space
-                        </span>
-                      </div>
-                    </button>
+                {/* Mind Space */}
+                <button
+                  type="button"
+                  id="nav-wellbeing-button"
+                  onClick={() => {
+                    setView('wellbeing');
+                    setIsNavOverlayOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[14px] font-black tracking-tight transition-all duration-150 cursor-pointer border ${
+                    currentView === 'wellbeing'
+                      ? 'bg-gradient-to-r from-rose-500/32 via-[#203a5a] to-[#192f4a] text-white border-rose-300/95 shadow-md shadow-rose-500/20 ring-1 ring-rose-300/50'
+                      : 'bg-gradient-to-r from-rose-500/18 via-[#182e49] to-[#14273e] border-rose-400/55 text-white hover:from-rose-500/28 hover:via-[#1f3a5c] hover:border-rose-300/85 shadow-sm'
+                  }`}
+                  title="Mind Space"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="h-7 w-7 rounded-lg bg-rose-500/25 border border-rose-300/55 flex items-center justify-center shrink-0 shadow-xs">
+                      <Heart className="h-4 w-4 text-rose-200 shrink-0" />
+                    </span>
+                    <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
+                      Mind Space
+                    </span>
                   </div>
-                </div>
+                </button>
               </nav>
 
               {/* Overlay Footer / User Segment */}
@@ -4596,19 +4551,19 @@ export default function App() {
         {currentView !== 'home' && (
         <header
           id="app-workspace-header"
-          className={`sticky top-0 z-45 flex-shrink-0 w-full overflow-hidden rounded-b-xl sm:rounded-b-2xl border-b sm:border border-slate-600/60 ring-1 ring-white/[0.06] safe-top-pad ${isHeaderScrolled ? 'min-h-[54px] sm:min-h-[64px] py-1.5 sm:py-2' : 'min-h-[58px] sm:min-h-[72px] md:min-h-[82px] py-1.5 sm:py-2.5 md:py-3'} bg-gradient-to-r from-[#0a192c]/95 via-[#102540]/95 to-[#0b1b30]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_30px_-8px_rgba(2,8,20,0.85)] backdrop-blur-xl transition-all duration-200 flex items-center`}
+          className={`sticky top-0 z-45 flex-shrink-0 w-full max-w-full overflow-hidden rounded-b-xl sm:rounded-b-2xl border-b sm:border border-slate-600/60 ring-1 ring-white/[0.06] safe-top-pad ${isHeaderScrolled ? 'min-h-[48px] sm:min-h-[64px] py-1 sm:py-2' : 'min-h-[52px] sm:min-h-[72px] md:min-h-[82px] py-1 sm:py-2.5 md:py-3'} bg-gradient-to-r from-[#0a192c]/95 via-[#102540]/95 to-[#0b1b30]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_30px_-8px_rgba(2,8,20,0.85)] backdrop-blur-xl transition-all duration-200 flex items-center`}
         >
-          <div className="relative z-10 w-full max-w-7xl mx-auto safe-x-pad sm:px-6 lg:px-8 flex items-center justify-between gap-1.5 sm:gap-2.5">
+          <div className="relative z-10 w-full max-w-7xl mx-auto safe-x-pad sm:px-6 lg:px-8 flex items-center justify-between gap-1 sm:gap-2.5 min-w-0">
           
           {/* Left Zone: Top-Left practACE Logo Launcher (Toggles Floating Navigation Overlay) + Context Breadcrumb + Universal Search */}
-          <div className="flex flex-1 items-center justify-between gap-2 sm:gap-3 min-w-0 pr-1 lg:pr-5">
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="flex flex-1 items-center justify-between gap-1.5 sm:gap-3 min-w-0 pr-0.5 lg:pr-5">
+            <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
               {/* Top-Left Logo Button: Toggles LinkedIn-style Floating Navigation Overlay */}
               <button
                 type="button"
                 onClick={() => setIsNavOverlayOpen(prev => !prev)}
                 aria-expanded={isNavOverlayOpen}
-                className={`relative flex items-center gap-1.5 sm:gap-2.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2.5 rounded-xl border transition-all cursor-pointer select-none shrink-0 group min-h-[40px] ${
+                className={`relative flex items-center gap-1 sm:gap-2.5 px-2 sm:px-3.5 py-1 sm:py-2.5 rounded-xl border transition-all cursor-pointer select-none shrink-0 group min-h-[38px] sm:min-h-[40px] ${
                   isNavOverlayOpen
                     ? 'bg-[#12263d] border-amber-400/70 shadow-[0_0_16px_rgba(245,158,11,0.2)]'
                     : 'bg-[#0b1929]/90 hover:bg-[#12263d] border-cav-border hover:border-amber-400/45'
@@ -4619,7 +4574,7 @@ export default function App() {
                   size="xs"
                   showIcon
                   align="left"
-                  svgClassName="h-6 sm:h-8 md:h-9 w-auto"
+                  svgClassName="h-5 sm:h-8 md:h-9 w-auto"
                 />
                 <ChevronDown
                   className={`h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-400 transition-transform duration-200 shrink-0 ${
@@ -4756,13 +4711,13 @@ export default function App() {
           </div>
 
           {/* Right Quick Action Bar (Right Zone) */}
-          <div className="flex lg:flex-1 items-center justify-end gap-1 sm:gap-2 min-w-0 pl-1 sm:pl-2 lg:pl-5 shrink-0">
+          <div className="flex lg:flex-1 items-center justify-end gap-1 sm:gap-2 min-w-0 pl-0.5 sm:pl-2 lg:pl-5 shrink-0">
             {/* Mobile-only compact search button */}
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
               aria-label="Search Syllabus"
-              className="flex md:hidden items-center justify-center h-10 w-10 bg-[#0d1c2d] border border-cav-accent/35 rounded-xl text-slate-200 hover:text-white transition text-xs font-semibold cursor-pointer shrink-0"
+              className="flex md:hidden items-center justify-center h-9 w-9 bg-[#0d1c2d] border border-cav-accent/35 rounded-xl text-slate-200 hover:text-white transition text-xs font-semibold cursor-pointer shrink-0"
               title="Search Syllabus (⌘K / Ctrl+K)"
             >
               <Search className="h-4 w-4 text-cav-accent" />
@@ -4772,11 +4727,11 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowExamModal(true)}
-              className="flex lg:hidden items-center gap-1.5 h-10 sm:h-11 px-2.5 sm:px-3 bg-[#0d1c2d] border border-cav-border rounded-xl text-[11px] font-mono font-bold text-cav-accent shrink-0 cursor-pointer"
+              className="flex lg:hidden items-center gap-1 h-9 sm:h-11 px-2 sm:px-3 bg-[#0d1c2d] border border-cav-border rounded-xl text-[11px] font-mono font-bold text-cav-accent shrink-0 cursor-pointer"
               title={!examScheduleInfo.hasScheduledExam ? 'No Scheduled Exam — Select Next Attempt' : 'Configure Exam Target Date'}
             >
               <Calendar className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-cav-accent shrink-0" />
-              <span className="text-white tabular-nums max-w-[68px] truncate">
+              <span className="text-white tabular-nums max-w-[52px] sm:max-w-[68px] truncate">
                 {!examScheduleInfo.hasScheduledExam
                   ? 'Exam'
                   : examScheduleInfo.areExamsStarted
@@ -4848,7 +4803,7 @@ export default function App() {
                 type="button"
                 onClick={handleToggleDarkMode}
                 aria-label={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                className="relative flex items-center justify-center h-10 w-10 sm:h-11 sm:w-11 rounded-xl border bg-[#0d1c2d] border-cav-border hover:border-amber-400/50 hover:bg-[#14263b] text-slate-200 hover:text-amber-300 transition-all duration-200 cursor-pointer shrink-0 group"
+                className="relative flex items-center justify-center h-9 w-9 sm:h-11 sm:w-11 rounded-xl border bg-[#0d1c2d] border-cav-border hover:border-amber-400/50 hover:bg-[#14263b] text-slate-200 hover:text-amber-300 transition-all duration-200 cursor-pointer shrink-0 group"
                 title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               >
                 {darkMode ? (
@@ -4863,7 +4818,7 @@ export default function App() {
                 onClick={() => setView('profile')}
                 aria-label="Open Student Profile"
                 aria-current={currentView === 'profile' ? 'page' : undefined}
-                className={`relative flex items-center justify-center h-10 w-10 sm:h-11 sm:w-11 rounded-xl border transition-all duration-200 cursor-pointer shrink-0 group ${
+                className={`relative flex items-center justify-center h-9 w-9 sm:h-11 sm:w-11 rounded-xl border transition-all duration-200 cursor-pointer shrink-0 group ${
                   currentView === 'profile'
                     ? 'bg-amber-500/20 border-amber-400/75 text-amber-300 shadow-[0_0_16px_rgba(245,158,11,0.28)]'
                     : 'bg-[#0d1c2d] border-cav-border hover:border-amber-400/50 hover:bg-[#14263b] text-slate-200 hover:text-amber-300'
@@ -5041,12 +4996,12 @@ export default function App() {
               setShowScrollTop(false);
             }
           }}
-          className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden bg-cav-bg transition-colors relative flex flex-col justify-between pb-20 md:pb-0"
+          className="flex-1 min-w-0 max-w-full overflow-y-auto overflow-x-clip bg-cav-bg transition-colors relative flex flex-col justify-between pb-20 md:pb-0"
         >
           <div className="flex-1 min-w-0 w-full max-w-full">
           <Suspense fallback={<RouteViewFallback />}>
           {currentView === 'home' ? (
-            <div key="view-home" className="w-full overflow-x-hidden">
+            <div key="view-home" className="w-full max-w-full overflow-x-clip">
               <HomeView
                 onNavigate={(view) => setView(view)}
                 examDate={examDate}
@@ -5080,7 +5035,7 @@ export default function App() {
                 ? 'practace-library'
                 : currentView
             }`}
-            className="w-full max-w-7xl mx-auto min-w-0 safe-x-pad sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-8 sm:pb-12 space-y-3 view-faded-slide"
+            className="w-full max-w-7xl mx-auto min-w-0 safe-x-pad sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-8 sm:pb-12 space-y-3 view-faded-slide overflow-x-clip"
           >
             {!hasCourseLevelSelected && currentView !== 'profile' && (
               <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-400/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
@@ -5531,14 +5486,14 @@ export default function App() {
         {/* Mobile Bottom Navigation Bar (Streamlined Thumb-Reach Navigation for Small Screens) */}
         <nav
           aria-label="Mobile quick navigation"
-          className="mobile-bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#071525]/96 border-t border-slate-800/90 backdrop-blur-xl pt-1.5 shadow-[0_-8px_28px_rgba(2,8,20,0.55)] print:hidden"
+          className="mobile-bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#071525]/96 border-t border-slate-800/90 backdrop-blur-xl pt-1 shadow-[0_-8px_28px_rgba(2,8,20,0.55)] print:hidden"
         >
-          <div className="grid grid-cols-5 gap-1 max-w-lg mx-auto">
+          <div className="grid grid-cols-5 gap-0.5 max-w-lg mx-auto">
             {[
-              { id: 'home' as const, label: 'Home', icon: Home },
-              { id: 'tasks' as const, label: 'Planner', icon: ListTodo },
-              { id: 'pomodora' as const, label: 'Study Room', icon: Clock },
               { id: 'dashboard' as const, label: 'Dashboard', icon: BarChart3 },
+              { id: 'tasks' as const, label: 'Planner', icon: ListTodo },
+              { id: 'pomodora' as const, label: 'Desk', icon: Clock },
+              { id: 'revision' as const, label: 'Reports', icon: Calendar },
               { id: 'menu' as const, label: 'More', icon: Menu },
             ].map((item) => {
               const Icon = item.icon;
@@ -5561,14 +5516,14 @@ export default function App() {
                       setView(item.id);
                     }
                   }}
-                  className={`min-h-[46px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition-colors cursor-pointer ${
+                  className={`min-h-[44px] min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-amber-400/15 text-amber-300'
                       : 'text-slate-400 hover:text-slate-100'
                   }`}
                 >
                   <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-amber-300' : 'text-slate-400'}`} />
-                  <span className="truncate leading-none">{item.label}</span>
+                  <span className="truncate max-w-full leading-none">{item.label}</span>
                 </button>
               );
             })}
@@ -5814,16 +5769,6 @@ export default function App() {
               </button>
             </div>
 
-            {/* Supabase Configuration Notice (non-blocking — Guest mode always remains available) */}
-            {!isSupabaseConfigured && (
-              <div className="p-3 bg-amber-950/35 border border-amber-500/30 text-amber-200 text-[10.5px] rounded-xl space-y-1 text-left">
-                <p className="font-bold text-amber-300">Supabase credentials not connected yet</p>
-                <p className="text-slate-300 leading-relaxed">
-                  Add <code className="font-mono text-amber-200">VITE_SUPABASE_URL</code> and{' '}
-                  <code className="font-mono text-amber-200">VITE_SUPABASE_ANON_KEY</code> in Settings → Secrets to enable cloud sync &amp; sign-in. You can continue using Guest mode locally right now.
-                </p>
-              </div>
-            )}
 
             {/* Error or Success banners */}
             {authError && (

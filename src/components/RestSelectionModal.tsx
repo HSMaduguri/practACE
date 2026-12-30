@@ -118,7 +118,7 @@ export const RestSelectionModal: React.FC<RestSelectionModalProps> = ({
                 <label className="text-[10px] text-slate-400 font-mono font-black uppercase tracking-wider block">
                   Select Power Nap Duration (Max 30 Mins):
                 </label>
-                <div className="grid grid-cols-6 gap-1.5">
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                   {napPresets.map((mins) => {
                     const isSelected = selectedNapMins === mins && !customMinsInput;
                     return (

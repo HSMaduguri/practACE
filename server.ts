@@ -7,7 +7,25 @@ import crypto from "crypto";
 import { execSync } from "child_process";
 import nodemailer from "nodemailer";
 import { GoogleGenAI, Type } from "@google/genai";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { requireAuth, type AuthRequest } from "./src/middleware/auth.ts";
+import {
+  checkUsernameAvailabilityDb,
+  claimUsernameDb,
+  deleteAccountDataDb,
+  deleteDocumentBySegments,
+  fetchMistakeQueueDb,
+  getDocumentBySegments,
+  getOrCreateUser,
+  getOwnUsernameDb,
+  listAdminUsersDb,
+  listDocumentsBySegments,
+  listUsernamesDb,
+  releaseUsernameDb,
+  syncMistakeQueueDb,
+  updateUserRoleDb,
+  upsertDocumentBySegments,
+  type StoreConstraint,
+} from "./src/db/repository.ts";
 import {
   PAST_PAPERS_PDF_MANIFEST,
   INITIAL_PAST_PAPER_QUESTION_BANK,
@@ -1029,442 +1047,262 @@ app.get("/api/health", (_req, res) => {
 });
 
 // ============================================================================
-// SUPABASE SERVER-SIDE AUTH, RBAC & ADMIN ENDPOINTS
+// CLOUD SQL (POSTGRESQL) + FIREBASE AUTHENTICATION API ROUTES
 // ============================================================================
-let cachedSupabaseAdmin: SupabaseClient | null = null;
-let cachedAdminConfigKey = "";
 
-function getSupabaseServerConfig() {
-  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
-  const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
-  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-  const initialAdminEmail = (process.env.SUPABASE_INITIAL_ADMIN_EMAIL || "").trim().toLowerCase();
-  return { url, anonKey, serviceRoleKey, initialAdminEmail };
+async function resolveVerifiedActor(req: AuthRequest) {
+  const tokenUser = req.user!;
+  return getOrCreateUser(
+    tokenUser.uid,
+    tokenUser.email ?? "",
+    typeof tokenUser.name === "string" ? tokenUser.name : undefined,
+    typeof tokenUser.picture === "string" ? tokenUser.picture : undefined,
+  );
 }
 
-function getSupabaseAdminClient(): SupabaseClient | null {
-  const { url, serviceRoleKey } = getSupabaseServerConfig();
-  if (!url || !serviceRoleKey) return null;
-  const key = `${url}::${serviceRoleKey.length}`;
-  if (cachedSupabaseAdmin && cachedAdminConfigKey === key) {
-    return cachedSupabaseAdmin;
-  }
-  cachedSupabaseAdmin = createClient(url, serviceRoleKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  });
-  cachedAdminConfigKey = key;
-  return cachedSupabaseAdmin;
-}
-
-async function verifyBearerSupabaseUser(req: express.Request): Promise<{
-  uid: string;
-  email: string;
-  role: "student" | "admin";
-  adminClient: SupabaseClient;
-} | { errorStatus: number; errorMessage: string }> {
-  const adminClient = getSupabaseAdminClient();
-  if (!adminClient) {
-    return {
-      errorStatus: 503,
-      errorMessage: "Supabase server administration is not configured. Add VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Secrets.",
-    };
-  }
-
-  const authHeader = String(req.headers.authorization || "");
-  if (!authHeader.startsWith("Bearer ")) {
-    return { errorStatus: 401, errorMessage: "Missing bearer authentication token." };
-  }
-  const token = authHeader.slice(7).trim();
-  if (!token) {
-    return { errorStatus: 401, errorMessage: "Empty bearer authentication token." };
-  }
-
-  const { data: userRes, error: authErr } = await adminClient.auth.getUser(token);
-  if (authErr || !userRes?.user) {
-    return { errorStatus: 401, errorMessage: "Invalid or expired session token." };
-  }
-
-  const uid = userRes.user.id;
-  const email = (userRes.user.email || "").toLowerCase();
-  const { initialAdminEmail } = getSupabaseServerConfig();
-
-  const { data: profile } = await adminClient
-    .from("profiles")
-    .select("id, role, email")
-    .eq("id", uid)
-    .maybeSingle();
-
-  let role: "student" | "admin" = profile?.role === "admin" ? "admin" : "student";
-
-  // Auto-bootstrap initial admin email if configured in server environment
-  if (initialAdminEmail && email && email === initialAdminEmail && role !== "admin") {
-    const { error: promoteErr } = await adminClient
-      .from("profiles")
-      .upsert(
-        {
-          id: uid,
-          email,
-          display_name:
-            (userRes.user.user_metadata?.full_name as string) ||
-            (userRes.user.user_metadata?.name as string) ||
-            email.split("@")[0] ||
-            "Admin",
-          role: "admin",
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "id" }
-      );
-    if (!promoteErr) {
-      role = "admin";
-    }
-  }
-
-  return { uid, email, role, adminClient };
-}
-
-// Public non-secret status check (never exposes service role key)
-app.get("/api/supabase/status", (_req, res) => {
-  const { url, anonKey, serviceRoleKey } = getSupabaseServerConfig();
-  res.status(200).json({
-    configured: Boolean(url && anonKey),
-    adminApiReady: Boolean(url && serviceRoleKey),
-  });
-});
-
-// Public browser-safe Supabase client config (URL + anon key only, protected by PostgreSQL RLS)
-app.get("/api/supabase/config", (_req, res) => {
-  const { url, anonKey } = getSupabaseServerConfig();
-  res.status(200).json({
-    configured: Boolean(url && anonKey),
-    url: url || "",
-    anonKey: anonKey || "",
-  });
-});
-
-// Live Supabase PostgreSQL connection & relational table schema verification (no PII or secrets returned)
-app.get("/api/supabase/health", async (_req, res) => {
+// Verified caller role check (+ atomic user sync & optional initial admin bootstrap)
+app.get("/api/auth/me-role", requireAuth, async (req: AuthRequest, res) => {
   try {
-    const { url, anonKey, serviceRoleKey } = getSupabaseServerConfig();
-    if (!url || (!anonKey && !serviceRoleKey)) {
-      return res.status(200).json({
-        configured: false,
-        connected: false,
-        schemaReady: false,
-        error: "Supabase credentials are not set in environment secrets.",
-      });
-    }
-
-    let projectHost = "";
-    try {
-      projectHost = new URL(url).host;
-    } catch {
-      return res.status(200).json({
-        configured: true,
-        connected: false,
-        schemaReady: false,
-        error: "Invalid VITE_SUPABASE_URL format.",
-      });
-    }
-
-    const client = getSupabaseAdminClient() || createClient(url, anonKey, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
-    const mode = serviceRoleKey ? "service_role" : "anon";
-
-    const checkedTables = [
-      "profiles",
-      "usernames",
-      "revision_planner_docs",
-      "tasks",
-      "task_lists",
-      "focus_sessions",
-      "practice_attempts",
-      "mistake_queue",
-      "flashcard_ratings",
-      "bookmarked_sections",
-      "bookmarked_questions",
-      "workspace_preferences",
-      "peer_connections",
-      "peer_requests",
-      "study_rooms",
-      "peer_messages",
-    ];
-
-    const tableResults: Record<string, { exists: boolean; rowCount?: number; error?: string; code?: string }> = {};
-    let reachable = false;
-
-    await Promise.all(
-      checkedTables.map(async (table) => {
-        try {
-          const { count, error, status } = await client
-            .from(table)
-            .select("*", { count: "exact" })
-            .limit(0);
-          if (!error && status >= 200 && status < 300) {
-            reachable = true;
-            tableResults[table] = { exists: true, rowCount: count ?? 0 };
-          } else {
-            // PostgREST error (e.g. 42P01 / PGRST205 / HTTP 404) means DB is reachable, table missing
-            if (error?.code || status >= 400) reachable = true;
-            tableResults[table] = {
-              exists: false,
-              code: error?.code || (status ? `HTTP_${status}` : undefined),
-              error: error?.message || `Table not accessible (HTTP ${status})`,
-            };
-          }
-        } catch (err: any) {
-          tableResults[table] = {
-            exists: false,
-            error: err?.message || "Connection error",
-          };
-        }
-      })
-    );
-
-    // Verify expected sync columns on profiles and revision_planner_docs
-    const columnChecks: Record<string, { ok: boolean; error?: string; existingColumns?: string[] }> = {};
-    if (tableResults.profiles?.exists) {
-      const { error } = await client
-        .from("profiles")
-        .select("id, email, display_name, student_handle, role, ca_level, course_preference, course_level_selected, metadata, updated_at")
-        .limit(0);
-      if (error) {
-        // Inspect existing column names only (never return row values/PII)
-        let existingColumns: string[] | undefined;
-        try {
-          const { data: sampleRows } = await client.from("profiles").select("*").limit(1);
-          if (Array.isArray(sampleRows) && sampleRows.length > 0 && sampleRows[0] && typeof sampleRows[0] === "object") {
-            existingColumns = Object.keys(sampleRows[0]);
-          }
-        } catch {}
-        columnChecks.profiles = { ok: false, error: error.message, existingColumns };
-      } else {
-        columnChecks.profiles = { ok: true };
-      }
-    } else {
-      columnChecks.profiles = { ok: false, error: tableResults.profiles?.error || "Table missing" };
-    }
-
-    if (tableResults.revision_planner_docs?.exists) {
-      const { error } = await client
-        .from("revision_planner_docs")
-        .select("user_id, doc_id, ca_level, subject_id, revisions_count, chapters, logs, payload, updated_at")
-        .limit(0);
-      columnChecks.revision_planner_docs = error ? { ok: false, error: error.message } : { ok: true };
-    } else {
-      columnChecks.revision_planner_docs = {
-        ok: false,
-        error: tableResults.revision_planner_docs?.error || "Table missing",
-      };
-    }
-
-    const existingCount = Object.values(tableResults).filter((t) => t.exists).length;
-    const schemaReady =
-      existingCount === checkedTables.length &&
-      Boolean(columnChecks.profiles?.ok) &&
-      Boolean(columnChecks.revision_planner_docs?.ok);
-
+    const actor = await resolveVerifiedActor(req);
     return res.status(200).json({
-      configured: true,
-      adminApiReady: Boolean(serviceRoleKey),
-      mode,
-      projectHost,
-      connected: reachable,
-      schemaReady,
-      tablesReadyCount: existingCount,
-      tablesTotalCount: checkedTables.length,
-      columnChecks,
-      tables: tableResults,
+      uid: actor.uid,
+      email: actor.email,
+      role: actor.role,
     });
-  } catch (err: any) {
-    return res.status(500).json({
-      configured: true,
-      connected: false,
-      schemaReady: false,
-      error: err?.message || "Unexpected verification failure.",
-    });
+  } catch (error: unknown) {
+    console.error("Failed to verify user role:", error);
+    const message = error instanceof Error ? error.message : "Failed to verify account role.";
+    return res.status(500).json({ error: message });
   }
 });
 
-// Verified caller role check (+ initial admin bootstrap)
-app.get("/api/auth/me-role", async (req, res) => {
+// Verified self-service account deletion (cascades PostgreSQL rows)
+app.post("/api/auth/delete-account", requireAuth, async (req: AuthRequest, res) => {
   try {
-    const verified = await verifyBearerSupabaseUser(req);
-    if ("errorStatus" in verified) {
-      return res.status(verified.errorStatus).json({ error: verified.errorMessage });
-    }
-    return res.status(200).json({
-      uid: verified.uid,
-      email: verified.email,
-      role: verified.role,
-    });
-  } catch (err: any) {
-    console.error("Failed to verify user role:", err);
-    return res.status(500).json({ error: "Failed to verify account role." });
-  }
-});
-
-// Verified self-service account deletion (cascades PostgreSQL rows + removes Auth user)
-app.post("/api/auth/delete-account", async (req, res) => {
-  try {
-    const verified = await verifyBearerSupabaseUser(req);
-    if ("errorStatus" in verified) {
-      return res.status(verified.errorStatus).json({ error: verified.errorMessage });
-    }
-    await verified.adminClient.from("usernames").delete().eq("user_id", verified.uid);
-    await verified.adminClient.from("profiles").delete().eq("id", verified.uid);
-    const { error: deleteErr } = await verified.adminClient.auth.admin.deleteUser(verified.uid);
-    if (deleteErr) {
-      return res.status(500).json({ error: deleteErr.message || "Failed to delete Supabase Auth account." });
-    }
+    const actor = await resolveVerifiedActor(req);
+    await deleteAccountDataDb(actor.uid);
     return res.status(200).json({ success: true });
-  } catch (err: any) {
-    console.error("Account deletion failed:", err);
-    return res.status(500).json({ error: "Failed to delete account." });
+  } catch (error: unknown) {
+    console.error("Account deletion failed:", error);
+    const message = error instanceof Error ? error.message : "Failed to delete account.";
+    return res.status(500).json({ error: message });
   }
 });
 
 // Admin-only: list registered users and roles
-app.get("/api/admin/users", async (req, res) => {
+app.get("/api/admin/users", requireAuth, async (req: AuthRequest, res) => {
   try {
-    const verified = await verifyBearerSupabaseUser(req);
-    if ("errorStatus" in verified) {
-      return res.status(verified.errorStatus).json({ error: verified.errorMessage });
-    }
-    if (verified.role !== "admin") {
+    const actor = await resolveVerifiedActor(req);
+    if (actor.role !== "admin") {
       return res.status(403).json({ error: "Admin role required to access user directory." });
     }
-
-    const search = String(req.query.q || "").trim().toLowerCase();
-    const { data, error } = await verified.adminClient
-      .from("profiles")
-      .select("id, email, display_name, student_handle, display_handle, role, course, ca_level, course_preference, study_status, created_at, last_active_at")
-      .order("created_at", { ascending: false })
-      .limit(200);
-
-    if (error) {
-      return res.status(500).json({ error: error.message });
-    }
-
-    const users = (data || []).filter((u: any) => {
-      if (!search) return true;
-      return (
-        String(u.email || "").toLowerCase().includes(search) ||
-        String(u.display_name || "").toLowerCase().includes(search) ||
-        String(u.student_handle || "").toLowerCase().includes(search) ||
-        String(u.role || "").toLowerCase().includes(search)
-      );
-    });
-
-    return res.status(200).json({ users });
-  } catch (err: any) {
-    console.error("Admin users list error:", err);
-    return res.status(500).json({ error: "Failed to load users." });
+    const search = String(req.query.q || "");
+    const rows = await listAdminUsersDb(search);
+    return res.status(200).json({ users: rows });
+  } catch (error: unknown) {
+    console.error("Admin users list error:", error);
+    const message = error instanceof Error ? error.message : "Failed to load users.";
+    return res.status(500).json({ error: message });
   }
 });
 
 // Admin-only: update a user's role ('student' | 'admin')
-app.patch("/api/admin/users/:userId/role", async (req, res) => {
+app.patch("/api/admin/users/:userId/role", requireAuth, async (req: AuthRequest, res) => {
   try {
-    const verified = await verifyBearerSupabaseUser(req);
-    if ("errorStatus" in verified) {
-      return res.status(verified.errorStatus).json({ error: verified.errorMessage });
-    }
-    if (verified.role !== "admin") {
+    const actor = await resolveVerifiedActor(req);
+    if (actor.role !== "admin") {
       return res.status(403).json({ error: "Admin role required to modify user roles." });
     }
-
     const targetUserId = String(req.params.userId || "").trim();
     const nextRole = String(req.body?.role || "").trim().toLowerCase();
-    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuidPattern.test(targetUserId)) {
+    if (!targetUserId || targetUserId.length > 128) {
       return res.status(400).json({ error: "Invalid user ID format." });
     }
     if (nextRole !== "student" && nextRole !== "admin") {
       return res.status(400).json({ error: "Role must be either 'student' or 'admin'." });
     }
-
-    // Prevent demoting the last remaining admin account
-    if (nextRole === "student") {
-      const { data: admins } = await verified.adminClient
-        .from("profiles")
-        .select("id")
-        .eq("role", "admin");
-      if (admins && admins.length <= 1 && admins.some((a: any) => a.id === targetUserId)) {
-        return res.status(400).json({ error: "Cannot demote the last remaining admin account." });
-      }
+    const result = await updateUserRoleDb(targetUserId, nextRole);
+    if ("error" in result) {
+      return res.status(result.status).json({ error: result.error });
     }
-
-    const { data: updated, error } = await verified.adminClient
-      .from("profiles")
-      .update({ role: nextRole, updated_at: new Date().toISOString() })
-      .eq("id", targetUserId)
-      .select("id, email, display_name, student_handle, role")
-      .maybeSingle();
-
-    if (error) {
-      return res.status(500).json({ error: error.message });
-    }
-    if (!updated) {
-      return res.status(404).json({ error: "User profile not found." });
-    }
-
-    return res.status(200).json({ user: updated });
-  } catch (err: any) {
-    console.error("Admin role update error:", err);
-    return res.status(500).json({ error: "Failed to update role." });
+    return res.status(200).json({ user: result.user });
+  } catch (error: unknown) {
+    console.error("Admin role update error:", error);
+    const message = error instanceof Error ? error.message : "Failed to update role.";
+    return res.status(500).json({ error: message });
   }
 });
 
-// Iframe-safe Supabase OAuth popup callback handler
-app.get("/auth/callback", (_req, res) => {
-  res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.status(200).send(`<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Completing Sign-In | practACE</title>
-  <style>
-    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #051424; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
-    .box { text-align: center; padding: 28px 32px; border: 1px solid #1e293b; border-radius: 14px; background: #0b192c; max-width: 360px; }
-    .title { font-size: 15px; font-weight: 700; margin: 0 0 8px; }
-    .sub { font-size: 12px; color: #94a3b8; margin: 0; }
-  </style>
-</head>
-<body>
-  <div class="box">
-    <p class="title">Completing Google Sign-In...</p>
-    <p class="sub">You can close this window if it does not close automatically.</p>
-  </div>
-  <script>
-    (function () {
-      try {
-        if (window.opener && !window.opener.closed) {
-          window.opener.postMessage(
-            {
-              type: "practace_supabase_oauth_callback",
-              url: window.location.href,
-              hash: window.location.hash || "",
-              search: window.location.search || ""
-            },
-            window.location.origin
-          );
-          setTimeout(function () { window.close(); }, 180);
-        } else {
-          window.location.replace("/" + (window.location.search || "") + (window.location.hash || ""));
-        }
-      } catch (e) {
-        window.location.replace("/");
-      }
-    })();
-  </script>
-</body>
-</html>`);
+// Authenticated relational document / collection CRUD
+app.post("/api/db/doc/get", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const segments = Array.isArray(req.body?.segments) ? req.body.segments.map(String) : [];
+    if (segments.length === 0) {
+      return res.status(400).json({ error: "Missing document path segments." });
+    }
+    const actor = await resolveVerifiedActor(req);
+    const docSnap = await getDocumentBySegments(actor, segments);
+    return res.status(200).json(docSnap);
+  } catch (error: unknown) {
+    console.error("Failed to fetch document:", error);
+    const message = error instanceof Error ? error.message : "Failed to fetch document.";
+    return res.status(500).json({ error: message });
+  }
+});
+
+app.post("/api/db/collection/list", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const segments = Array.isArray(req.body?.segments) ? req.body.segments.map(String) : [];
+    const constraints: StoreConstraint[] = Array.isArray(req.body?.constraints)
+      ? req.body.constraints
+      : [];
+    if (segments.length === 0) {
+      return res.status(400).json({ error: "Missing collection path segments." });
+    }
+    const actor = await resolveVerifiedActor(req);
+    const items = await listDocumentsBySegments(actor, segments, constraints);
+    return res.status(200).json({ items });
+  } catch (error: unknown) {
+    console.error("Failed to list collection:", error);
+    const message = error instanceof Error ? error.message : "Failed to list records.";
+    return res.status(500).json({ error: message });
+  }
+});
+
+app.post("/api/db/doc/set", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const segments = Array.isArray(req.body?.segments) ? req.body.segments.map(String) : [];
+    const data = req.body?.data && typeof req.body.data === "object" ? req.body.data : null;
+    const merge = Boolean(req.body?.merge);
+    if (segments.length === 0 || !data) {
+      return res.status(400).json({ error: "Missing document path segments or data payload." });
+    }
+    const actor = await resolveVerifiedActor(req);
+    await upsertDocumentBySegments(actor, segments, data, merge);
+    return res.status(200).json({ success: true });
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === "Forbidden") {
+      return res.status(403).json({ error: "Forbidden" });
+    }
+    console.error("Failed to save document:", error);
+    const message = error instanceof Error ? error.message : "Failed to save record.";
+    return res.status(500).json({ error: message });
+  }
+});
+
+app.post("/api/db/doc/delete", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const segments = Array.isArray(req.body?.segments) ? req.body.segments.map(String) : [];
+    if (segments.length === 0) {
+      return res.status(400).json({ error: "Missing document path segments." });
+    }
+    const actor = await resolveVerifiedActor(req);
+    await deleteDocumentBySegments(actor, segments);
+    return res.status(200).json({ success: true });
+  } catch (error: unknown) {
+    console.error("Failed to delete document:", error);
+    const message = error instanceof Error ? error.message : "Failed to delete record.";
+    return res.status(500).json({ error: message });
+  }
+});
+
+// Username Registry Endpoints
+app.get("/api/db/usernames", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    await resolveVerifiedActor(req);
+    const list = await listUsernamesDb();
+    return res.status(200).json({ usernames: list });
+  } catch (error: unknown) {
+    console.error("Failed to list usernames:", error);
+    const message = error instanceof Error ? error.message : "Failed to load usernames.";
+    return res.status(500).json({ error: message });
+  }
+});
+
+app.get("/api/db/usernames/check", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const actor = await resolveVerifiedActor(req);
+    const handle = String(req.query.handle || "").trim().toLowerCase();
+    if (!handle) {
+      return res.status(400).json({ error: "Missing handle parameter." });
+    }
+    const result = await checkUsernameAvailabilityDb(handle, actor.uid);
+    return res.status(200).json(result);
+  } catch (error: unknown) {
+    console.error("Failed to check username availability:", error);
+    const message = error instanceof Error ? error.message : "Failed to check username.";
+    return res.status(500).json({ error: message });
+  }
+});
+
+app.get("/api/db/usernames/mine", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const actor = await resolveVerifiedActor(req);
+    const displayHandle = await getOwnUsernameDb(actor.uid);
+    return res.status(200).json({ displayHandle });
+  } catch (error: unknown) {
+    console.error("Failed to load current username:", error);
+    const message = error instanceof Error ? error.message : "Failed to load username.";
+    return res.status(500).json({ error: message });
+  }
+});
+
+app.post("/api/db/usernames/claim", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const actor = await resolveVerifiedActor(req);
+    const normalized = String(req.body?.normalized || "").trim().toLowerCase();
+    const display = String(req.body?.display || "").trim();
+    const displayName = typeof req.body?.displayName === "string" ? req.body.displayName : undefined;
+    if (!normalized || !display) {
+      return res.status(400).json({ error: "Missing username handle." });
+    }
+    const result = await claimUsernameDb(actor, normalized, display, displayName);
+    return res.status(200).json(result);
+  } catch (error: unknown) {
+    console.error("Failed to claim username:", error);
+    const message = error instanceof Error ? error.message : "Failed to claim username.";
+    return res.status(500).json({ error: message });
+  }
+});
+
+app.delete("/api/db/usernames/mine", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const actor = await resolveVerifiedActor(req);
+    await releaseUsernameDb(actor.uid);
+    return res.status(200).json({ success: true });
+  } catch (error: unknown) {
+    console.error("Failed to release username:", error);
+    const message = error instanceof Error ? error.message : "Failed to release username.";
+    return res.status(500).json({ error: message });
+  }
+});
+
+// Practice Arena Mistake Queue Endpoints
+app.get("/api/db/mistake-queue", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const actor = await resolveVerifiedActor(req);
+    const caLevel = String(req.query.caLevel || "final").trim();
+    const entries = await fetchMistakeQueueDb(actor.uid, caLevel);
+    return res.status(200).json({ entries });
+  } catch (error: unknown) {
+    console.error("Failed to fetch mistake queue:", error);
+    const message = error instanceof Error ? error.message : "Failed to load mistake queue.";
+    return res.status(500).json({ error: message });
+  }
+});
+
+app.put("/api/db/mistake-queue", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const actor = await resolveVerifiedActor(req);
+    const caLevel = String(req.body?.caLevel || "final").trim();
+    const bank = req.body?.bank && typeof req.body.bank === "object" ? req.body.bank : {};
+    await syncMistakeQueueDb(actor.uid, caLevel, bank);
+    return res.status(200).json({ success: true });
+  } catch (error: unknown) {
+    console.error("Failed to sync mistake queue:", error);
+    const message = error instanceof Error ? error.message : "Failed to save mistake queue.";
+    return res.status(500).json({ error: message });
+  }
 });
 
 const PUBLISHED_FALLBACK_ORIGIN = "https://ais-pre-fwhffowdtb5gogqqr6bfmm-644692813709.asia-east1.run.app";

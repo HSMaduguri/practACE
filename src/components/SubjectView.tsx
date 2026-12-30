@@ -222,7 +222,7 @@ export default function SubjectView({
             <button
               type="button"
               onClick={() => setSelectedCALevel('final')}
-              className="h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
+              className="h-10 w-full sm:w-auto justify-center px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
             >
               <BrainCircuit className="h-4 w-4 shrink-0" />
               <span>Switch to CA Final Knowledge Hub</span>
@@ -510,9 +510,9 @@ export default function SubjectView({
         {/* Subject Detail Header Card */}
         <div
           id="subject-header-card"
-          className="p-6 rounded-2xl bg-cav-card border border-cav-border shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden"
+          className="p-4 sm:p-6 rounded-2xl bg-cav-card border border-cav-border shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden"
         >
-          <div className="flex items-center gap-4 relative z-10 min-w-0">
+          <div className="flex items-center gap-3 sm:gap-4 relative z-10 min-w-0">
             <div className="min-h-12 min-w-12 px-3 py-2 w-auto shrink-0 rounded-xl bg-cav-accent/15 text-cav-accent font-display font-black flex items-center justify-center text-base sm:text-lg border border-cav-accent/25 shadow-sm whitespace-nowrap">
               {getSubjectShortLabel(selectedSubjectId)}
             </div>
@@ -527,17 +527,17 @@ export default function SubjectView({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 relative z-10 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 relative z-10 self-start sm:self-auto max-w-full">
             {subjectProspectusPdfs.map((pdfItem) => (
               <button
                 key={pdfItem.url}
                 type="button"
                 onClick={() => setActiveProspectusPdf(pdfItem)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/45 text-amber-200 text-xs font-mono font-bold rounded-xl whitespace-nowrap shadow-xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/45 text-amber-200 text-xs font-mono font-bold rounded-xl max-w-full shadow-xs transition cursor-pointer"
                 title={`View Official ${caLevel.startsWith('cma_') ? 'ICMAI Study Notes' : 'ICAI Prospectus Syllabus'} PDF — ${pdfItem.label}`}
               >
                 <FileText className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                <span>
+                <span className="truncate">
                   {subjectProspectusPdfs.length > 1
                     ? pdfItem.label.split('(')[0].split('—')[0].trim() + (caLevel.startsWith('cma_') ? ' Study Notes PDF' : ' Syllabus PDF')
                     : caLevel.startsWith('cma_')

@@ -965,7 +965,7 @@ export default function FlashcardsView({ subjectId, subjectName }: FlashcardsVie
 
                       {/* Single-Row Bottom Action & Confidence Bar */}
                       <div className="shrink-0 pt-2.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex-1 min-w-[240px]">
+                        <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[240px]">
                           {renderConfidenceMeter(activeSwiperCard)}
                         </div>
 
@@ -1017,8 +1017,8 @@ export default function FlashcardsView({ subjectId, subjectName }: FlashcardsVie
                         </div>
                       </div>
 
-                      {/* Middle Fixed Content Area — Scaled for 100% Visibility without Scrollbars */}
-                      <div className="flex-1 flex flex-col justify-center py-2 overflow-hidden">
+                      {/* Middle Content Area — Scrollable on short mobile viewports so answers never clip */}
+                      <div className="flex-1 flex flex-col justify-start sm:justify-center py-2 overflow-y-auto overflow-x-auto">
                         <div 
                           className="text-slate-100 text-sm sm:text-[15px] leading-snug [&_*]:!text-[13.5px] sm:[&_*]:!text-[14.5px] [&_*]:!leading-snug [&_p]:!mb-1.5 [&_ul]:!space-y-1 [&_li]:!leading-snug [&_div]:!p-2 [&_table]:!text-[13px] [&_td]:!p-1.5 [&_th]:!p-1.5 [&_strong]:!text-white [&_strong]:!font-extrabold"
                           dangerouslySetInnerHTML={{ __html: activeSwiperCard.answerHtml }}
@@ -1027,7 +1027,7 @@ export default function FlashcardsView({ subjectId, subjectName }: FlashcardsVie
 
                       {/* Single-Row Bottom Action & Confidence Bar */}
                       <div className="shrink-0 pt-2.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex-1 min-w-[240px]">
+                        <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[240px]">
                           {renderConfidenceMeter(activeSwiperCard)}
                         </div>
 

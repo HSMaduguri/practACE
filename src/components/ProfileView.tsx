@@ -865,7 +865,7 @@ export default function ProfileView({
     setResetSuccess(null);
     try {
       await updateSupabasePassword(newPassword.trim());
-      setResetSuccess('Your Supabase account password has been updated.');
+      setResetSuccess('Your account password has been updated.');
       setNewPassword('');
     } catch (err: any) {
       setResetError(err?.message || 'Failed to update password.');
@@ -1280,7 +1280,7 @@ export default function ProfileView({
                   <span className={`font-bold text-right whitespace-nowrap ${
                     isSignedInUser && auth.currentUser ? 'text-emerald-400' : 'text-amber-400'
                   }`}>
-                    {isSignedInUser && auth.currentUser ? 'Supabase Connected' : 'Local Guest Mode'}
+                    {isSignedInUser && auth.currentUser ? 'Account Active' : 'Local Guest Mode'}
                   </span>
                   {isSignedInUser && auth.currentUser ? (
                     <button
@@ -1298,7 +1298,7 @@ export default function ProfileView({
                         }
                       }}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold transition cursor-pointer disabled:opacity-50"
-                      title="Sync all study data to Firebase Cloud now"
+                      title="Sync all study data now"
                     >
                       <RefreshCw className={`h-2.5 w-2.5 ${isManualSyncing ? 'animate-spin' : ''}`} />
                       <span>{cloudSyncFeedback || (isManualSyncing ? 'Syncing' : 'Sync Now')}</span>

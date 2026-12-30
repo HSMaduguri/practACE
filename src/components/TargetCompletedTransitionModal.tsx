@@ -203,16 +203,16 @@ export default function TargetCompletedTransitionModal({
             {/* Option A: Increase Planned Time & Keep Studying Current Task */}
             {onExtend && (
               <div className="p-3.5 bg-slate-950/70 border border-indigo-500/35 rounded-2xl space-y-2.5 shrink-0">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="text-xs font-bold text-indigo-300 uppercase font-mono tracking-wider flex items-center gap-1.5">
-                    <PlusCircle className="h-3.5 w-3.5 text-indigo-400" />
-                    Increase Planned Time (Keep Studying This Target)
+                    <PlusCircle className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
+                    <span>Increase Planned Time (Keep Studying This Target)</span>
                   </span>
                   <span className="text-[9px] font-mono text-cyan-400 bg-cyan-950/50 border border-cyan-800/40 px-2 py-0.5 rounded">
                     24H Clock + Planner Sync
                   </span>
                 </div>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {[15, 30, 45, 60].map((mins) => {
                     const isSelected = selectedExtension === mins && customExtensionInput.trim() === '';
                     return (

@@ -456,7 +456,7 @@ const SpacedRetentionHub: React.FC<SpacedRetentionHubProps> = ({
 
       {/* Filter Bar + Feedback Notice */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 self-start">
+        <div className="flex flex-wrap sm:inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-full self-start">
           {(
             [
               { id: 'due', label: `Due Today (${queue.dueTodayCount})` },
@@ -475,7 +475,7 @@ const SpacedRetentionHub: React.FC<SpacedRetentionHubProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap font-mono tabular-nums ${
+              className={`min-h-[36px] sm:min-h-0 px-2.5 sm:px-3 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap font-mono tabular-nums ${
                 filter === tab.id
                   ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -582,16 +582,16 @@ const SpacedRetentionHub: React.FC<SpacedRetentionHubProps> = ({
                 </div>
 
                 {/* Right: Active Recall Check-In + Closed-Loop Execution Buttons */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
                   <div
-                    className="inline-flex items-center gap-1 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80"
+                    className="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 max-w-full"
                     role="group"
                     aria-label={`Rate recall for ${item.chapterName}`}
                   >
                     <button
                       type="button"
                       onClick={() => handleRecall(item, 'forgot')}
-                      className="min-h-[32px] px-2 py-1 rounded-md text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1"
+                      className="min-h-[36px] sm:min-h-[32px] px-2.5 sm:px-2 py-1 rounded-md text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1"
                       title="Forgot — repeat tomorrow (1d)"
                     >
                       <RotateCcw className="h-3 w-3 shrink-0" />
@@ -600,7 +600,7 @@ const SpacedRetentionHub: React.FC<SpacedRetentionHubProps> = ({
                     <button
                       type="button"
                       onClick={() => handleRecall(item, 'hard')}
-                      className="min-h-[32px] px-2 py-1 rounded-md text-[11px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60 transition-colors cursor-pointer whitespace-nowrap"
+                      className="min-h-[36px] sm:min-h-[32px] px-2.5 sm:px-2 py-1 rounded-md text-[11px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60 transition-colors cursor-pointer whitespace-nowrap"
                       title="Hard recall — repeat in 2 days"
                     >
                       Hard
@@ -608,7 +608,7 @@ const SpacedRetentionHub: React.FC<SpacedRetentionHubProps> = ({
                     <button
                       type="button"
                       onClick={() => handleRecall(item, 'good')}
-                      className="min-h-[32px] px-2 py-1 rounded-md text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer whitespace-nowrap"
+                      className="min-h-[36px] sm:min-h-[32px] px-2.5 sm:px-2 py-1 rounded-md text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer whitespace-nowrap"
                       title="Good recall — advance to next spaced box"
                     >
                       Good
@@ -616,7 +616,7 @@ const SpacedRetentionHub: React.FC<SpacedRetentionHubProps> = ({
                     <button
                       type="button"
                       onClick={() => handleRecall(item, 'mastered')}
-                      className="min-h-[32px] px-2 py-1 rounded-md text-[11px] font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-950/60 transition-colors cursor-pointer whitespace-nowrap"
+                      className="min-h-[36px] sm:min-h-[32px] px-2.5 sm:px-2 py-1 rounded-md text-[11px] font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-950/60 transition-colors cursor-pointer whitespace-nowrap"
                       title="Mastered — push out 30 days"
                     >
                       Mastered

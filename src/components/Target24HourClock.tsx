@@ -3549,7 +3549,7 @@ export default function Target24HourClock({
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-4 gap-1 h-8">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-1 sm:h-8">
                   <button
                     type="button"
                     onClick={handleAutoBatch90MinBlocks}

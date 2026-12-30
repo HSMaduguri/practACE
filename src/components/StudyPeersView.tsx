@@ -2525,7 +2525,7 @@ export const StudyPeersView: React.FC = () => {
             {/* Left 8 Cols: Privacy-Respecting Leaderboard Table */}
             <div className="xl:col-span-8 bg-slate-900/90 rounded-2xl border border-slate-800 overflow-hidden min-w-0">
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse tabular-nums">
+                <table className="w-full min-w-[600px] sm:min-w-0 text-left border-collapse tabular-nums">
                   <thead>
                     <tr className="border-b border-slate-800 bg-slate-950/85 text-[10.5px] font-mono font-bold text-slate-400">
                       <th className="py-3 px-3.5">Rank</th>

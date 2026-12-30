@@ -13216,7 +13216,7 @@ export default function DigitalPomodora({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-5 gap-1.5 pt-1">
+                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 pt-1">
                       {[25, 30, 45, 60, 90].map(mins => (
                         <button
                           key={mins}
@@ -13306,7 +13306,7 @@ export default function DigitalPomodora({
               </div>
 
               {/* Mode Tabs (Theory & Study | MCQ Practice | Mock Test) */}
-              <div className="grid grid-cols-3 gap-2 bg-slate-950 p-1.5 rounded-2xl border border-slate-850 shrink-0">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 sm:gap-2 bg-slate-950 p-1.5 rounded-2xl border border-slate-850 shrink-0">
                 <button
                   type="button"
                   onClick={() => setStudySubMode('study')}
@@ -14346,7 +14346,7 @@ export default function DigitalPomodora({
                 <label className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold block">
                   Quick Select Break Duration
                 </label>
-                <div className="grid grid-cols-5 gap-2">
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                   {[5, 10, 15, 20, 30].map((mins) => {
                     const isSelected = Number(tempBreakMinutesInput) === mins;
                     return (
@@ -14466,7 +14466,7 @@ export default function DigitalPomodora({
                   <div className="flex flex-col justify-center min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h1 className="text-base sm:text-lg font-black text-white tracking-tight font-display whitespace-nowrap leading-tight">
-                        Study Room
+                        Study Desk
                       </h1>
                     </div>
                   </div>
@@ -14596,10 +14596,10 @@ export default function DigitalPomodora({
                   type="button"
                   onClick={onGoToRevisionPlanner}
                   className="focus-toolbar-btn focus-toolbar-amber header-diminish-btn h-10 sm:h-9.5 w-full sm:w-auto px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 bg-amber-500/18 hover:bg-amber-500/28 text-amber-100 border border-amber-400/40 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
-                  title="Open Revision Report to inspect syllabus revision status and logged hours"
+                  title="Open Study Reports to inspect syllabus revision status and logged hours"
                 >
                   <FileText className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-                  <span>Revision Report</span>
+                  <span>Study Reports</span>
                 </button>
               )}
 
@@ -14689,7 +14689,7 @@ export default function DigitalPomodora({
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
                   Check-In Interval (Default 120m)
                 </label>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {[60, 90, 120, 150].map((mins) => (
                     <button
                       key={mins}
@@ -14741,7 +14741,7 @@ export default function DigitalPomodora({
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
                   Default Continue Study Extension
                 </label>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {SMART_BREAK_CONTINUE_TABS.map((mins) => (
                     <button
                       key={mins}
@@ -15330,11 +15330,11 @@ export default function DigitalPomodora({
             </div>
 
             {/* Row 2: Fixed-height 3-Column Metric Tabs (Target Set, Accumulated Time, Waiting / Pending) */}
-            <div className="focus-target-metrics-strip relative z-10 h-[58px] min-h-[58px] max-h-[58px] grid grid-cols-3 gap-2.5 bg-slate-950/55 backdrop-blur-md border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-2 rounded-xl font-mono text-center items-center shrink-0">
+            <div className="focus-target-metrics-strip relative z-10 h-[58px] min-h-[58px] max-h-[58px] grid grid-cols-3 gap-1.5 sm:gap-2.5 bg-slate-950/55 backdrop-blur-md border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-1.5 sm:p-2 rounded-xl font-mono text-center items-center shrink-0">
               {/* Planned Time */}
-              <div className="focus-target-metric-cell h-[42px] px-2 rounded-lg bg-white/[0.035] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col items-center justify-center overflow-hidden">
-                <span className="text-[9px] font-bold uppercase text-slate-300/90 block leading-tight truncate">Planned Time</span>
-                <span className={`text-xs font-black font-sans mt-0.5 block truncate leading-tight tabular-nums ${
+              <div className="focus-target-metric-cell min-w-0 h-[42px] px-1 sm:px-2 rounded-lg bg-white/[0.035] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col items-center justify-center overflow-hidden">
+                <span className="text-[8.5px] sm:text-[9px] font-bold uppercase text-slate-300/90 block leading-tight truncate max-w-full">Planned Time</span>
+                <span className={`text-[11px] sm:text-xs font-black font-sans mt-0.5 block truncate max-w-full leading-tight tabular-nums ${
                   activeFocusTask && activeFocusTaskElapsedInfo ? 'text-amber-300' : 'text-slate-500'
                 }`}>
                   {activeFocusTask && activeFocusTaskElapsedInfo
@@ -15344,10 +15344,10 @@ export default function DigitalPomodora({
               </div>
 
               {/* Accumulated Time */}
-              <div className="focus-target-metric-cell h-[42px] px-2 rounded-lg bg-white/[0.035] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col items-center justify-center overflow-hidden">
-                <span className="text-[9px] font-bold uppercase text-slate-300/90 block leading-tight truncate">Accumulated Time</span>
-                <div className="flex items-center justify-center gap-1 mt-0.5 leading-tight">
-                  <span className={`text-xs font-black font-sans truncate tabular-nums ${
+              <div className="focus-target-metric-cell min-w-0 h-[42px] px-1 sm:px-2 rounded-lg bg-white/[0.035] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col items-center justify-center overflow-hidden">
+                <span className="text-[8.5px] sm:text-[9px] font-bold uppercase text-slate-300/90 block leading-tight truncate max-w-full">Accumulated</span>
+                <div className="flex items-center justify-center gap-1 mt-0.5 leading-tight max-w-full">
+                  <span className={`text-[11px] sm:text-xs font-black font-sans truncate tabular-nums ${
                     activeFocusTask && activeFocusTaskElapsedInfo
                       ? activeFocusTaskElapsedInfo.isExceeded
                         ? 'text-rose-400'
@@ -15369,8 +15369,8 @@ export default function DigitalPomodora({
               </div>
 
               {/* Waiting / Pending Time */}
-              <div className="focus-target-metric-cell h-[42px] px-2 rounded-lg bg-white/[0.035] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col items-center justify-center overflow-hidden">
-                <span className="text-[9px] font-bold uppercase text-slate-300/90 block leading-tight truncate">Waiting / Pending</span>
+              <div className="focus-target-metric-cell min-w-0 h-[42px] px-1 sm:px-2 rounded-lg bg-white/[0.035] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex flex-col items-center justify-center overflow-hidden">
+                <span className="text-[8.5px] sm:text-[9px] font-bold uppercase text-slate-300/90 block leading-tight truncate max-w-full">Remaining</span>
                 <span className={`text-xs font-black font-sans mt-0.5 block truncate leading-tight tabular-nums ${
                   activeFocusTask && activeFocusTaskElapsedInfo
                     ? activeFocusTaskElapsedInfo.isExceeded
@@ -15915,7 +15915,7 @@ export default function DigitalPomodora({
           />
 
           {/* Radiant ambient glow */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-[#00f3ff]/10 rounded-full blur-[100px] pointer-events-none" />
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(400px,90vw)] h-[min(400px,90vw)] bg-[#00f3ff]/10 rounded-full blur-[100px] pointer-events-none" />
 
           {/* Custom Confetti Particles */}
           <div className="absolute inset-0 pointer-events-none overflow-hidden">
@@ -16383,7 +16383,7 @@ export default function DigitalPomodora({
 
           {/* Compact Single-Row Bottom Channel Switcher */}
           <div className="w-full max-w-3xl z-10 shrink-0">
-            <div className="master-clock-fs-dock grid grid-cols-5 gap-1.5 sm:gap-2 bg-slate-900/70 border border-slate-800 p-1.5 rounded-2xl">
+            <div className="master-clock-fs-dock grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-2 bg-slate-900/70 border border-slate-800 p-1.5 rounded-2xl">
               {/* Study */}
               <button
                 type="button"
@@ -16938,7 +16938,7 @@ export default function DigitalPomodora({
             </div>
 
             {/* Mode Tabs (Study Mode | Desk Break | Deep Sleep | Daily Routines) */}
-            <div className="grid grid-cols-4 gap-2 bg-slate-950 p-1.5 rounded-2xl border border-slate-850 shrink-0">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 bg-slate-950 p-1.5 rounded-2xl border border-slate-850 shrink-0">
               {(['study', 'break', 'sleep', 'routine'] as const).map((m) => {
                 const active = manualMode === m;
                 return (
@@ -18419,12 +18419,12 @@ export default function DigitalPomodora({
                         {r.label}
                       </span>
                       {r.isFixed && !isOthers && (
-                        <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
+                        <span className="hidden sm:inline text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
                           {r.id === 'breakfast' || r.id === 'lunch' || r.id === 'dinner' ? 'System Meal' : 'System Built-in'}
                         </span>
                       )}
                       {isOthers && (
-                        <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/25 shrink-0">
+                        <span className="hidden sm:inline text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/25 shrink-0">
                           Residual
                         </span>
                       )}
@@ -18896,7 +18896,7 @@ export default function DigitalPomodora({
                             <label className="text-[10px] font-mono uppercase font-bold text-slate-400 block">
                               1. Select {levelConfig.shortName} Paper:
                             </label>
-                            <div className="grid grid-cols-6 gap-1.5">
+                            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                               {levelSubjectIds.map((subId) => {
                                 const isSelected = newTaskTargetSubject === subId;
                                 const colors = SUBJECT_COLORS[subId];
@@ -19047,7 +19047,7 @@ export default function DigitalPomodora({
                           <div className="space-y-3">
                             {/* Active Milestone Selector Bar */}
                             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-850">
-                              <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+                              <div className="flex items-center gap-2 flex-1 min-w-0 w-full sm:w-auto">
                                 <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono font-black text-[10px] shrink-0">
                                   🎯 ACTIVE MILESTONE
                                 </span>
@@ -19067,7 +19067,7 @@ export default function DigitalPomodora({
                                       }
                                     }
                                   }}
-                                  className="bg-slate-900 border border-slate-750 rounded-xl px-2.5 py-1 text-xs font-bold text-white focus:outline-none focus:border-amber-400 cursor-pointer flex-1 truncate"
+                                  className="bg-slate-900 border border-slate-750 rounded-xl px-2.5 py-1 text-xs font-bold text-white focus:outline-none focus:border-amber-400 cursor-pointer flex-1 min-w-0 truncate"
                                 >
                                   {sortedPomoCheckpoints.map((item, i) => (
                                     <option key={item.id} value={item.id}>
@@ -19082,8 +19082,8 @@ export default function DigitalPomodora({
                             </div>
 
                             {/* Search Milestone Chapters + Quick "Other" Button */}
-                            <div className="flex items-center gap-2">
-                              <div className="relative flex-1">
+                            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                              <div className="relative flex-1 min-w-[160px]">
                                 <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                                 <input
                                   type="text"
@@ -19195,7 +19195,7 @@ export default function DigitalPomodora({
                         <label className="text-[10px] font-mono uppercase font-bold text-slate-400 block">
                           Select {levelConfig.shortName} Paper:
                         </label>
-                        <div className="grid grid-cols-6 gap-1.5">
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                           {levelSubjectIds.map((subId) => {
                             const isSelected = newTaskTargetSubject === subId;
                             const colors = SUBJECT_COLORS[subId];

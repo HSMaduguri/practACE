@@ -122,7 +122,7 @@ const SleepTooltip = ({ active, payload }: any) => {
       : `${mins} mins`;
 
     return (
-      <div className="p-3.5 bg-slate-950/95 border border-slate-800 rounded-xl shadow-2xl space-y-2 text-xs text-slate-300 font-sans z-50 min-w-[210px]">
+      <div className="p-3.5 bg-slate-950/95 border border-slate-800 rounded-xl shadow-2xl space-y-2 text-xs text-slate-300 font-sans z-50 min-w-[180px] sm:min-w-[210px] max-w-[calc(100vw-2rem)]">
         <div className="border-b border-slate-900 pb-1.5 flex items-center justify-between gap-2">
           <p className="font-extrabold text-white font-mono text-[11px]">{data.fullDate || data.name}</p>
           <span className={`px-2 py-0.5 rounded-full text-[9px] font-mono font-bold uppercase tracking-wider ${
@@ -1206,7 +1206,7 @@ export default function MentalWellbeingView({
                     </div>
 
                     {/* Quick Presets */}
-                    <div className="grid grid-cols-6 gap-1.5">
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                       {[5, 10, 15, 20, 25, 30].map((m) => (
                         <button
                           key={m}
@@ -1215,7 +1215,7 @@ export default function MentalWellbeingView({
                             setSelectedNapPreset(m);
                             setCustomNapInput('');
                           }}
-                          className={`h-7 rounded-lg text-[10px] font-mono font-bold transition border cursor-pointer flex items-center justify-center ${
+                          className={`min-h-[38px] sm:min-h-0 h-7 rounded-lg text-[10px] font-mono font-bold transition border cursor-pointer flex items-center justify-center ${
                             selectedNapPreset === m && !customNapInput
                               ? 'bg-amber-500 text-slate-950 border-amber-400 font-black'
                               : 'bg-cav-card text-slate-400 border-cav-border hover:text-white'
@@ -1844,8 +1844,8 @@ export default function MentalWellbeingView({
                 </div>
 
                 {/* Structured Diagnostics Parameters Table */}
-                <div className="overflow-hidden rounded-xl border border-slate-900 bg-[#0b0f19]">
-                  <table className="w-full text-left border-collapse text-[11px] text-slate-300">
+                <div className="overflow-x-auto rounded-xl border border-slate-900 bg-[#0b0f19]">
+                  <table className="w-full min-w-[340px] sm:min-w-0 text-left border-collapse text-[11px] text-slate-300">
                     <thead>
                       <tr className="bg-slate-950 border-b border-slate-900 text-[9px] text-slate-500 font-mono font-bold uppercase tracking-wider">
                         <th className="p-2.5">Diagnostic Parameter</th>

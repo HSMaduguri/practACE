@@ -245,9 +245,9 @@ export const TargetReconciliationModal: React.FC<TargetReconciliationModalProps>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {/* Planned Time Parity Card */}
             <div className="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-850 space-y-2.5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[10px] font-mono uppercase font-black tracking-wider text-emerald-400 flex items-center gap-1.5">
-                  <Target className="h-3.5 w-3.5" />
+                  <Target className="h-3.5 w-3.5 shrink-0" />
                   <span>Planned Time Parity Invariant (1:1 Lockstep)</span>
                 </span>
                 <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[9.5px] font-bold">
@@ -256,7 +256,7 @@ export const TargetReconciliationModal: React.FC<TargetReconciliationModalProps>
                     : 'Reconciled'}
                 </span>
               </div>
-              <div className="grid grid-cols-4 gap-2 font-mono text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-center">
                 <div className="p-2 rounded-xl bg-slate-900/80 border border-slate-800">
                   <span className="text-[8.5px] text-slate-400 uppercase block">24H Clock</span>
                   <span className="text-xs sm:text-sm font-black text-white block mt-0.5">
@@ -286,16 +286,16 @@ export const TargetReconciliationModal: React.FC<TargetReconciliationModalProps>
 
             {/* Actual Logged Time & Completion Parity Card */}
             <div className="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-850 space-y-2.5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[10px] font-mono uppercase font-black tracking-wider text-cyan-400 flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5" />
+                  <Clock className="h-3.5 w-3.5 shrink-0" />
                   <span>Actual Logged Time & Ledger Sync</span>
                 </span>
                 <span className="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-mono text-[9.5px] font-bold">
                   {summary.completedTargetsCount}/{summary.totalTargetsCount} Targets Completed
                 </span>
               </div>
-              <div className="grid grid-cols-4 gap-2 font-mono text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-center">
                 <div className="p-2 rounded-xl bg-slate-900/80 border border-slate-800">
                   <span className="text-[8.5px] text-slate-400 uppercase block">Session Logs</span>
                   <span className="text-xs sm:text-sm font-black text-cyan-300 block mt-0.5">

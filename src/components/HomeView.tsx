@@ -662,11 +662,11 @@ export default function HomeView({
                   </div>
                 </div>
 
-                <div className={`relative z-10 flex items-center justify-between px-4 py-3 border rounded-xl gap-3 ${
+                <div className={`relative z-10 flex flex-wrap items-center justify-between px-4 py-3 border rounded-xl gap-3 ${
                   darkMode ? 'bg-[#051424]/80 border-white/[0.05]' : 'bg-white/55 backdrop-blur-md border-white/80'
                 }`}>
                   <BrandMark size="sm" showIcon />
-                  <div className="text-right shrink-0">
+                  <div className="text-left sm:text-right min-w-0">
                     <span className="text-[11px] text-[#56e5a9] font-bold block">
                       CA (ICAI) &amp; CMA (ICMAI) Live
                     </span>
@@ -681,7 +681,7 @@ export default function HomeView({
         </section>
 
         {/* SECTION 2: Supported Professional Streams (3 Blocks: CA/CMA Foundation, CA/CMA Inter, CA/CMA Final) */}
-        <section className="w-full px-6 py-6 bg-transparent">
+        <section className="w-full safe-x-pad sm:px-6 py-6 bg-transparent">
           <div className="max-w-7xl mx-auto flex flex-col gap-3.5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-2.5">
               <span className="text-xs font-bold text-[#ffc174] tracking-wide">
@@ -736,7 +736,7 @@ export default function HomeView({
         </section>
 
         {/* SECTION 3: Core Modules (4x2 Aligned Grid) */}
-        <section className="w-full px-6 py-10 bg-transparent" id="features-grid">
+        <section className="w-full safe-x-pad sm:px-6 py-10 bg-transparent" id="features-grid">
           <div className="max-w-7xl mx-auto">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between mb-7 gap-5">
               <div>
@@ -751,7 +751,7 @@ export default function HomeView({
                 </p>
               </div>
 
-              <div className={`grid grid-cols-3 gap-1.5 p-1 rounded-xl border shrink-0 self-start lg:self-end ${
+              <div className={`flex flex-wrap sm:grid sm:grid-cols-3 gap-1.5 p-1 rounded-xl border w-full sm:w-auto max-w-full shrink-0 self-start lg:self-end ${
                 darkMode ? 'bg-[#0d1c2d] border-white/[0.06]' : 'bg-slate-200/60 backdrop-blur-md border-white/75 shadow-inner'
               }`}>
                 {[
@@ -773,7 +773,7 @@ export default function HomeView({
                     }}
                     whileTap={{ scale: 0.98 }}
                     transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-                    className="px-3.5 py-2 text-xs rounded-lg font-semibold cursor-pointer whitespace-nowrap text-center"
+                    className="flex-1 sm:flex-none px-2.5 sm:px-3.5 py-2 text-[11px] sm:text-xs rounded-lg font-semibold cursor-pointer whitespace-nowrap text-center min-h-[38px] sm:min-h-0"
                   >
                     {tab.label}
                   </motion.button>
@@ -828,7 +828,7 @@ export default function HomeView({
         </section>
 
         {/* SECTION 4: 3-Phase Preparation Lifecycle */}
-        <section className="w-full px-6 py-10 bg-transparent" id="preparation-phases">
+        <section className="w-full safe-x-pad sm:px-6 py-10 bg-transparent" id="preparation-phases">
           <div className="max-w-7xl mx-auto">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-7 gap-4">
               <div>
@@ -936,8 +936,8 @@ export default function HomeView({
         </section>
 
         {/* SECTION 5: About the Founder & Dedicated Founder Portrait Space */}
-        <section className="w-full px-6 pt-8 pb-20 bg-transparent" id="founder-story">
-          <div className={`max-w-7xl mx-auto rounded-2xl border p-6 sm:p-8 lg:p-10 relative overflow-hidden ${
+        <section className="w-full safe-x-pad sm:px-6 pt-8 pb-20 bg-transparent" id="founder-story">
+          <div className={`max-w-7xl mx-auto rounded-2xl border p-5 sm:p-8 lg:p-10 relative overflow-hidden ${
             darkMode ? 'bg-[#0d1c2d] border-white/[0.06]' : 'bg-white/58 backdrop-blur-2xl backdrop-saturate-[1.85] border-white/85 shadow-[inset_0_1.5px_0_rgba(255,255,255,0.96),0_16px_38px_-12px_rgba(15,35,66,0.14)]'
           }`}>
             <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">

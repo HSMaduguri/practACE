@@ -481,8 +481,8 @@ export default function StandardsOnAuditingView({ onExportPDF }: StandardsOnAudi
                 </div>
 
                 {/* Series Aligned Table */}
-                <div className="w-full overflow-hidden">
-                  <table className="w-full text-left border-collapse table-fixed">
+                <div className="w-full overflow-x-auto">
+                  <table className="w-full min-w-[680px] lg:min-w-0 text-left border-collapse lg:table-fixed">
                     <thead>
                       <tr className="border-b border-slate-800 bg-slate-950/60 text-[11px] font-mono uppercase tracking-wider text-slate-400">
                         <th className="py-2.5 px-2.5 w-11 text-center">#</th>
@@ -552,8 +552,8 @@ export default function StandardsOnAuditingView({ onExportPDF }: StandardsOnAudi
           /* FLAT CONTINUOUS MASTER INDEX TABLE (1–46) */
           /* ========================================================================= */
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden shadow-xs">
-            <div className="w-full overflow-hidden">
-              <table className="w-full text-left border-collapse table-fixed">
+            <div className="w-full overflow-x-auto">
+              <table className="w-full min-w-[720px] lg:min-w-0 text-left border-collapse lg:table-fixed">
                 <thead>
                   <tr className="border-b border-slate-800 bg-slate-900 text-[11px] font-mono uppercase tracking-wider text-slate-400">
                     <th className="py-3 px-2.5 w-12 text-center">Index</th>
