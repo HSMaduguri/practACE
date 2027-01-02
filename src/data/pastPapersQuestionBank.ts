@@ -1,11 +1,33 @@
-import type { SubjectId } from '../types.ts';
+import type { SubjectId, CMASubjectId } from '../types.ts';
 import {
   FOUNDATION_INTER_CHAPTERS_MAP,
   FOUNDATION_INTER_PAST_PAPERS,
 } from './foundationAndInterPracticeData.ts';
-import { CMA_CHAPTERS_MAP } from './cmaSyllabusData.ts';
+import { CA_CURRICULUM_LEVELS } from './curriculumLevels.ts';
 
-export type AttemptCode = 'May-26' | 'Jan-26' | 'Sep-25' | 'May-25' | 'Nov-24' | 'May-24';
+const CMA_CHAPTERS_FROM_CURRICULUM: Record<CMASubjectId, string[]> = (() => {
+  const map = {} as Record<CMASubjectId, string[]>;
+  for (const level of ['cma_foundation', 'cma_intermediate', 'cma_final'] as const) {
+    for (const sub of CA_CURRICULUM_LEVELS[level].subjects) {
+      map[sub.code as CMASubjectId] = sub.chapters || [];
+    }
+  }
+  return map;
+})();
+import { CMA_FINAL_SFM_WORKBOOK_QUESTIONS } from './cmaFinalSfmWorkbook.ts';
+import { CMA_FINAL_SCM_WORKBOOK_QUESTIONS } from './cmaFinalScmWorkbook.ts';
+import { CMA_FINAL_CMA_WORKBOOK_QUESTIONS } from './cmaFinalCmaWorkbook.ts';
+import { CMA_FINAL_CFR_WORKBOOK_QUESTIONS } from './cmaFinalCfrWorkbook.ts';
+import { CMA_FINAL_IDT_WORKBOOK_QUESTIONS } from './cmaFinalIdtWorkbook.ts';
+import { CMA_FINAL_SPBV_WORKBOOK_QUESTIONS } from './cmaFinalSpbvWorkbook.ts';
+import { CMA_INTER_FA_WORKBOOK_QUESTIONS } from './cmaInterFaWorkbook.ts';
+import { CMA_INTER_COST_WORKBOOK_QUESTIONS } from './cmaInterCostWorkbook.ts';
+import { CMA_INTER_OMSM_WORKBOOK_QUESTIONS } from './cmaInterOmsmWorkbook.ts';
+import { CMA_INTER_CAA_WORKBOOK_QUESTIONS } from './cmaInterCaaWorkbook.ts';
+import { CMA_INTER_FMDA_WORKBOOK_QUESTIONS } from './cmaInterFmdaWorkbook.ts';
+import { CMA_INTER_MA_WORKBOOK_QUESTIONS } from './cmaInterMaWorkbook.ts';
+
+export type AttemptCode = 'May-26' | 'Jan-26' | 'Sep-25' | 'May-25' | 'Nov-24' | 'May-24' | 'ICMAI-WB';
 export type SubjectShortCode = SubjectId;
 
 export interface PastPaperPdfEntry {
@@ -48,6 +70,7 @@ export const ATTEMPT_LIST: { code: AttemptCode; label: string }[] = [
   { code: 'May-25', label: 'May 2025' },
   { code: 'Nov-24', label: 'November 2024' },
   { code: 'May-24', label: 'May 2024' },
+  { code: 'ICMAI-WB', label: 'ICMAI Workbook (2025)' },
 ];
 
 export const SUBJECT_CHAPTERS_MAP: Record<SubjectShortCode, string[]> = {
@@ -146,7 +169,7 @@ export const SUBJECT_CHAPTERS_MAP: Record<SubjectShortCode, string[]> = {
     'Case Study: FEMA, IBC & Corporate Governance',
   ],
   ...FOUNDATION_INTER_CHAPTERS_MAP,
-  ...CMA_CHAPTERS_MAP,
+  ...CMA_CHAPTERS_FROM_CURRICULUM,
 };
 
 export const PAST_PAPERS_PDF_MANIFEST: PastPaperPdfEntry[] = [
@@ -1453,6 +1476,18 @@ export const INITIAL_PAST_PAPER_QUESTION_BANK: ExtractedPastPaperQuestion[] = [
       conclusion: 'Since the PV difference is 38.88% (≥ 10%), Sterling Forgings Ltd. accounts for the restructuring as a debt extinguishment under Ind AS 109. For Income Tax, the ₹30 Crore principal waiver of a capital asset loan is not taxable under Section 41(1) or Section 28(iv).'
     }
   },
-  ...FOUNDATION_INTER_PAST_PAPERS
+  ...FOUNDATION_INTER_PAST_PAPERS,
+  ...CMA_FINAL_SFM_WORKBOOK_QUESTIONS,
+  ...CMA_FINAL_SCM_WORKBOOK_QUESTIONS,
+  ...CMA_FINAL_CMA_WORKBOOK_QUESTIONS,
+  ...CMA_FINAL_CFR_WORKBOOK_QUESTIONS,
+  ...CMA_FINAL_IDT_WORKBOOK_QUESTIONS,
+  ...CMA_FINAL_SPBV_WORKBOOK_QUESTIONS,
+  ...CMA_INTER_FA_WORKBOOK_QUESTIONS,
+  ...CMA_INTER_COST_WORKBOOK_QUESTIONS,
+  ...CMA_INTER_OMSM_WORKBOOK_QUESTIONS,
+  ...CMA_INTER_CAA_WORKBOOK_QUESTIONS,
+  ...CMA_INTER_FMDA_WORKBOOK_QUESTIONS,
+  ...CMA_INTER_MA_WORKBOOK_QUESTIONS,
 ];
 

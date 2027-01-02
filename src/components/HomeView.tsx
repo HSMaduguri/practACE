@@ -17,6 +17,7 @@ import { CALevel } from '../data/curriculumLevels';
 import BrandMark from './BrandMark';
 import CoverflowCarousel, { type CoverflowItem } from './CoverflowCarousel';
 import { useStudyBoard } from './studyBoard/StudyBoardProvider';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export type AppViewId =
   | 'home'
@@ -49,27 +50,6 @@ interface HomeViewProps {
   onToggleDarkMode?: () => void;
   hasCourseLevelSelected?: boolean;
   onOpenCourseLevelModal?: () => void;
-}
-
-const SESSION_KEY_WELCOME_PLAYED = 'practca_welcome_intro_played_v3';
-let hasPlayedWelcomeIntroInMemory = false;
-
-function hasWelcomeIntroAlreadyPlayed(): boolean {
-  if (hasPlayedWelcomeIntroInMemory) return true;
-  try {
-    if (sessionStorage.getItem(SESSION_KEY_WELCOME_PLAYED) === '1') {
-      hasPlayedWelcomeIntroInMemory = true;
-      return true;
-    }
-  } catch {}
-  return false;
-}
-
-function markWelcomeIntroPlayed(): void {
-  hasPlayedWelcomeIntroInMemory = true;
-  try {
-    sessionStorage.setItem(SESSION_KEY_WELCOME_PLAYED, '1');
-  } catch {}
 }
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -239,9 +219,6 @@ export default function HomeView({
   const { openBoard } = useStudyBoard();
   const prefersReducedMotion = !!useReducedMotion();
 
-  const [introPhase, setIntroPhase] = useState<'center' | 'docking' | 'reveal'>(() =>
-    hasWelcomeIntroAlreadyPlayed() ? 'reveal' : 'center'
-  );
   const [founderImgLoaded, setFounderImgLoaded] = useState(false);
   const [founderImgFailed, setFounderImgFailed] = useState(false);
   const [autoStepIndex, setAutoStepIndex] = useState(0);
@@ -250,9 +227,6 @@ export default function HomeView({
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
 
-  const dockTimerRef = React.useRef<number | null>(null);
-  const revealTimerRef = React.useRef<number | null>(null);
-
   const { scrollYProgress } = useScroll();
   const smoothScrollProgress = useSpring(scrollYProgress, {
     stiffness: 140,
@@ -260,55 +234,13 @@ export default function HomeView({
     restDelta: 0.001,
   });
 
-  const clearIntroTimers = () => {
-    if (dockTimerRef.current !== null) {
-      window.clearTimeout(dockTimerRef.current);
-      dockTimerRef.current = null;
-    }
-    if (revealTimerRef.current !== null) {
-      window.clearTimeout(revealTimerRef.current);
-      revealTimerRef.current = null;
-    }
-  };
-
   useEffect(() => {
     const mainEl = document.querySelector('main');
     if (mainEl) {
       mainEl.scrollTo({ top: 0, behavior: 'auto' });
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
-
-    if (hasWelcomeIntroAlreadyPlayed()) {
-      setIntroPhase('reveal');
-      return;
-    }
-
-    setIntroPhase('center');
-    clearIntroTimers();
-
-    dockTimerRef.current = window.setTimeout(() => {
-      markWelcomeIntroPlayed();
-      setIntroPhase('docking');
-    }, 7800);
-
-    revealTimerRef.current = window.setTimeout(() => {
-      markWelcomeIntroPlayed();
-      setIntroPhase('reveal');
-    }, 8450);
-
-    return () => {
-      clearIntroTimers();
-    };
   }, []);
-
-  useEffect(() => {
-    if (introPhase !== 'docking') return;
-    const timer = window.setTimeout(() => {
-      markWelcomeIntroPlayed();
-      setIntroPhase('reveal');
-    }, 650);
-    return () => window.clearTimeout(timer);
-  }, [introPhase]);
 
   useEffect(() => {
     if (prefersReducedMotion || hoveredStepIndex !== null) return;
@@ -328,16 +260,6 @@ export default function HomeView({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const handleSkipIntro = () => {
-    clearIntroTimers();
-    markWelcomeIntroPlayed();
-    if (introPhase === 'center') {
-      setIntroPhase('docking');
-    } else if (introPhase === 'docking') {
-      setIntroPhase('reveal');
-    }
-  };
-
   const scrollToCurriculum = (track?: LandingTrackKey) => {
     if (track) setActiveTrack(track);
     window.setTimeout(() => {
@@ -345,8 +267,6 @@ export default function HomeView({
     }, 20);
   };
 
-  const isCenterPhase = introPhase === 'center';
-  const isRevealPhase = introPhase === 'reveal';
   const activeStepIndex = hoveredStepIndex ?? autoStepIndex;
 
   const workflowSteps = [
@@ -562,17 +482,13 @@ export default function HomeView({
     <div
       className={`pa-landing ${
         darkMode ? 'pa-landing-dark' : ''
-      } relative flex flex-col w-full font-sans antialiased selection:bg-[#E0A33A] selection:text-[#04152B] overflow-x-clip max-w-full transition-colors duration-200 ${
-        !isRevealPhase ? 'app-min-dvh app-max-dvh overflow-y-hidden' : 'app-min-dvh'
-      }`}
+      } relative flex flex-col w-full font-sans antialiased selection:bg-[#E0A33A] selection:text-[#04152B] overflow-x-clip max-w-full transition-colors duration-200 app-min-dvh`}
     >
       {/* Top Scroll Progress Hairline */}
-      {isRevealPhase && (
-        <motion.div
-          style={{ scaleX: smoothScrollProgress, transformOrigin: '0% 50%' }}
-          className="fixed top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#E0A33A] via-[#fde68a] to-[#C98E27] z-[80] pointer-events-none"
-        />
-      )}
+      <motion.div
+        style={{ scaleX: smoothScrollProgress, transformOrigin: '0% 50%' }}
+        className="fixed top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#E0A33A] via-[#fde68a] to-[#C98E27] z-[80] pointer-events-none"
+      />
 
       {/* Subtle Ambient Breathing Halo */}
       <div
@@ -580,78 +496,24 @@ export default function HomeView({
         className="pa-ambient-glow pointer-events-none fixed top-[-14%] left-1/2 -translate-x-1/2 w-[min(64rem,95vw)] h-[28rem] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(224,163,58,0.14),transparent_68%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(224,163,58,0.12),transparent_68%)] z-0"
       />
 
-      {/* Full-Screen Intro Curtain (Shown Automatically on First Open) */}
-      <div
-        onClick={!isRevealPhase ? handleSkipIntro : undefined}
-        className={`welcome-intro-curtain fixed inset-0 z-[90] bg-[#030916] transition-opacity duration-700 ease-out ${
-          isRevealPhase ? 'opacity-0 pointer-events-none' : 'opacity-100 cursor-pointer'
-        }`}
-        aria-hidden="true"
-      >
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(36rem,92vw)] h-[min(36rem,92vw)] rounded-full bg-[#EAC15A]/[0.06] blur-3xl pointer-events-none" />
-        {!isRevealPhase && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleSkipIntro();
-            }}
-            className="welcome-skip-btn absolute bottom-[max(1.25rem,env(safe-area-inset-bottom,0px))] right-[max(1.25rem,env(safe-area-inset-right,0px))] sm:bottom-8 sm:right-8 px-4 py-2.5 text-xs font-medium text-[#94a3b8] hover:text-[#f8fafc] bg-[#0d1c2d]/90 hover:bg-[#122131] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            Skip Intro
-          </button>
-        )}
-      </div>
-
       {/* Top Header Bar (Matches practace.in — No Study Board icon here) */}
-      <div
-        onClick={!isRevealPhase ? handleSkipIntro : undefined}
-        className={`relative z-[100] w-full pt-[max(1.25rem,env(safe-area-inset-top,0px))] sm:pt-7 pb-3 sm:pb-4 px-4 sm:px-10 lg:px-14 xl:px-20 flex flex-col items-center justify-center transition-colors duration-500 ${
-          isRevealPhase ? 'bg-transparent' : 'welcome-intro-playing bg-transparent cursor-pointer'
-        }`}
-      >
+      <div className="relative z-[100] w-full pt-[max(1.25rem,env(safe-area-inset-top,0px))] sm:pt-7 pb-3 sm:pb-4 px-4 sm:px-10 lg:px-14 xl:px-20 flex flex-col items-center justify-center transition-colors duration-500 bg-transparent">
         <div className="w-full max-w-7xl mx-auto relative flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
-          <div
-            className={`flex flex-col items-center justify-center transition-transform duration-[750ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              isCenterPhase ? 'translate-y-[18dvh] sm:translate-y-[26dvh]' : 'translate-y-0'
-            }`}
-          >
-            <div
-              className={`overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] flex flex-col items-center ${
-                isCenterPhase
-                  ? 'max-h-16 opacity-100 mb-2 sm:mb-3'
-                  : 'max-h-0 opacity-0 mb-0 pointer-events-none'
-              }`}
-            >
-              <span className="welcome-intro-heading text-base sm:text-lg md:text-xl font-medium tracking-[0.04em] text-[#e2e8f0] antialiased">
-                Welcome to
-              </span>
-            </div>
-
+          <div className="flex flex-col items-center justify-center">
             <div className="flex items-center justify-center max-w-full">
               <BrandMark
                 showIcon
                 showTagline
-                animated={!isRevealPhase}
+                animated={false}
                 align="center"
-                onClick={!isRevealPhase ? handleSkipIntro : undefined}
-                svgClassName={`transition-[height] duration-[750ms] ease-[cubic-bezier(0.22,1,0.36,1)] max-w-[90vw] ${
-                  isCenterPhase
-                    ? 'h-20 sm:h-32 md:h-40 lg:h-48'
-                    : 'h-14 sm:h-16 md:h-[72px]'
-                }`}
+                svgClassName="max-w-[90vw] h-14 sm:h-16 md:h-[72px]"
               />
             </div>
           </div>
 
           {/* Right Header Controls (Glass Pill + Amber CTA) */}
-          <div
-            className={`sm:absolute sm:right-0 sm:top-1/2 sm:-translate-y-1/2 flex items-center gap-2.5 transition-all duration-500 ${
-              isRevealPhase
-                ? 'opacity-100 translate-y-0 pointer-events-auto'
-                : 'opacity-0 translate-y-2 pointer-events-none'
-            }`}
-          >
+          <div className="sm:absolute sm:right-0 sm:top-1/2 sm:-translate-y-1/2 flex items-center gap-2">
+            <PWAInstallButton variant="home" />
             {onToggleDarkMode && (
               <button
                 type="button"
@@ -744,13 +606,7 @@ export default function HomeView({
       </div>
 
       {/* Main Landing Content */}
-      <div
-        className={`flex flex-col w-full transition-all duration-[650ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          isRevealPhase
-            ? 'opacity-100 translate-y-0'
-            : 'opacity-0 translate-y-8 pointer-events-none'
-        }`}
-      >
+      <div className="flex flex-col w-full">
         {/* SECTION 1: Centered Editorial Hero + 4-Step Interactive Workflow Panel + 3-Col Highlights */}
         <section className="relative z-10 w-full px-4 sm:px-10 lg:px-14 xl:px-20 pt-5 sm:pt-8 pb-12 sm:pb-16">
           <div className="max-w-6xl mx-auto flex flex-col items-center gap-9 sm:gap-11">
@@ -1493,7 +1349,7 @@ export default function HomeView({
 
       {/* Floating Scroll-to-Top Pill (practace.in style) */}
       <AnimatePresence>
-        {isRevealPhase && showScrollTop && (
+        {showScrollTop && (
           <motion.button
             type="button"
             initial={prefersReducedMotion ? false : { opacity: 0, y: 12, scale: 0.92 }}

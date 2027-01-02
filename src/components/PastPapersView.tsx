@@ -113,7 +113,7 @@ export const PastPapersView: React.FC<PastPapersViewProps> = ({
       return null;
     }
     return code;
-  }, [selectedSubjectId, caLevel, coursePreference]);
+  }, [selectedSubjectId, caLevel, coursePreference, cmaFinalElective]);
 
   useEffect(() => {
     const code = normalizeSubjectIdToCode(selectedSubjectId);
@@ -121,10 +121,10 @@ export const PastPapersView: React.FC<PastPapersViewProps> = ({
       setSelectedSubjectId?.(null);
       onSelectSubject?.(null);
     }
-  }, [selectedSubjectId, caLevel, coursePreference, setSelectedSubjectId, onSelectSubject]);
+  }, [selectedSubjectId, caLevel, coursePreference, cmaFinalElective, setSelectedSubjectId, onSelectSubject]);
 
   const countsByCode = useMemo(() => {
-    const codes = getActiveGroupSubjectIds(caLevel, coursePreference);
+    const codes = getActiveGroupSubjectIds(caLevel, coursePreference, cmaFinalElective);
     const result: Partial<Record<SubjectShortCode, { questionCount: number; chapterCount: number }>> = {};
     codes.forEach((code) => {
       const subjectQuestions = questionBank.filter((q) => q.subjectCode === code);
@@ -135,7 +135,7 @@ export const PastPapersView: React.FC<PastPapersViewProps> = ({
       };
     });
     return result;
-  }, [questionBank, caLevel, coursePreference]);
+  }, [questionBank, caLevel, coursePreference, cmaFinalElective]);
 
   if (activeSubjectCode) {
     return (

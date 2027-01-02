@@ -39,7 +39,8 @@ export type AppViewKey =
   | 'profile'
   | 'peers'
   | 'pomodora'
-  | 'references';
+  | 'references'
+  | 'notfound';
 
 export const VIEW_TO_PATH: Record<AppViewKey, string> = {
   home: '/',
@@ -53,7 +54,8 @@ export const VIEW_TO_PATH: Record<AppViewKey, string> = {
   pastpapers: '/question-bank',
   peers: '/peer-lounge',
   wellbeing: '/mind-space',
-  profile: '/profile'
+  profile: '/profile',
+  notfound: '/404'
 };
 
 export const PATH_TO_VIEW: Record<string, AppViewKey> = {
@@ -79,7 +81,8 @@ export const PATH_TO_VIEW: Record<string, AppViewKey> = {
   '/peers': 'peers',
   '/mind-space': 'wellbeing',
   '/wellbeing': 'wellbeing',
-  '/profile': 'profile'
+  '/profile': 'profile',
+  '/404': 'notfound'
 };
 
 export const VIEW_TITLES: Record<AppViewKey, string> = {
@@ -94,7 +97,8 @@ export const VIEW_TITLES: Record<AppViewKey, string> = {
   pastpapers: 'Question Bank & Past Papers · practACE',
   peers: 'Peer Lounge · practACE',
   wellbeing: 'Mind Space · practACE',
-  profile: 'My Profile · practACE'
+  profile: 'My Profile · practACE',
+  notfound: 'Page Not Found (404) · practACE'
 };
 
 interface BrandFooterProps {

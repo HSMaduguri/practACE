@@ -2102,30 +2102,30 @@ export default function Dashboard({
       <div className="locked-internal-header">
         <div
           id="dashboard-title-card"
-          className="locked-internal-header-card flex flex-col xl:flex-row xl:items-center justify-between gap-4 px-5 py-5 sm:px-7 sm:py-6 rounded-2xl bg-gradient-to-r from-[#0c223b] via-[#132d4c] to-[#172840] border border-sky-400/55 ring-1 ring-white/[0.06] text-white relative overflow-hidden"
+          className="locked-internal-header-card flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4 px-4 py-3.5 sm:px-7 sm:py-6 rounded-2xl bg-gradient-to-r from-[#0c223b] via-[#132d4c] to-[#172840] border border-sky-400/55 ring-1 ring-white/[0.06] text-white relative overflow-hidden"
         >
           <div className="relative z-10 space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-sky-400/30 to-cyan-500/15 border border-sky-300/60 flex items-center justify-center shrink-0">
-                <BarChart3 className="h-5 w-5 text-sky-200" />
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+              <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-sky-400/30 to-cyan-500/15 border border-sky-300/60 flex items-center justify-center shrink-0">
+                <BarChart3 className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-sky-200" />
               </div>
-              <h1 className="text-xl sm:text-2xl font-display font-black text-white tracking-tight">
+              <h1 className="text-lg sm:text-2xl font-display font-black text-white tracking-tight">
                 Dashboard
               </h1>
             </div>
           </div>
 
           {/* View Switcher & Read-Only Print Report */}
-          <div className="relative z-10 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full xl:w-auto shrink-0">
+          <div className="relative z-10 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-2.5 w-full xl:w-auto shrink-0">
             <div
               id="dashboard-sub-tab-bar"
-              className="grid grid-cols-2 sm:flex items-center gap-1.5 p-1.5 rounded-xl bg-[#061322]/90 border border-slate-700/80 shadow-inner w-full sm:w-auto"
+              className="grid grid-cols-2 sm:flex items-center gap-1.5 p-1 sm:p-1.5 rounded-xl bg-[#061322]/90 border border-slate-700/80 shadow-inner w-full sm:w-auto"
             >
               <button
                 id="dashboard-sub-tab-overview"
                 type="button"
                 onClick={() => setDashboardSubTab('overview')}
-                className={`header-diminish-btn flex items-center justify-center gap-1.5 h-9 px-3 sm:px-3.5 font-sans font-bold text-xs rounded-lg transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 border ${
+                className={`header-diminish-btn flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-9 px-3 sm:px-3.5 font-sans font-bold text-xs rounded-lg transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 border ${
                   dashboardSubTab === 'overview'
                     ? 'bg-gradient-to-r from-sky-400 to-cyan-400 text-slate-950 border-sky-200 font-black shadow-[0_0_14px_rgba(56,189,248,0.35)]'
                     : 'border-transparent text-slate-200 hover:text-white hover:bg-[#132944]'
@@ -2138,7 +2138,7 @@ export default function Dashboard({
                 id="dashboard-sub-tab-roadmap"
                 type="button"
                 onClick={() => setDashboardSubTab('roadmap')}
-                className={`header-diminish-btn flex items-center justify-center gap-1.5 h-8.5 sm:h-8 px-2.5 sm:px-3 font-sans font-bold text-xs rounded-lg transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 border ${
+                className={`header-diminish-btn flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 sm:px-3 font-sans font-bold text-xs rounded-lg transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 border ${
                   dashboardSubTab === 'roadmap'
                     ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 border-amber-200 font-black shadow-[0_0_14px_rgba(245,158,11,0.35)]'
                     : 'border-transparent text-slate-200 hover:text-white hover:bg-[#132944]'
@@ -2157,7 +2157,7 @@ export default function Dashboard({
                 type="button"
                 onClick={handleTriggerQuickStudy}
                 title={`Start a 10-minute high-intensity focus block for a randomly selected ${levelShortName}${activeGroupLabel ? ` (${activeGroupLabel})` : ''} sub-topic`}
-                className="header-diminish-btn flex items-center justify-center gap-1.5 h-8.5 sm:h-8 w-full sm:w-auto px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 border border-amber-200 text-xs font-black cursor-pointer transition-all whitespace-nowrap shrink-0 shadow-[0_0_14px_rgba(245,158,11,0.3)]"
+                className="header-diminish-btn flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 border border-amber-200 text-xs font-black cursor-pointer transition-all whitespace-nowrap shrink-0 shadow-[0_0_14px_rgba(245,158,11,0.3)]"
               >
                 <Zap className="h-3.5 w-3.5 shrink-0 fill-current" />
                 <span>Quick Study (10m)</span>
@@ -2167,7 +2167,7 @@ export default function Dashboard({
                 id="open-print-preview-btn"
                 type="button"
                 onClick={() => setShowPrintModal(true)}
-                className="header-diminish-btn flex items-center justify-center gap-1.5 h-8.5 sm:h-8 w-full sm:w-auto px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 border border-emerald-200 text-xs font-black cursor-pointer transition-all whitespace-nowrap shrink-0 shadow-[0_0_14px_rgba(16,185,129,0.28)]"
+                className="header-diminish-btn flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-auto px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 border border-emerald-200 text-xs font-black cursor-pointer transition-all whitespace-nowrap shrink-0 shadow-[0_0_14px_rgba(16,185,129,0.28)]"
               >
                 <Printer className="h-3.5 w-3.5 shrink-0" />
                 <span>Export Study Pack</span>
@@ -2197,7 +2197,7 @@ export default function Dashboard({
           <button
             type="button"
             onClick={() => setView?.('peers')}
-            className="flex items-center justify-center gap-1.5 h-9 rounded-xl bg-rose-500 hover:bg-rose-600 text-white px-4 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 self-start md:self-center"
+            className="flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-9 w-full md:w-auto rounded-xl bg-rose-500 hover:bg-rose-600 text-white px-4 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 self-stretch md:self-center"
           >
             <span>Open Peer Lounge</span>
             <ChevronRight className="h-4 w-4" />
@@ -2208,7 +2208,7 @@ export default function Dashboard({
       {/* Read-Only Overdue Study Goals Notice (Links to Daily Targets to resolve) */}
       {overdueDashboardTasks.length > 0 && (
         <div className="p-4 sm:p-5 rounded-2xl bg-cav-card border border-amber-500/40 text-amber-300">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
             <div className="flex items-start gap-3.5">
               <div className="p-2.5 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">
                 <AlertTriangle className="h-5 w-5" />
@@ -2223,7 +2223,7 @@ export default function Dashboard({
             <button
               type="button"
               onClick={() => setView?.('tasks')}
-              className="h-9 px-4 bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-white border border-amber-500/35 font-bold text-xs rounded-xl transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start lg:self-center"
+              className="min-h-[44px] sm:min-h-0 sm:h-9 w-full lg:w-auto px-4 bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-white border border-amber-500/35 font-bold text-xs rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-stretch lg:self-center"
             >
               <ListTodo className="h-3.5 w-3.5 text-amber-400 shrink-0" />
               <span>Manage in Study Planner</span>
@@ -2456,22 +2456,22 @@ export default function Dashboard({
             </motion.div>
 
             {/* Right (5 cols): 2x2 Essential Student KPI Grid (Read-Only) */}
-            <div className="lg:col-span-5 grid grid-cols-2 gap-4 items-stretch">
+            <div className="lg:col-span-5 grid grid-cols-2 gap-2.5 sm:gap-4 items-stretch">
               {/* KPI 1: 7-Day Consistency */}
               <motion.div
                 variants={itemVariants}
-                className="p-4 rounded-2xl bg-cav-card border border-cav-border flex flex-col justify-between"
+                className="p-3.5 sm:p-4 rounded-2xl bg-cav-card border border-cav-border flex flex-col justify-between min-w-0"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-400 truncate">7-Day Consistency</span>
+                <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+                  <span className="text-[11px] sm:text-xs font-semibold text-slate-400 truncate">7-Day Consistency</span>
                   <Calendar className="h-4 w-4 text-violet-400 shrink-0" />
                 </div>
                 <div className="my-2">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-2xl font-extrabold font-display text-slate-900 dark:text-white tabular-nums">
+                  <div className="flex items-baseline gap-1 sm:gap-1.5 flex-wrap">
+                    <span className="text-xl sm:text-2xl font-extrabold font-display text-slate-900 dark:text-white tabular-nums">
                       {consistencyScoreData.percentage}%
                     </span>
-                    <span className="text-xs text-slate-400 font-mono tabular-nums">
+                    <span className="text-[11px] sm:text-xs text-slate-400 font-mono tabular-nums">
                       ({consistencyScoreData.metCount}/7d)
                     </span>
                   </div>
@@ -2487,15 +2487,15 @@ export default function Dashboard({
               {/* KPI 2: 7-Day Clean Study Pace */}
               <motion.div
                 variants={itemVariants}
-                className="p-4 rounded-2xl bg-cav-card border border-cav-border flex flex-col justify-between"
+                className="p-3.5 sm:p-4 rounded-2xl bg-cav-card border border-cav-border flex flex-col justify-between min-w-0"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-400 truncate">7-Day Study Pace</span>
+                <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+                  <span className="text-[11px] sm:text-xs font-semibold text-slate-400 truncate">7-Day Study Pace</span>
                   <TrendingUp className="h-4 w-4 text-cav-accent shrink-0" />
                 </div>
                 <div className="my-2">
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-2xl font-extrabold font-display text-slate-900 dark:text-white tabular-nums">
+                  <div className="flex items-baseline gap-1 flex-wrap">
+                    <span className="text-xl sm:text-2xl font-extrabold font-display text-slate-900 dark:text-white tabular-nums">
                       {formatMinutes(weeklyPace.cleanAvg)}
                     </span>
                     <span className="text-[11px] text-slate-400 font-mono">/ day</span>
@@ -2509,18 +2509,18 @@ export default function Dashboard({
               {/* KPI 3: Total Curriculum Hours */}
               <motion.div
                 variants={itemVariants}
-                className="p-4 rounded-2xl bg-cav-card border border-cav-border flex flex-col justify-between"
+                className="p-3.5 sm:p-4 rounded-2xl bg-cav-card border border-cav-border flex flex-col justify-between min-w-0"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-400 truncate">Curriculum Hours</span>
+                <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+                  <span className="text-[11px] sm:text-xs font-semibold text-slate-400 truncate">Curriculum Hours</span>
                   <Clock className="h-4 w-4 text-cyan-400 shrink-0" />
                 </div>
                 <div className="my-2">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-2xl font-extrabold font-display text-slate-900 dark:text-white tabular-nums">
+                  <div className="flex items-baseline gap-1 sm:gap-1.5 flex-wrap">
+                    <span className="text-xl sm:text-2xl font-extrabold font-display text-slate-900 dark:text-white tabular-nums">
                       {weeklySubjectStudySummary.totalHours}h
                     </span>
-                    <span className="text-xs text-slate-400 font-mono tabular-nums">
+                    <span className="text-[11px] sm:text-xs text-slate-400 font-mono tabular-nums">
                       / {weeklySubjectStudySummary.totalTargetHours}h
                     </span>
                   </div>
@@ -2533,16 +2533,16 @@ export default function Dashboard({
               {/* KPI 4: Practice MCQ Accuracy */}
               <motion.div
                 variants={itemVariants}
-                className="p-4 rounded-2xl bg-cav-card border border-cav-border flex flex-col justify-between"
+                className="p-3.5 sm:p-4 rounded-2xl bg-cav-card border border-cav-border flex flex-col justify-between min-w-0"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-400 truncate">MCQ Accuracy</span>
+                <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+                  <span className="text-[11px] sm:text-xs font-semibold text-slate-400 truncate">MCQ Accuracy</span>
                   <Target className="h-4 w-4 text-emerald-400 shrink-0" />
                 </div>
                 <div className="my-2">
                   <div className="flex items-baseline gap-1.5">
                     <span
-                      className={`text-2xl font-extrabold font-display tabular-nums ${
+                      className={`text-xl sm:text-2xl font-extrabold font-display tabular-nums ${
                         overallStats.accuracy >= 75
                           ? 'text-cav-emerald'
                           : overallStats.accuracy >= 50

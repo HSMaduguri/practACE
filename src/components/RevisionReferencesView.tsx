@@ -64,6 +64,12 @@ function getYouTubeVideoId(video: RevisionVideoReference): string {
   return match ? match[1] : '';
 }
 
+function getYouTubePlaylistId(video: RevisionVideoReference): string {
+  const url = video.youtubeUrl || '';
+  const match = url.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+  return match ? match[1] : '';
+}
+
 export default function RevisionReferencesView({
   selectedSubjectId,
   setSelectedSubjectId,
@@ -641,6 +647,7 @@ export default function RevisionReferencesView({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {currentSubjectVideos.map((video) => {
             const ytId = getYouTubeVideoId(video);
+            const playlistId = getYouTubePlaylistId(video);
             const showThumbImg = Boolean(ytId && !failedThumbnails[video.id]);
             const watchedInfo = watchHistory[video.id];
 
@@ -674,14 +681,20 @@ export default function RevisionReferencesView({
                     <button
                       type="button"
                       onClick={(e) => {
-                        if (ytId) {
+                        if (ytId || playlistId) {
                           handleWatchInApp({ ...video, youtubeVideoId: ytId });
                         } else {
                           handleOpenYtClick(e, video);
                         }
                       }}
                       className="absolute inset-0 bg-slate-950/40 group-hover:bg-slate-950/20 flex items-center justify-center transition-colors cursor-pointer"
-                      title={ytId ? `Watch "${video.videoTitle}" by ${video.facultyName}` : `Open "${video.videoTitle}" on YouTube`}
+                      title={
+                        playlistId
+                          ? `Play playlist "${video.videoTitle}" by ${video.facultyName}`
+                          : ytId
+                          ? `Watch "${video.videoTitle}" by ${video.facultyName}`
+                          : `Open "${video.videoTitle}" on YouTube`
+                      }
                     >
                       <div className="h-12 w-12 rounded-full bg-red-600/90 text-white flex items-center justify-center shadow-2xl group-hover:scale-110 transition-transform">
                         <Play className="h-6 w-6 fill-current ml-0.5" />
@@ -701,6 +714,15 @@ export default function RevisionReferencesView({
                         <span className="px-2 py-0.5 rounded-lg bg-emerald-950/90 backdrop-blur-md border border-emerald-500/40 text-emerald-300 font-mono text-[9.5px] font-bold shadow-md flex items-center gap-1">
                           <CheckCircle2 className="h-3 w-3 text-emerald-400" />
                           <span>Watched</span>
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Bottom Left Tag: Playlist indicator */}
+                    {playlistId && (
+                      <div className="absolute bottom-3 left-3 pointer-events-none">
+                        <span className="px-2 py-0.5 rounded bg-indigo-950/90 backdrop-blur-md border border-indigo-400/50 text-indigo-200 font-mono text-[10px] font-bold shadow-md">
+                          Playlist Series
                         </span>
                       </div>
                     )}
@@ -925,7 +947,17 @@ export default function RevisionReferencesView({
               </div>
             )}
 
-            {getYouTubeVideoId(activeVideoEmbed) ? (
+            {getYouTubePlaylistId(activeVideoEmbed) ? (
+              <div className="relative pt-[56.25%] w-full rounded-xl overflow-hidden bg-black border border-slate-800">
+                <iframe
+                  className="absolute inset-0 w-full h-full"
+                  src={`https://www.youtube.com/embed/videoseries?list=${getYouTubePlaylistId(activeVideoEmbed)}&autoplay=1`}
+                  title={activeVideoEmbed.videoTitle}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            ) : getYouTubeVideoId(activeVideoEmbed) ? (
               <div className="relative pt-[56.25%] w-full rounded-xl overflow-hidden bg-black border border-slate-800">
                 <iframe
                   className="absolute inset-0 w-full h-full"

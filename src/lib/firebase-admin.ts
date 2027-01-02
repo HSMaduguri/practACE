@@ -1,7 +1,12 @@
 // src/lib/firebase-admin.ts
+import fs from 'fs';
+import path from 'path';
 import { initializeApp, getApps, getApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
+
+const firebaseConfig = JSON.parse(
+  fs.readFileSync(path.join(process.cwd(), 'firebase-applet-config.json'), 'utf8')
+) as { projectId?: string };
 
 const adminApp = getApps().length
   ? getApp()

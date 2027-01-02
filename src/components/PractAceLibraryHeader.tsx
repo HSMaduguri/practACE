@@ -268,7 +268,7 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
 
         {/* Row 2: 4-Pillar Mode Switcher — Strictly 2x2 on Compact Screens, 1x4 Equal Columns on Desktop */}
         <div
-          className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-2 p-2 rounded-xl bg-[#061322]/90 border border-slate-700/80 shadow-inner w-full min-w-0"
+          className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2 p-1.5 sm:p-2 rounded-xl bg-[#061322]/90 border border-slate-700/80 shadow-inner w-full min-w-0"
           role="tablist"
           aria-label="practACE Library Pillars"
         >
@@ -284,7 +284,7 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
                 onMouseEnter={() => setHoveredItem(`pillar-${pillar.id}`)}
                 onMouseLeave={() => setHoveredItem(null)}
                 onClick={() => onSelectPillar(pillar.id)}
-                className={`header-diminish-btn w-full min-h-[42px] lg:min-h-0 lg:h-10 px-3.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer min-w-0 border ${
+                className={`header-diminish-btn w-full min-h-[44px] lg:min-h-0 lg:h-10 px-2.5 sm:px-3.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer min-w-0 border ${
                   isActive
                     ? pillar.activeClass
                     : 'bg-[#0c1f35]/90 border-slate-700/70 text-slate-100 hover:text-white hover:bg-[#152d49] hover:border-slate-500'
@@ -307,8 +307,8 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
           })}
         </div>
 
-        {/* Row 3: Structured Unified Subject Selector Bar (or Lock Notice on Non-CA Final Knowledge Hub) */}
-        <div className="relative z-10 header-diminish-row pt-3 border-t border-slate-700/70 min-w-0">
+        {/* Row 3: Structured Unified Subject Selector Bar — Horizontal Snap Scroller on Phones, Full Grid on sm+ */}
+        <div className="relative z-10 header-diminish-row pt-2.5 sm:pt-3 border-t border-slate-700/70 min-w-0">
           {activePillar === 'subjects' && isKnowledgeHubLocked ? (
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
               <MotionLockIcon className="h-3.5 w-3.5 text-amber-400 shrink-0" />
@@ -317,13 +317,15 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
               </span>
             </div>
           ) : (
-            <div className={`grid gap-2 w-full min-w-0 ${gridColsClass}`}>
+            <div
+              className={`mobile-h-scroller flex items-center overflow-x-auto snap-x snap-mandatory gap-2 pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid w-full min-w-0 ${gridColsClass}`}
+            >
               <button
                 type="button"
                 onMouseEnter={() => setHoveredItem('all-papers')}
                 onMouseLeave={() => setHoveredItem(null)}
                 onClick={() => onSelectSubject(null)}
-                className={`header-diminish-btn ${allPapersColSpan} w-full min-h-[40px] md:min-h-0 md:h-9.5 px-3 rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap border ${
+                className={`header-diminish-btn shrink-0 snap-start sm:shrink sm:w-full ${allPapersColSpan} min-h-[44px] md:min-h-0 md:h-9.5 px-3.5 sm:px-3 rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap border ${
                   selectedSubjectId === null
                     ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 border-amber-200 font-black shadow-[0_0_14px_rgba(245,158,11,0.35)]'
                     : 'bg-[#08182b] hover:bg-[#122842] text-amber-200 hover:text-white border-amber-400/35'
@@ -346,7 +348,7 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
                     type="button"
                     onClick={() => onSelectSubject(sub.id)}
                     title={`Switch to ${sub.paper}: ${sub.shortLabel} — ${sub.fullName}`}
-                    className={`header-diminish-btn w-full min-h-[38px] md:min-h-0 md:h-9.5 px-2 rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center gap-1 whitespace-nowrap min-w-0 border cursor-pointer ${
+                    className={`header-diminish-btn shrink-0 snap-start sm:shrink sm:w-full min-h-[44px] md:min-h-0 md:h-9.5 px-3 sm:px-2 rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center gap-1 whitespace-nowrap min-w-0 border cursor-pointer ${
                       isActive
                         ? `${sub.activeAccent} font-black`
                         : sub.idleAccent
@@ -382,7 +384,7 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
                         }
                       }}
                       title={`${opt.paperNumber}: ${opt.fullName}`}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition cursor-pointer flex items-center gap-1.5 ${
+                      className={`min-h-[40px] sm:min-h-0 px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-mono font-bold border transition cursor-pointer flex items-center gap-1.5 ${
                         isActiveElective
                           ? 'bg-amber-400 text-slate-950 border-amber-200 font-black shadow-xs'
                           : 'bg-[#08182b] text-slate-300 border-slate-700/80 hover:border-amber-400/50 hover:text-white'

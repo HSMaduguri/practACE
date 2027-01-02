@@ -13,7 +13,7 @@ import {
   PracticeAttempt 
 } from '../types';
 import { QUIZ_QUESTIONS } from '../data/questions';
-import { CA_CURRICULUM_LEVELS, getSelectedCALevel } from '../data/curriculumLevels';
+import { CA_CURRICULUM_LEVELS, getSelectedCALevel, useCALevel } from '../data/curriculumLevels';
 import { getLevelScopedKey } from '../utils/levelStorage';
 import { formatRunningTime } from '../utils/timeFormat';
 import {
@@ -174,7 +174,7 @@ function getCooldownDetails(lastAttemptTimestamp: number) {
 }
 
 export default function QuizView({ subjectId, subjectName, onRecordPractice }: QuizViewProps) {
-  const currentCALevel = getSelectedCALevel();
+  const currentCALevel = useCALevel();
   const isCMACourse =
     CA_CURRICULUM_LEVELS[currentCALevel]?.courseStream === 'CMA' ||
     subjectId.startsWith('CMA');
@@ -200,6 +200,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
   const [loadingGeneralAi, setLoadingGeneralAi] = useState(false);
   const [generalMarkedReview, setGeneralMarkedReview] = useState<Set<number>>(new Set());
   const [generalAnswers, setGeneralAnswers] = useState<Record<string, number>>({});
+  const [generalListFilter, setGeneralListFilter] = useState<'all' | 'unanswered' | 'correct' | 'incorrect'>('all');
 
   // Practice Mode Detailed Attempt Tracking State
   const [practiceAttemptsHistory, setPracticeAttemptsHistory] = useState<PracticeAttempt[]>([]);
@@ -406,6 +407,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
     setSelectedChapter('All');
     setSearchTerm('');
     setMistakeOnlyMode(false);
+    setGeneralListFilter('all');
     setMockChapter('All');
     setTestRunning(false);
     setTestSubmitted(false);
@@ -652,6 +654,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
     setSelectedGeneralOption(null);
     setGeneralAiExplanation(null);
     setGeneralMarkedReview(new Set());
+    setGeneralListFilter('all');
 
     // When launching Mistake Review Queue, clear cached wrong selections for queued items so the student can re-attempt cleanly
     if (useMistakes && mistakeIds.size > 0) {
@@ -835,7 +838,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
     const duration =
       !isChapterMock && caseItems.length > 0
         ? 30 * 60
-        : Math.max(5, Math.min(45, Math.ceil(selectedItems.length * 1.5))) * 60;
+        : Math.max(5, Math.min(60, Math.ceil(selectedItems.length * 1.5))) * 60;
     setTestTimeLeft(duration);
     setTestTotalDuration(duration);
     setTestRunning(true);
@@ -1149,12 +1152,16 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                   <span className="text-xs text-slate-400 font-mono">
                     {hasCaseScenarios
                       ? `${allCaseScenarios.length} Multi-Concept Case Scenarios • ${totalAllMcqs} Total ICAI MCQs`
-                      : `${totalGeneralMcqs} Objective MCQs • ${isCMACourse ? 'ICMAI Exam Pattern' : 'Chapter-Wise Practice'}`}
+                      : isCMACourse
+                      ? totalGeneralMcqs > 0
+                        ? `${totalGeneralMcqs} Official ICMAI Standalone MCQs • Direct Objective Format (No Case Studies)`
+                        : 'ICMAI Standalone MCQ Bank Pending for This Paper'
+                      : `${totalGeneralMcqs} Objective MCQs • Chapter-Wise Practice`}
                   </span>
                 </div>
 
                 <h2 className="font-display font-black text-2xl sm:text-3xl text-white tracking-tight">
-                  {isCMACourse ? 'ICMAI Examination & Practice Arena' : 'ICAI Examination & Practice Arena'}
+                  {isCMACourse ? 'ICMAI Standalone MCQ Practice & Exam Arena' : 'ICAI Examination & Practice Arena'}
                 </h2>
               </div>
 
@@ -1443,31 +1450,59 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                 </button>
               </div>
             </>
+          ) : totalGeneralMcqs === 0 ? (
+            <div className="p-6 rounded-2xl bg-slate-950 border border-amber-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-display font-bold text-base text-white">
+                    {isCMACourse ? 'ICMAI Standalone MCQ Booklet Not Loaded Yet' : 'No MCQs Loaded for This Paper Yet'}
+                  </h3>
+                  <p className="text-xs text-slate-400 leading-relaxed max-w-2xl">
+                    {subjectId === 'CMAFinalDT'
+                      ? 'The official ICMAI Direct Tax Laws and International Taxation (Paper 15) MCQ booklet has not been uploaded yet. All other CMA Final papers (Papers 13, 14, 16, 17, 18, 19, and 20A/20B/20C) are live with official ICMAI standalone MCQs.'
+                      : 'Standalone objective questions for this subject have not been added yet. Switch to another paper above or use AI Theory Auditor and Flashcards.'}
+                  </p>
+                </div>
+              </div>
+              <span className="px-3 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] font-mono font-bold text-amber-300 shrink-0">
+                0 MCQs Available
+              </span>
+            </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {/* Mode 1: Objective MCQ Practice Mode */}
+              {/* Mode 1: Objective Standalone MCQ Practice Mode */}
               <div 
                 onClick={() => initPracticeMode('general')}
                 className="p-6 rounded-2xl bg-slate-950 border border-slate-800 hover:border-cyan-500/40 transition-all cursor-pointer group flex flex-col justify-between space-y-6 shadow-md hover:shadow-cyan-500/5 relative overflow-hidden"
               >
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 shrink-0">
                       <HelpCircle className="w-5 h-5" />
                     </div>
                     <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-cyan-400">
-                      Practice Mode • Live Tracking
+                      {isCMACourse ? 'ICMAI Standalone Pattern • Live Tracking' : 'Practice Mode • Live Tracking'}
                     </span>
                   </div>
 
-                  <h3 className="font-display font-bold text-lg text-white group-hover:text-cyan-300 transition-colors">
-                    Chapter-Wise Objective MCQs
-                  </h3>
+                  <div>
+                    <h3 className="font-display font-bold text-lg text-white group-hover:text-cyan-300 transition-colors">
+                      {isCMACourse ? 'Standalone Objective MCQ Practice' : 'Chapter-Wise Objective MCQs'}
+                    </h3>
+                    {isCMACourse && (
+                      <p className="text-xs text-slate-400 mt-1">
+                        Direct single-question MCQs from official ICMAI MCQ Booklets — instant answer key & syllabus chapter filters.
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between">
                   <span className="text-xs font-mono font-bold text-slate-400">
-                    {totalGeneralMcqs} Objective MCQs • {allChapters.length} Chapters
+                    {totalGeneralMcqs} Standalone MCQs • {allChapters.length} Chapters
                   </span>
                   <span className="text-xs font-mono font-bold text-cyan-400 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
                     Start MCQ Practice <ChevronRight className="w-4 h-4" />
@@ -1481,23 +1516,30 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                 className="p-6 rounded-2xl bg-slate-950 border border-slate-800 hover:border-emerald-500/40 transition-all cursor-pointer group flex flex-col justify-between space-y-6 shadow-md hover:shadow-emerald-500/5 relative overflow-hidden"
               >
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
                       <Clock className="w-5 h-5" />
                     </div>
                     <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-                      Timed {Math.max(10, Math.min(30, Math.ceil(Math.min(25, totalGeneralMcqs || rawItems.length) * 1.5)))} Mins • Objective Test
+                      Timed {Math.max(10, Math.min(40, Math.ceil(Math.min(25, totalGeneralMcqs || rawItems.length) * 1.5)))} Mins • Direct Objective
                     </span>
                   </div>
 
-                  <h3 className="font-display font-bold text-lg text-white group-hover:text-emerald-300 transition-colors">
-                    {isCMACourse ? 'ICMAI Objective MCQ Test Simulation' : 'Timed Objective MCQ Test Simulation'}
-                  </h3>
+                  <div>
+                    <h3 className="font-display font-bold text-lg text-white group-hover:text-emerald-300 transition-colors">
+                      {isCMACourse ? 'ICMAI Standalone MCQ Test Simulation' : 'Timed Objective MCQ Test Simulation'}
+                    </h3>
+                    {isCMACourse && (
+                      <p className="text-xs text-slate-400 mt-1">
+                        Timed standalone CBT drill matching ICMAI objective question format with no case scenarios.
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between">
                   <span className="text-xs font-mono font-bold text-slate-400">
-                    {Math.min(25, totalGeneralMcqs || rawItems.length)} Randomized MCQs • Instant Scorecard
+                    {Math.min(25, totalGeneralMcqs || rawItems.length)} Randomized Standalone MCQs • Instant Scorecard
                   </span>
                   <span className="text-xs font-mono font-bold text-emerald-400 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
                     Start MCQ Exam <ChevronRight className="w-4 h-4" />
@@ -1526,7 +1568,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                   </div>
                 </div>
                 <span className="text-xs font-mono text-amber-300 font-bold">
-                  {Math.max(5, Math.min(45, Math.ceil(Math.min(mockQuestionCount, mockChapter === 'All' ? totalAllMcqs : (chapterMcqCounts[mockChapter] || totalAllMcqs)) * 1.5)))} mins
+                  {Math.max(5, Math.min(60, Math.ceil(Math.min(mockQuestionCount, mockChapter === 'All' ? totalAllMcqs : (chapterMcqCounts[mockChapter] || totalAllMcqs)) * 1.5)))} mins
                 </span>
               </div>
 
@@ -1545,7 +1587,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                 </select>
 
                 <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-1 shrink-0">
-                  {[10, 20, 25].map((cnt) => (
+                  {(totalAllMcqs >= 50 ? [10, 20, 25, 50] : [10, 20, 25]).map((cnt) => (
                     <button
                       key={`mock-cnt-${cnt}`}
                       type="button"
@@ -1670,7 +1712,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
               <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 shrink-0">
                 <span className="px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 flex items-center gap-1.5">
                   <HelpCircle className="w-3.5 h-3.5" />
-                  Objective MCQs ({filteredGeneralQuestions.length})
+                  {isCMACourse ? 'ICMAI Standalone MCQs' : 'Objective MCQs'} ({filteredGeneralQuestions.length})
                 </span>
               </div>
             )}
@@ -2018,6 +2060,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                             setMobilePaletteOpen(false);
                           }}
                           isTestMode={false}
+                          isCMACourse={isCMACourse}
                           onCloseMobile={() => setMobilePaletteOpen(false)}
                         />
                       </div>
@@ -2195,10 +2238,15 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                       <div className="lg:col-span-9 bg-slate-950 border border-slate-800 rounded-2xl p-6 space-y-6 shadow-md">
                         {/* Header */}
                         <div className="flex flex-wrap items-center justify-between border-b border-slate-800 pb-3 gap-2">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-xs font-mono font-bold uppercase px-2.5 py-1 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
                               {activeGenQ.chapterName}
                             </span>
+                            {isCMACourse && (
+                              <span className="text-[10px] font-mono font-bold uppercase px-2 py-1 rounded bg-slate-900 text-slate-300 border border-slate-800">
+                                Standalone MCQ
+                              </span>
+                            )}
                             <span className="text-xs font-mono text-slate-400">
                               ID: {activeGenQ.id}
                             </span>
@@ -2219,12 +2267,12 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                         </div>
 
                         {/* Question Statement */}
-                        <div className="text-sm sm:text-base font-semibold text-white leading-relaxed font-sans whitespace-pre-wrap">
+                        <div className="text-[15px] sm:text-base font-semibold text-white leading-[1.65] font-sans whitespace-pre-wrap">
                           {activeGenQ.questionText}
                         </div>
 
                         {/* Options */}
-                        <div className="space-y-2.5">
+                        <div className="space-y-2.5 sm:space-y-3">
                           {activeGenQ.options.map((opt, oIdx) => {
                             const isSelected = effectiveChoice === oIdx;
                             const isCorrect = oIdx === activeGenQ.correctOptionIndex;
@@ -2247,16 +2295,16 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                                 key={oIdx}
                                 onClick={() => handleGeneralSelect(oIdx)}
                                 disabled={isLocked}
-                                className={`w-full p-3.5 sm:p-4 rounded-xl border text-xs sm:text-sm text-left transition-all flex items-start gap-3 cursor-pointer ${cardStyle}`}
+                                className={`w-full min-h-[52px] p-3.5 sm:p-4 rounded-xl border text-[14px] sm:text-sm text-left transition-all active:scale-[0.99] flex items-start gap-3 cursor-pointer ${cardStyle}`}
                               >
-                                <span className={`h-6 w-6 shrink-0 rounded-lg flex items-center justify-center font-mono text-xs font-bold border ${
+                                <span className={`h-7 w-7 shrink-0 rounded-lg flex items-center justify-center font-mono text-xs font-bold border ${
                                   isSelected 
                                     ? 'bg-cyan-500 text-slate-950 border-cyan-400' 
                                     : 'bg-slate-900 text-slate-400 border-slate-800'
                                 }`}>
                                   {String.fromCharCode(65 + oIdx)}
                                 </span>
-                                <span className="leading-snug pt-0.5">{opt}</span>
+                                <span className="leading-relaxed pt-0.5">{opt}</span>
                               </button>
                             );
                           })}
@@ -2269,7 +2317,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                               <div className="flex items-center gap-2">
                                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                                 <span className="text-xs font-mono font-bold uppercase text-cyan-400">
-                                  Statutory Standard & Legal Basis
+                                  {isCMACourse ? 'Official ICMAI Answer Key & Rationale' : 'Statutory Standard & Legal Basis'}
                                 </span>
                               </div>
                               <span className="text-[10px] font-mono text-emerald-400">
@@ -2297,8 +2345,8 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                           </div>
                         )}
 
-                        {/* Bottom Nav */}
-                        <div className="flex items-center justify-between pt-4 border-t border-slate-800">
+                        {/* Bottom Nav (Thumb-Friendly Touch Controls) */}
+                        <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2.5 pt-4 border-t border-slate-800">
                           <button
                             onClick={() => {
                               setCurrentGeneralIndex(prev => Math.max(0, prev - 1));
@@ -2306,7 +2354,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                               setGeneralAiExplanation(null);
                             }}
                             disabled={currentGeneralIndex === 0}
-                            className="px-4 py-2 border border-slate-800 rounded-xl text-xs font-mono font-bold text-slate-300 hover:bg-slate-900 disabled:opacity-30 disabled:pointer-events-none transition flex items-center gap-1 cursor-pointer"
+                            className="min-h-[46px] sm:min-h-[42px] px-4 py-2.5 border border-slate-800 rounded-xl text-xs font-mono font-bold text-slate-300 hover:bg-slate-900 disabled:opacity-30 disabled:pointer-events-none transition active:scale-[0.98] flex items-center justify-center gap-1 cursor-pointer"
                           >
                             <ChevronLeft className="w-4 h-4" /> Previous
                           </button>
@@ -2318,7 +2366,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                               setGeneralAiExplanation(null);
                             }}
                             disabled={currentGeneralIndex === filteredGeneralQuestions.length - 1}
-                            className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-xl text-xs font-display font-bold uppercase tracking-wider transition flex items-center gap-1 cursor-pointer shadow-md shadow-cyan-500/10"
+                            className="min-h-[46px] sm:min-h-[42px] px-4 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-xl text-xs font-display font-bold uppercase tracking-wider transition active:scale-[0.98] flex items-center justify-center gap-1 cursor-pointer shadow-md shadow-cyan-500/10"
                           >
                             Next Question <ChevronRight className="w-4 h-4 stroke-[2.5]" />
                           </button>
@@ -2327,41 +2375,138 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
 
                       {/* Right: Quick Number Grid Palette */}
                       <div className="lg:col-span-3">
-                        <div className="p-4 bg-slate-950 border border-slate-800 rounded-2xl space-y-3">
-                          <h4 className="font-display font-bold text-xs uppercase text-slate-200">
-                            Questions List
-                          </h4>
-                          <div className="grid grid-cols-5 gap-1.5 max-h-[350px] overflow-y-auto no-scrollbar">
-                            {filteredGeneralQuestions.map((q, idx) => {
-                              const ans = generalAnswers[q.id];
-                              const isAnswered = ans !== undefined;
-                              const isCorrect = isAnswered && ans === q.correctOptionIndex;
-                              const isCurrent = idx === currentGeneralIndex;
-
-                              let style = 'bg-slate-900 border-slate-800 text-slate-400';
-                              if (isAnswered) {
-                                style = isCorrect
-                                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                                  : 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+                        {(() => {
+                          let genCorrectCount = 0;
+                          let genWrongCount = 0;
+                          let firstUnansweredIdx = -1;
+                          let nextUnansweredAfterCurrentIdx = -1;
+                          filteredGeneralQuestions.forEach((q, idx) => {
+                            const ans = generalAnswers[q.id];
+                            if (ans === undefined) {
+                              if (firstUnansweredIdx === -1) firstUnansweredIdx = idx;
+                              if (idx > currentGeneralIndex && nextUnansweredAfterCurrentIdx === -1) {
+                                nextUnansweredAfterCurrentIdx = idx;
                               }
-                              if (isCurrent) style += ' ring-2 ring-cyan-400';
+                            } else if (ans === q.correctOptionIndex) {
+                              genCorrectCount += 1;
+                            } else {
+                              genWrongCount += 1;
+                            }
+                          });
+                          const genAttemptedCount = genCorrectCount + genWrongCount;
+                          const genPendingCount = filteredGeneralQuestions.length - genAttemptedCount;
+                          const jumpUnansweredIdx =
+                            nextUnansweredAfterCurrentIdx !== -1 ? nextUnansweredAfterCurrentIdx : firstUnansweredIdx;
 
-                              return (
+                          const visibleGridItems = filteredGeneralQuestions
+                            .map((q, idx) => ({ q, idx }))
+                            .filter(({ q }) => {
+                              const ans = generalAnswers[q.id];
+                              if (generalListFilter === 'all') return true;
+                              if (generalListFilter === 'unanswered') return ans === undefined;
+                              if (generalListFilter === 'correct') return ans !== undefined && ans === q.correctOptionIndex;
+                              if (generalListFilter === 'incorrect') return ans !== undefined && ans !== q.correctOptionIndex;
+                              return true;
+                            });
+
+                          return (
+                            <div className="p-4 bg-slate-950 border border-slate-800 rounded-2xl space-y-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <h4 className="font-display font-bold text-xs uppercase text-slate-200">
+                                  Questions List
+                                </h4>
+                                <span className="text-[10px] font-mono text-cyan-400 font-bold">
+                                  {genAttemptedCount}/{filteredGeneralQuestions.length} Done
+                                </span>
+                              </div>
+
+                              {/* Progress Bar */}
+                              <div className="h-1.5 w-full rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+                                <div
+                                  className="h-full bg-cyan-400 transition-all duration-300"
+                                  style={{
+                                    width: `${filteredGeneralQuestions.length > 0 ? Math.round((genAttemptedCount / filteredGeneralQuestions.length) * 100) : 0}%`
+                                  }}
+                                />
+                              </div>
+
+                              {/* Status Filter Row */}
+                              <div className="grid grid-cols-4 gap-1 bg-slate-900/70 p-1 rounded-xl border border-slate-800">
+                                {[
+                                  { id: 'all', label: `All` },
+                                  { id: 'unanswered', label: `Pend (${genPendingCount})` },
+                                  { id: 'correct', label: `Ok (${genCorrectCount})` },
+                                  { id: 'incorrect', label: `Miss (${genWrongCount})` }
+                                ].map(tab => (
+                                  <button
+                                    key={tab.id}
+                                    type="button"
+                                    onClick={() => setGeneralListFilter(tab.id as any)}
+                                    className={`py-1 px-1 rounded-lg text-[10px] font-mono font-bold truncate transition cursor-pointer ${
+                                      generalListFilter === tab.id
+                                        ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                                        : 'text-slate-400 hover:text-white border border-transparent'
+                                    }`}
+                                  >
+                                    {tab.label}
+                                  </button>
+                                ))}
+                              </div>
+
+                              {jumpUnansweredIdx !== -1 && (
                                 <button
-                                  key={`gen-q-${q.id || 'gen'}-${idx}`}
+                                  type="button"
                                   onClick={() => {
-                                    setCurrentGeneralIndex(idx);
-                                    setSelectedGeneralOption(generalAnswers[q.id] ?? null);
+                                    setCurrentGeneralIndex(jumpUnansweredIdx);
+                                    setSelectedGeneralOption(null);
                                     setGeneralAiExplanation(null);
                                   }}
-                                  className={`h-8 rounded-lg border text-xs font-mono font-bold flex items-center justify-center cursor-pointer transition-all ${style}`}
+                                  className="w-full py-1.5 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] font-mono font-bold text-cyan-300 flex items-center justify-center gap-1.5 transition cursor-pointer"
                                 >
-                                  {idx + 1}
+                                  <span>Jump to Next Pending (#{jumpUnansweredIdx + 1})</span>
+                                  <ChevronRight className="w-3.5 h-3.5" />
                                 </button>
-                              );
-                            })}
-                          </div>
-                        </div>
+                              )}
+
+                              <div className="grid grid-cols-5 gap-1.5 max-h-[340px] overflow-y-auto no-scrollbar">
+                                {visibleGridItems.map(({ q, idx }) => {
+                                  const ans = generalAnswers[q.id];
+                                  const isAnswered = ans !== undefined;
+                                  const isCorrect = isAnswered && ans === q.correctOptionIndex;
+                                  const isCurrent = idx === currentGeneralIndex;
+
+                                  let style = 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200';
+                                  if (isAnswered) {
+                                    style = isCorrect
+                                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                      : 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+                                  }
+                                  if (isCurrent) style += ' ring-2 ring-cyan-400';
+
+                                  return (
+                                    <button
+                                      key={`gen-q-${q.id || 'gen'}-${idx}`}
+                                      onClick={() => {
+                                        setCurrentGeneralIndex(idx);
+                                        setSelectedGeneralOption(generalAnswers[q.id] ?? null);
+                                        setGeneralAiExplanation(null);
+                                      }}
+                                      className={`h-8 rounded-lg border text-xs font-mono font-bold flex items-center justify-center cursor-pointer transition-all ${style}`}
+                                    >
+                                      {idx + 1}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {visibleGridItems.length === 0 && (
+                                <p className="text-[11px] font-mono text-slate-500 text-center py-4">
+                                  No questions match this filter
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   );
@@ -2387,12 +2532,12 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                     <h3 className="font-display font-bold text-white text-sm">
                       {testScenarioGroups.length > 0
                         ? `${subjectName} — Multi-Concept Case Study Examination Console`
-                        : `${subjectName} — ${isCMACourse ? 'ICMAI' : 'Objective'} MCQ Examination Console`}
+                        : `${subjectName} — ${isCMACourse ? 'ICMAI Standalone' : 'Objective'} MCQ Examination Console`}
                     </h3>
                     <p className="text-[10px] font-mono text-slate-400">
                       {testScenarioGroups.length > 0
                         ? `ICAI Integrated Case Study Mode • ${testScenarioGroups.length} Case Scenarios • ${testFlatQuestions.length} Interconnected Questions (${testFlatQuestions.length * 2} Marks)`
-                        : `${isCMACourse ? 'ICMAI Objective MCQ Mode' : 'Timed Objective MCQ Mode'} • ${testFlatQuestions.length} Objective Questions (${testFlatQuestions.length * 2} Marks)`}
+                        : `${isCMACourse ? 'ICMAI Standalone Objective MCQ Mode (No Case Studies)' : 'Timed Objective MCQ Mode'} • ${testFlatQuestions.length} Standalone Questions (${testFlatQuestions.length * 2} Marks)`}
                     </p>
                   </div>
                 </div>
@@ -2549,20 +2694,27 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                   ) : (
                     /* SPACIOUS CANVAS FOR STANDALONE MCQS IN TEST */
                     <div className="bg-slate-950 border border-slate-800 rounded-2xl p-6 sm:p-8 space-y-6 shadow-md w-full max-w-4xl mx-auto">
-                      <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                        <span className="text-xs font-mono font-bold uppercase px-2.5 py-1 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
-                          {currentTestFlatQuestion.chapterName}
-                        </span>
+                      <div className="flex flex-wrap items-center justify-between border-b border-slate-800 pb-3 gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-mono font-bold uppercase px-2.5 py-1 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
+                            {currentTestFlatQuestion.chapterName}
+                          </span>
+                          {isCMACourse && (
+                            <span className="text-[10px] font-mono font-bold uppercase px-2 py-1 rounded bg-slate-900 text-slate-300 border border-slate-800">
+                              Standalone MCQ
+                            </span>
+                          )}
+                        </div>
                         <span className="text-xs font-mono text-slate-400">
                           Question <strong>{currentTestItemIndex + 1}</strong> of {testFlatQuestions.length}
                         </span>
                       </div>
 
-                      <div className="text-sm sm:text-base font-semibold text-white leading-relaxed font-sans whitespace-pre-wrap">
+                      <div className="text-[15px] sm:text-base font-semibold text-white leading-[1.65] font-sans whitespace-pre-wrap">
                         {currentTestFlatQuestion.question.questionText}
                       </div>
 
-                      <div className="space-y-3">
+                      <div className="space-y-2.5 sm:space-y-3">
                         {currentTestFlatQuestion.question.options.map((opt, oIdx) => {
                           const isSelected = testAnswers[currentTestFlatQuestion.questionId] === oIdx;
 
@@ -2575,32 +2727,32 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                                   [currentTestFlatQuestion.questionId]: oIdx
                                 }));
                               }}
-                              className={`w-full p-4 rounded-xl border text-xs sm:text-sm text-left transition-all flex items-start gap-3 cursor-pointer ${
+                              className={`w-full min-h-[52px] p-3.5 sm:p-4 rounded-xl border text-[14px] sm:text-sm text-left transition-all active:scale-[0.99] flex items-start gap-3 cursor-pointer ${
                                 isSelected
                                   ? 'border-cyan-500 bg-cyan-500/10 text-cyan-300 ring-1 ring-cyan-400 font-semibold shadow-sm'
                                   : 'border-slate-800 hover:border-slate-700 bg-slate-900/60 text-slate-200'
                               }`}
                             >
-                              <span className={`h-6 w-6 shrink-0 rounded-lg flex items-center justify-center font-mono text-xs font-bold border ${
+                              <span className={`h-7 w-7 shrink-0 rounded-lg flex items-center justify-center font-mono text-xs font-bold border ${
                                 isSelected 
                                   ? 'bg-cyan-500 text-slate-950 border-cyan-400' 
                                   : 'bg-slate-900 text-slate-400 border-slate-800'
                               }`}>
                                 {String.fromCharCode(65 + oIdx)}
                               </span>
-                              <span className="leading-snug pt-0.5">{opt}</span>
+                              <span className="leading-relaxed pt-0.5">{opt}</span>
                             </button>
                           );
                         })}
                       </div>
 
-                      {/* Exam Nav Bar */}
-                      <div className="flex flex-wrap items-center justify-between pt-4 border-t border-slate-800 gap-2">
-                        <div className="flex items-center gap-2">
+                      {/* Exam Nav Bar (2x2 Ergonomic Grid on Phones, Single Row on sm+) */}
+                      <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between pt-4 border-t border-slate-800 gap-2">
+                        <div className="contents sm:flex sm:items-center sm:gap-2">
                           <button
                             onClick={() => setCurrentTestItemIndex(prev => Math.max(0, prev - 1))}
                             disabled={currentTestItemIndex === 0}
-                            className="px-3.5 py-2 border border-slate-800 hover:bg-slate-900 text-slate-300 disabled:opacity-30 disabled:pointer-events-none rounded-xl text-xs font-mono font-bold transition flex items-center gap-1 cursor-pointer"
+                            className="min-h-[46px] sm:min-h-[42px] px-3.5 py-2 border border-slate-800 hover:bg-slate-900 text-slate-300 disabled:opacity-30 disabled:pointer-events-none rounded-xl text-xs font-mono font-bold transition active:scale-[0.98] flex items-center justify-center gap-1 cursor-pointer"
                           >
                             <ChevronLeft className="w-4 h-4" /> Previous
                           </button>
@@ -2614,13 +2766,13 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                               });
                             }}
                             disabled={testAnswers[currentTestFlatQuestion.questionId] === undefined}
-                            className="px-3.5 py-2 border border-slate-800 hover:bg-slate-900 text-slate-400 hover:text-rose-400 disabled:opacity-30 disabled:pointer-events-none rounded-xl text-xs font-mono font-bold transition flex items-center gap-1 cursor-pointer"
+                            className="min-h-[46px] sm:min-h-[42px] px-3.5 py-2 border border-slate-800 hover:bg-slate-900 text-slate-400 hover:text-rose-400 disabled:opacity-30 disabled:pointer-events-none rounded-xl text-xs font-mono font-bold transition active:scale-[0.98] flex items-center justify-center gap-1 cursor-pointer"
                           >
                             <RotateCcw className="w-3.5 h-3.5" /> Clear
                           </button>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="contents sm:flex sm:items-center sm:gap-2">
                           <button
                             onClick={() => {
                               setTestMarkedReview(prev => {
@@ -2633,7 +2785,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                                 return next;
                               });
                             }}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-mono font-bold border transition flex items-center gap-1.5 cursor-pointer ${
+                            className={`min-h-[46px] sm:min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-mono font-bold border transition active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer ${
                               testMarkedReview.has(currentTestFlatQuestion.questionId)
                                 ? 'bg-purple-600/30 text-purple-300 border-purple-500/50'
                                 : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800'
@@ -2645,7 +2797,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
 
                           <button
                             onClick={() => setCurrentTestItemIndex(prev => Math.min(testFlatQuestions.length - 1, prev + 1))}
-                            className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-xl text-xs font-display font-extrabold uppercase tracking-wider transition shadow-md shadow-cyan-500/10 flex items-center gap-1 cursor-pointer"
+                            className="min-h-[46px] sm:min-h-[42px] px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-xl text-xs font-display font-extrabold uppercase tracking-wider transition active:scale-[0.98] shadow-md shadow-cyan-500/10 flex items-center justify-center gap-1 cursor-pointer"
                           >
                             Save & Next <ChevronRight className="w-4 h-4 stroke-[2.5]" />
                           </button>
@@ -2656,10 +2808,19 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                 ) : null}
               </div>
 
-              {/* Slide-out ICAI Palette Drawer for Test Mode */}
+              {/* Mobile Bottom-Sheet / Desktop Slide-out ICAI Palette Drawer for Test Mode */}
               {mobilePaletteOpen && (
-                <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/70 backdrop-blur-xs animate-fadeIn">
-                  <div className="w-full max-w-sm sm:max-w-md h-full bg-slate-950 border-l border-slate-800 p-4 overflow-y-auto no-scrollbar shadow-2xl animate-slideLeft">
+                <div
+                  onClick={() => setMobilePaletteOpen(false)}
+                  className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-slate-950/75 backdrop-blur-xs animate-fadeIn"
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full sm:max-w-md max-h-[84dvh] sm:max-h-full sm:h-full rounded-t-3xl sm:rounded-none bg-slate-950 border-t sm:border-t-0 sm:border-l border-slate-800 p-4 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:pb-4 overflow-y-auto no-scrollbar shadow-2xl"
+                  >
+                    <div className="sm:hidden flex justify-center pb-3">
+                      <span className="w-10 h-1.5 rounded-full bg-slate-700" />
+                    </div>
                     <IcaExamPalette
                       items={testPaletteItems}
                       currentIndex={currentTestItemIndex}
@@ -2669,6 +2830,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
                       }}
                       onSubmitExam={handleTestSubmit}
                       isTestMode={true}
+                      isCMACourse={isCMACourse}
                       onCloseMobile={() => setMobilePaletteOpen(false)}
                     />
                   </div>
@@ -2684,6 +2846,7 @@ export default function QuizView({ subjectId, subjectName, onRecordPractice }: Q
               durationSeconds={testTotalDuration - testTimeLeft}
               onReturnToLobby={() => setQuizMode('lobby')}
               onRetakeExam={() => initTestMode()}
+              isCMACourse={isCMACourse}
             />
           )}
         </div>

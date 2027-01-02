@@ -8424,25 +8424,25 @@ export default function TasksPlanner({
       <div className={viewFormat === 'roadmap' ? 'flex flex-col gap-1.5 w-full max-w-full' : 'space-y-3 w-full max-w-full'}>
       {/* Unified Header & Segmented Command Bar (Locked & Scroll-Diminished) */}
       <div className={viewFormat === 'roadmap' ? 'shrink-0 pt-[2px]' : 'locked-internal-header'}>
-      <div className={`locked-internal-header-card rounded-2xl bg-gradient-to-r from-[#0c2338] via-[#112c46] to-[#162840] border border-emerald-400/55 ring-1 ring-white/[0.06] text-white relative font-sans ${viewFormat === 'roadmap' ? 'px-5 py-4.5 sm:px-6 sm:py-5 shrink-0 overflow-visible' : 'px-5 py-5 sm:px-7 sm:py-6 overflow-hidden space-y-3.5'}`}>
+      <div className={`locked-internal-header-card rounded-2xl bg-gradient-to-r from-[#0c2338] via-[#112c46] to-[#162840] border border-emerald-400/55 ring-1 ring-white/[0.06] text-white relative font-sans ${viewFormat === 'roadmap' ? 'px-4 py-3.5 sm:px-6 sm:py-5 shrink-0 overflow-visible' : 'px-4 py-3.5 sm:px-7 sm:py-6 overflow-hidden space-y-3 sm:space-y-3.5'}`}>
         {/* Row 1: 3 Core Pillar View Tabs & Unified Segmented Command Bar */}
-        <div className={`flex flex-wrap items-center justify-between gap-3 relative z-10 ${viewFormat === 'roadmap' ? 'pb-0' : 'border-b border-slate-700/75 pb-3.5'}`}>
+        <div className={`flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 relative z-10 ${viewFormat === 'roadmap' ? 'pb-0' : 'border-b border-slate-700/75 pb-3 sm:pb-3.5'}`}>
           {/* Left: Main Heading + 3 Core Pillar View Switcher Tabs (Roadmap | Schedule [Daily/Weekly] | Backlog [Pending/Missed]) */}
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-3 pr-1">
-              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-400/30 to-teal-500/15 border border-emerald-300/60 flex items-center justify-center shrink-0">
-                <ListTodo className="h-5 w-5 text-emerald-200 shrink-0" />
+          <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap w-full sm:w-auto min-w-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 pr-1">
+              <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-emerald-400/30 to-teal-500/15 border border-emerald-300/60 flex items-center justify-center shrink-0">
+                <ListTodo className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-emerald-200 shrink-0" />
               </div>
-              <h1 className="text-xl sm:text-2xl font-display font-black text-white tracking-tight">
+              <h1 className="text-lg sm:text-2xl font-display font-black text-white tracking-tight">
                 Study Planner
               </h1>
             </div>
-            <div className="flex bg-[#061322]/90 border border-slate-700/80 p-1 rounded-xl max-w-full gap-1.5 flex-wrap items-center font-mono shadow-inner">
+            <div className="mobile-h-scroller flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible bg-[#061322]/90 border border-slate-700/80 p-1 rounded-xl w-full sm:w-auto max-w-full gap-1.5 items-center font-mono shadow-inner">
               {/* Pillar 1: Checkpoints (Master Preparation Roadmap) */}
               <button
                 type="button"
                 onClick={() => setViewFormat('roadmap')}
-                className={`py-1.5 px-3 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                className={`min-h-[38px] sm:min-h-0 py-1.5 px-3 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
                   viewFormat === 'roadmap'
                     ? 'bg-amber-400 text-slate-950 font-black shadow-xs'
                     : 'text-amber-400 hover:text-amber-300 hover:bg-amber-400/10'
@@ -8455,7 +8455,7 @@ export default function TasksPlanner({
 
               {/* Pillar 2: Daily Planner | Weekly Report (Read-Only) */}
               <div
-                className={`flex items-center rounded-lg p-0.5 transition-all ${
+                className={`flex items-center rounded-lg p-0.5 transition-all shrink-0 ${
                   viewFormat === 'daily' || viewFormat === 'weekly'
                     ? 'bg-slate-800/90 border border-slate-700/80'
                     : 'hover:bg-slate-900/80'
@@ -8464,7 +8464,7 @@ export default function TasksPlanner({
                 <button
                   type="button"
                   onClick={() => setViewFormat('daily')}
-                  className={`py-0.5 px-2.5 rounded-md text-[11px] font-bold flex items-center gap-1 transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[36px] sm:min-h-0 py-1 sm:py-0.5 px-3 sm:px-2.5 rounded-md text-[11px] font-bold flex items-center gap-1 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
                     viewFormat === 'daily'
                       ? 'bg-cyan-400 text-slate-950 font-black shadow-2xs'
                       : 'text-slate-400 hover:text-white'
@@ -8477,7 +8477,7 @@ export default function TasksPlanner({
                 <button
                   type="button"
                   onClick={() => setViewFormat('weekly')}
-                  className={`py-0.5 px-2 rounded-md text-[10.5px] font-bold flex items-center gap-1 transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[36px] sm:min-h-0 py-1 sm:py-0.5 px-2.5 sm:px-2 rounded-md text-[10.5px] font-bold flex items-center gap-1 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
                     viewFormat === 'weekly'
                       ? 'bg-cyan-400 text-slate-950 font-black shadow-2xs'
                       : 'text-slate-400 hover:text-white'
@@ -8492,7 +8492,7 @@ export default function TasksPlanner({
               {/* Pillar 3: Backlog (Pending | Missed) */}
               {!lmrActiveFlag && (
                 <div
-                  className={`flex items-center rounded-lg p-0.5 transition-all ${
+                  className={`flex items-center rounded-lg p-0.5 transition-all shrink-0 ${
                     viewFormat === 'all-pending' || viewFormat === 'all-missed'
                       ? 'bg-slate-800/90 border border-slate-700/80'
                       : 'hover:bg-slate-900/80'
@@ -8501,7 +8501,7 @@ export default function TasksPlanner({
                   <button
                     type="button"
                     onClick={() => setViewFormat('all-pending')}
-                    className={`py-0.5 px-2 rounded-md text-[10.5px] font-bold flex items-center gap-1 transition-all duration-150 cursor-pointer whitespace-nowrap tabular-nums ${
+                    className={`min-h-[36px] sm:min-h-0 py-1 sm:py-0.5 px-2.5 sm:px-2 rounded-md text-[10.5px] font-bold flex items-center gap-1 transition-all duration-150 cursor-pointer whitespace-nowrap tabular-nums shrink-0 ${
                       viewFormat === 'all-pending'
                         ? 'bg-amber-400 text-slate-950 font-black shadow-2xs'
                         : 'text-slate-400 hover:text-amber-300'
@@ -8514,7 +8514,7 @@ export default function TasksPlanner({
                   <button
                     type="button"
                     onClick={() => setViewFormat('all-missed')}
-                    className={`py-0.5 px-2 rounded-md text-[10.5px] font-bold flex items-center gap-1 transition-all duration-150 cursor-pointer whitespace-nowrap tabular-nums ${
+                    className={`min-h-[36px] sm:min-h-0 py-1 sm:py-0.5 px-2.5 sm:px-2 rounded-md text-[10.5px] font-bold flex items-center gap-1 transition-all duration-150 cursor-pointer whitespace-nowrap tabular-nums shrink-0 ${
                       viewFormat === 'all-missed'
                         ? 'bg-rose-500 text-white font-black shadow-2xs'
                         : 'text-slate-400 hover:text-rose-400'
@@ -8534,10 +8534,10 @@ export default function TasksPlanner({
           </div>
 
           {/* Right: Single Unified Segmented Command Bar */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="mobile-h-scroller flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible items-center gap-1.5 w-full sm:w-auto pb-0.5 sm:pb-0">
             {lmrActiveFlag ? (
               <span
-                className="h-8 px-3 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-300 font-mono font-bold text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="min-h-[38px] sm:min-h-0 sm:h-8 px-3 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-300 font-mono font-bold text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 title="1.5-Day LDR Mode is active: Exam dates, sprint windows, and chapter allocations are system-calculated"
               >
                 <Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
@@ -8546,11 +8546,11 @@ export default function TasksPlanner({
             ) : (
               <>
                 {/* Segment Group 1: Target Creation & Quick Subject Add */}
-                <div className="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-0.5 gap-1">
+                <div className="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-0.5 gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={handleOpenAddStudyTargetModal}
-                    className="h-7 px-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs rounded-lg shadow-2xs transition-all duration-150 cursor-pointer flex items-center gap-1 shrink-0"
+                    className="min-h-[38px] sm:min-h-0 sm:h-7 px-3.5 sm:px-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs rounded-lg shadow-2xs transition-all duration-150 cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap"
                     title="Add a new study target or chapter"
                   >
                     <Plus className="h-3.5 w-3.5 stroke-[3]" />
@@ -8580,10 +8580,10 @@ export default function TasksPlanner({
                 </div>
 
                 {/* Segment Group 2: Milestone Allocator & 24h Clock Studio */}
-                <div className="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-0.5 gap-1 font-mono">
+                <div className="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-0.5 gap-1 font-mono shrink-0">
                   {viewFormat !== 'roadmap' && (
                     sortedRoadmapCheckpoints.length > 0 && activeMilestoneCheckpoint ? (
-                      <div className="flex items-center gap-1 pl-1.5 pr-1 border-r border-slate-800 h-7">
+                      <div className="flex items-center gap-1 pl-1.5 pr-1 border-r border-slate-800 min-h-[38px] sm:min-h-0 sm:h-7">
                         <Flag className="h-3 w-3 text-amber-400 shrink-0" />
                         <select
                           value={activeMilestoneCheckpoint.id}
@@ -8608,7 +8608,7 @@ export default function TasksPlanner({
                             setHideWorkloadTopRibbon(true);
                             setShowAutoBatchStudio(true);
                           }}
-                          className="h-6 px-2 rounded-md bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[10.5px] cursor-pointer transition flex items-center gap-1"
+                          className="min-h-[34px] sm:min-h-0 sm:h-6 px-2.5 sm:px-2 rounded-md bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[10.5px] cursor-pointer transition flex items-center gap-1 whitespace-nowrap"
                           title="Open Milestone Workload & Multiday Target Allocator"
                         >
                           <Zap className="h-3 w-3 fill-current" />
@@ -8617,7 +8617,7 @@ export default function TasksPlanner({
                         <button
                           type="button"
                           onClick={() => handleQuickSelectMilestoneChapters(activeMilestoneCheckpoint, false)}
-                          className="h-6 px-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-amber-200 border border-amber-500/30 font-bold text-[9.5px] cursor-pointer transition"
+                          className="min-h-[34px] sm:min-h-0 sm:h-6 px-2 sm:px-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-amber-200 border border-amber-500/30 font-bold text-[9.5px] cursor-pointer transition whitespace-nowrap"
                           title="Load pending milestone chapters into today's checklist"
                         >
                           <span>{quickSelectMilestoneFeedback[activeMilestoneCheckpoint.id] || 'Load Today'}</span>
@@ -8627,7 +8627,7 @@ export default function TasksPlanner({
                       <button
                         type="button"
                         onClick={() => setViewFormat('roadmap')}
-                        className="h-7 px-2.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10.5px] font-bold cursor-pointer transition flex items-center gap-1"
+                        className="min-h-[38px] sm:min-h-0 sm:h-7 px-2.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10.5px] font-bold cursor-pointer transition flex items-center gap-1 whitespace-nowrap"
                         title="Create or select a milestone in Roadmap"
                       >
                         <Flag className="h-3 w-3 text-amber-400" />
@@ -8637,11 +8637,11 @@ export default function TasksPlanner({
                   )}
 
                   {/* 24-Hour Clock & Studio Trigger */}
-                  <div className="flex items-center h-7">
+                  <div className="flex items-center min-h-[38px] sm:min-h-0 sm:h-7">
                     <button
                       type="button"
                       onClick={onGoToClock || (() => { setAutoBatchStudioMode('single_day'); setShowAutoBatchStudio(true); })}
-                      className="px-2 h-full rounded-lg hover:bg-cyan-500/15 text-cyan-300 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer"
+                      className="px-2.5 sm:px-2 min-h-[38px] sm:min-h-0 sm:h-full rounded-lg hover:bg-cyan-500/15 text-cyan-300 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
                       title="View / Schedule 24-Hour Target Clock"
                     >
                       <Clock className="h-3 w-3 text-cyan-400" />
@@ -8656,7 +8656,7 @@ export default function TasksPlanner({
                         setAutoBatchStudioMode('single_day');
                         setShowAutoBatchStudio(true);
                       }}
-                      className="px-2 h-full rounded-r-lg hover:bg-cyan-500/20 text-cyan-400 hover:text-cyan-200 text-[10px] font-bold transition cursor-pointer border-l border-slate-800"
+                      className="px-2.5 sm:px-2 min-h-[38px] sm:min-h-0 sm:h-full rounded-r-lg hover:bg-cyan-500/20 text-cyan-400 hover:text-cyan-200 text-[10px] font-bold transition cursor-pointer border-l border-slate-800 whitespace-nowrap"
                       title="Open 24-Hour Block Studio"
                     >
                       Studio
@@ -8665,9 +8665,9 @@ export default function TasksPlanner({
                 </div>
 
                 {/* Segment Group 3: Goal Board, Setup & Reports */}
-                <div className="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-0.5 gap-1 font-mono">
+                <div className="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-0.5 gap-1 font-mono shrink-0">
                   {viewFormat !== 'roadmap' && (
-                    <div className="flex items-center gap-1 px-2 border-r border-slate-800 h-7">
+                    <div className="flex items-center gap-1 px-2 border-r border-slate-800 min-h-[38px] sm:min-h-0 sm:h-7">
                       <span className="text-[9px] font-bold uppercase text-slate-500">Board:</span>
                       <select
                         value={selectedListId}
@@ -8684,10 +8684,10 @@ export default function TasksPlanner({
                       <button
                         type="button"
                         onClick={() => setShowAddListForm(prev => !prev)}
-                        className="p-0.5 rounded hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer"
+                        className="p-1.5 sm:p-0.5 rounded hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer"
                         title="Create New Goal Board"
                       >
-                        <FolderPlus className="h-3 w-3 text-indigo-400" />
+                        <FolderPlus className="h-3.5 w-3.5 sm:h-3 sm:w-3 text-indigo-400" />
                       </button>
                     </div>
                   )}
@@ -8695,7 +8695,7 @@ export default function TasksPlanner({
                   <button
                     type="button"
                     onClick={() => setShowFinalExamDatesModal(true)}
-                    className="h-7 px-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white font-semibold text-[10.5px] transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                    className="min-h-[38px] sm:min-h-0 sm:h-7 px-2.5 sm:px-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white font-semibold text-[10.5px] transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
                     title="Enter CA Final Exam Dates (Papers 1–6) to auto-add 1.5-Day Sprints"
                   >
                     <Calendar className="h-3 w-3 text-slate-400 shrink-0" />
@@ -8705,7 +8705,7 @@ export default function TasksPlanner({
                   <button
                     type="button"
                     onClick={() => setShowImportTemplateModal(true)}
-                    className="h-7 px-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-200 hover:text-white font-bold text-[10.5px] transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                    className="min-h-[38px] sm:min-h-0 sm:h-7 px-2.5 sm:px-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-200 hover:text-white font-bold text-[10.5px] transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
                     title="Import or Export Study Schedule (PDF)"
                   >
                     <FileText className="h-3 w-3 text-indigo-400 shrink-0" />
@@ -8716,7 +8716,7 @@ export default function TasksPlanner({
                     <button
                       type="button"
                       onClick={onGoToRevisionReport}
-                      className="h-7 px-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white font-semibold text-[10.5px] transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                      className="min-h-[38px] sm:min-h-0 sm:h-7 px-2.5 sm:px-2 rounded-lg hover:bg-slate-900 text-slate-300 hover:text-white font-semibold text-[10.5px] transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
                       title="Open Revision Report"
                     >
                       <FileText className="h-3 w-3 text-emerald-400 shrink-0" />
@@ -8728,7 +8728,7 @@ export default function TasksPlanner({
                     <button
                       type="button"
                       onClick={handleUndoLastPlannerAction}
-                      className="h-7 px-2 rounded-lg text-[10.5px] font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-500/35 flex items-center gap-1 transition cursor-pointer"
+                      className="min-h-[38px] sm:min-h-0 sm:h-7 px-2.5 sm:px-2 rounded-lg text-[10.5px] font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-500/35 flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
                       title={`Undo last action: ${plannerUndoStack[0].label} (Ctrl+Z)`}
                     >
                       <RotateCcw className="h-3 w-3" />
@@ -8790,7 +8790,7 @@ export default function TasksPlanner({
         {viewFormat !== 'roadmap' && (
           <div className="header-diminish-row flex flex-wrap items-center justify-between gap-2 relative z-10 pt-0.5">
             {/* Left Side: Temporal Controls */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <div className="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 gap-0.5 shrink-0">
                 <button
                   type="button"
@@ -8803,7 +8803,7 @@ export default function TasksPlanner({
                     const prevDy = String(prev.getDate()).padStart(2, '0');
                     setSelectedDate(`${prevYr}-${prevMn}-${prevDy}`);
                   }}
-                  className="px-2 py-0.5 hover:bg-slate-800 rounded text-slate-400 hover:text-white transition cursor-pointer text-xs font-bold"
+                  className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 px-2.5 sm:px-2 py-1 sm:py-0.5 hover:bg-slate-800 rounded text-slate-400 hover:text-white transition cursor-pointer text-xs font-bold flex items-center justify-center"
                   title={viewFormat === 'weekly' ? "Previous Week" : "Previous Day"}
                 >
                   ←
@@ -8811,7 +8811,7 @@ export default function TasksPlanner({
                 <button
                   type="button"
                   onClick={() => setSelectedDate(getSystemLocalDateString())}
-                  className="px-2.5 py-0.5 hover:bg-slate-800 rounded text-slate-300 hover:text-white text-[10px] font-bold tracking-tight transition cursor-pointer font-mono"
+                  className="min-h-[36px] sm:min-h-0 px-3 sm:px-2.5 py-1 sm:py-0.5 hover:bg-slate-800 rounded text-slate-300 hover:text-white text-[11px] sm:text-[10px] font-bold tracking-tight transition cursor-pointer font-mono flex items-center justify-center"
                 >
                   Today
                 </button>
@@ -8826,7 +8826,7 @@ export default function TasksPlanner({
                     const nextDy = String(next.getDate()).padStart(2, '0');
                     setSelectedDate(`${nextYr}-${nextMn}-${nextDy}`);
                   }}
-                  className="px-2 py-0.5 hover:bg-slate-800 rounded text-slate-400 hover:text-white transition cursor-pointer text-xs font-bold"
+                  className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 px-2.5 sm:px-2 py-1 sm:py-0.5 hover:bg-slate-800 rounded text-slate-400 hover:text-white transition cursor-pointer text-xs font-bold flex items-center justify-center"
                   title={viewFormat === 'weekly' ? "Next Week" : "Next Day"}
                 >
                   →
@@ -8848,15 +8848,15 @@ export default function TasksPlanner({
                 onChange={(e) => {
                   if (e.target.value) setSelectedDate(e.target.value);
                 }}
-                className="bg-slate-950 border border-slate-800 hover:border-slate-700 focus:border-emerald-500 rounded-lg text-[10.5px] text-slate-300 px-2 py-0.5 focus:outline-hidden cursor-pointer font-mono shrink-0"
+                className="min-h-[38px] sm:min-h-0 bg-slate-950 border border-slate-800 hover:border-slate-700 focus:border-emerald-500 rounded-lg text-[11px] sm:text-[10.5px] text-slate-300 px-2.5 sm:px-2 py-1 sm:py-0.5 focus:outline-hidden cursor-pointer font-mono shrink-0"
                 title="Jump directly to date"
               />
             </div>
 
             {/* Right Side: Workspace Canvas Mode Switcher (Subjects | Kanban | List) & Analytics */}
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
               {viewFormat === 'daily' && (
-                <div className="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 font-mono text-[10px]">
+                <div className="grid grid-cols-3 sm:flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 font-mono text-[10.5px] sm:text-[10px] w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => {
@@ -8867,14 +8867,14 @@ export default function TasksPlanner({
                         localStorage.setItem('practca_daily_group_by_subject', 'true');
                       } catch (e) {}
                     }}
-                    className={`px-2.5 py-0.5 rounded-md font-bold flex items-center gap-1 transition cursor-pointer ${
+                    className={`min-h-[36px] sm:min-h-0 px-2.5 py-1 sm:py-0.5 rounded-md font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
                       dailyLayoutMode === 'subjects'
                         ? 'bg-indigo-500 text-white shadow-2xs'
                         : 'text-slate-400 hover:text-white'
                     }`}
                     title="Subject-Grouped Accordion Cards with Inline Chapter Progress Bars"
                   >
-                    <Layers className="h-3 w-3" />
+                    <Layers className="h-3 w-3 shrink-0" />
                     <span>Subjects</span>
                   </button>
                   <button
@@ -8885,14 +8885,14 @@ export default function TasksPlanner({
                         localStorage.setItem('practca_daily_layout_mode_v1', 'kanban');
                       } catch (e) {}
                     }}
-                    className={`px-2.5 py-0.5 rounded-md font-bold flex items-center gap-1 transition cursor-pointer ${
+                    className={`min-h-[36px] sm:min-h-0 px-2.5 py-1 sm:py-0.5 rounded-md font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
                       dailyLayoutMode === 'kanban'
                         ? 'bg-cyan-500 text-slate-950 font-black shadow-2xs'
                         : 'text-slate-400 hover:text-white'
                     }`}
                     title="Compact Kanban Board by Status (Pending, In Progress, Done)"
                   >
-                    <Target className="h-3 w-3" />
+                    <Target className="h-3 w-3 shrink-0" />
                     <span>Kanban</span>
                   </button>
                   <button
@@ -8905,14 +8905,14 @@ export default function TasksPlanner({
                         localStorage.setItem('practca_daily_group_by_subject', 'false');
                       } catch (e) {}
                     }}
-                    className={`px-2.5 py-0.5 rounded-md font-bold flex items-center gap-1 transition cursor-pointer ${
+                    className={`min-h-[36px] sm:min-h-0 px-2.5 py-1 sm:py-0.5 rounded-md font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
                       dailyLayoutMode === 'list'
                         ? 'bg-slate-800 text-white shadow-2xs'
                         : 'text-slate-400 hover:text-white'
                     }`}
                     title="Unified Priority Stream & Batch Clubbing List"
                   >
-                    <List className="h-3 w-3" />
+                    <List className="h-3 w-3 shrink-0" />
                     <span>Unified List</span>
                   </button>
                 </div>

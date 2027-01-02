@@ -14420,12 +14420,12 @@ export default function DigitalPomodora({
       {/* SINGLE UNIFIED LOCKED MASTER FOCUS TIMER HEADER */}
       <div className="locked-internal-header">
         <div
-          className="locked-internal-header-card min-h-[104px] sm:min-h-[116px] px-5 py-7 sm:px-7 sm:py-8 rounded-2xl flex flex-col justify-center space-y-4 shadow-2xl relative overflow-hidden text-left border ring-1 ring-white/[0.06] transition-all duration-300 bg-gradient-to-br from-[#102642] via-[#163154] to-[#0d1f38] border-amber-400/55"
+          className="locked-internal-header-card min-h-[84px] sm:min-h-[116px] px-4 py-3.5 sm:px-7 sm:py-8 rounded-2xl flex flex-col justify-center space-y-3 sm:space-y-4 shadow-2xl relative overflow-hidden text-left border ring-1 ring-white/[0.06] transition-all duration-300 bg-gradient-to-br from-[#102642] via-[#163154] to-[#0d1f38] border-amber-400/55"
         >
           {/* ROW 1: Master Bar — Structured Vertical Stack on Mobile, Single-Line on XL Desktop */}
-          <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4">
             {/* Left: SVG Completion Ring + Focus Timer Title + Date Switcher */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between xl:justify-start gap-3 sm:gap-4 w-full xl:w-auto min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between xl:justify-start gap-2.5 sm:gap-4 w-full xl:w-auto min-w-0">
               <div className="flex items-center justify-between sm:justify-start gap-3 sm:pr-4 sm:border-r border-white/15 min-w-0">
                 <div className="flex items-center gap-3 min-w-0">
                   {(() => {
@@ -14475,7 +14475,7 @@ export default function DigitalPomodora({
               </div>
 
               {/* Date Changing Option: Full-Width Structured Bar on Mobile, Inline Beside Title on Tablet/Desktop */}
-              <div className="focus-date-nav w-full sm:w-auto h-10 sm:h-9.5 flex items-center justify-between sm:justify-start gap-1.5 bg-[#081526]/90 px-2.5 rounded-xl border border-white/15 shrink-0">
+              <div className="focus-date-nav w-full sm:w-auto min-h-[44px] sm:min-h-0 sm:h-9.5 flex items-center justify-between sm:justify-start gap-1.5 bg-[#081526]/90 px-2 sm:px-2.5 rounded-xl border border-white/15 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -14483,10 +14483,10 @@ export default function DigitalPomodora({
                     const prev = new Date(yr, mn - 1, dy - 1);
                     handleSelectClockDate(getLocalDateString(prev));
                   }}
-                  className="h-7.5 w-7.5 sm:h-7 sm:w-7 flex items-center justify-center hover:bg-white/10 rounded-lg text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
+                  className="h-9 w-9 sm:h-7 sm:w-7 flex items-center justify-center hover:bg-white/10 rounded-lg text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
                   title="Previous Day"
                 >
-                  <ChevronRight className="h-3.5 w-3.5 transform rotate-180 shrink-0" />
+                  <ChevronRight className="h-4 w-4 sm:h-3.5 sm:w-3.5 transform rotate-180 shrink-0" />
                 </button>
 
                 <AttractiveDatePicker
@@ -14507,10 +14507,10 @@ export default function DigitalPomodora({
                     const next = new Date(yr, mn - 1, dy + 1);
                     handleSelectClockDate(getLocalDateString(next));
                   }}
-                  className="h-7.5 w-7.5 sm:h-7 sm:w-7 flex items-center justify-center hover:bg-white/10 rounded-lg text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
+                  className="h-9 w-9 sm:h-7 sm:w-7 flex items-center justify-center hover:bg-white/10 rounded-lg text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
                   title="Next Day"
                 >
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                  <ChevronRight className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
                 </button>
 
                 <button
@@ -14519,7 +14519,7 @@ export default function DigitalPomodora({
                     handleSelectClockDate(getLocalDateString(new Date()));
                   }}
                   data-is-today={selectedClockDate === getLocalDateString(new Date()) ? 'true' : 'false'}
-                  className={`focus-date-today-btn h-7.5 sm:h-7 px-2.5 flex items-center justify-center text-[10.5px] font-mono font-black rounded-lg transition cursor-pointer border whitespace-nowrap shrink-0 ${
+                  className={`focus-date-today-btn h-9 sm:h-7 px-3 sm:px-2.5 flex items-center justify-center text-[11px] sm:text-[10.5px] font-mono font-black rounded-lg transition cursor-pointer border whitespace-nowrap shrink-0 ${
                     selectedClockDate === getLocalDateString(new Date())
                       ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400/50'
                       : 'bg-[#0d1f36] text-slate-300 border-white/10 hover:text-white'
@@ -14531,14 +14531,14 @@ export default function DigitalPomodora({
             </div>
 
             {/* Right: Unified Master Action Toolbar — Structured 2-Col Grid on Mobile, Flex Row on Tablet/Desktop */}
-            <div className="header-diminish-mobile-hide grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 w-full xl:w-auto shrink-0">
+            <div className="header-diminish-mobile-hide grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2 w-full xl:w-auto shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   setManualLogMethod('times');
                   setShowManualLogModal(true);
                 }}
-                className="focus-toolbar-btn focus-toolbar-indigo header-diminish-btn h-10 sm:h-9.5 w-full sm:w-auto px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-100 border border-indigo-400/45 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
+                className="focus-toolbar-btn focus-toolbar-indigo header-diminish-btn min-h-[44px] sm:min-h-0 sm:h-9.5 w-full sm:w-auto px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-100 border border-indigo-400/45 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
                 title="Record missed clock timings"
               >
                 <PlusCircle className="h-3.5 w-3.5 text-indigo-300 shrink-0" />
@@ -14548,7 +14548,7 @@ export default function DigitalPomodora({
               <button
                 type="button"
                 onClick={() => setShowMonthlyTimeReportModal(true)}
-                className="focus-toolbar-btn focus-toolbar-amber header-diminish-btn h-10 sm:h-9.5 w-full sm:w-auto px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 border border-amber-400/45 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
+                className="focus-toolbar-btn focus-toolbar-amber header-diminish-btn min-h-[44px] sm:min-h-0 sm:h-9.5 w-full sm:w-auto px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 border border-amber-400/45 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
                 title="Open Month-wise Day-by-Day Time Report & PDF Exporter"
               >
                 <BarChart3 className="h-3.5 w-3.5 text-amber-300 shrink-0" />
@@ -14558,7 +14558,7 @@ export default function DigitalPomodora({
               <button
                 type="button"
                 onClick={() => setShowStudyHoursExpandedModal(true)}
-                className="focus-toolbar-btn focus-toolbar-violet header-diminish-btn h-10 sm:h-9.5 w-full sm:w-auto px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-100 border border-indigo-400/45 rounded-lg text-[11px] font-mono font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
+                className="focus-toolbar-btn focus-toolbar-violet header-diminish-btn min-h-[44px] sm:min-h-0 sm:h-9.5 w-full sm:w-auto px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-100 border border-indigo-400/45 rounded-lg text-[11px] font-mono font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
                 title="View Expanded Study Hours Distribution"
               >
                 <Clock className="h-3.5 w-3.5 text-indigo-300 shrink-0" />
@@ -14568,7 +14568,7 @@ export default function DigitalPomodora({
               <button
                 type="button"
                 onClick={handleToggleInline24hWorkbench}
-                className={`focus-toolbar-btn header-diminish-btn h-10 sm:h-9.5 w-full sm:w-auto px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-[11px] font-mono font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs border ${
+                className={`focus-toolbar-btn header-diminish-btn min-h-[44px] sm:min-h-0 sm:h-9.5 w-full sm:w-auto px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-[11px] font-mono font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs border ${
                   showInline24hWorkbench
                     ? 'bg-cyan-500/25 hover:bg-cyan-500/35 text-cyan-100 border-cyan-400/55'
                     : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 border-white/15'
@@ -14933,7 +14933,7 @@ export default function DigitalPomodora({
                   id="master-clock-fullscreen-btn"
                   type="button"
                   onClick={handleEnterFullscreen}
-                  className="focus-clock-fs-btn h-9 sm:h-8.5 px-2.5 rounded-lg bg-[#081729] hover:bg-[#132944] border border-cyan-400/40 text-cyan-200 hover:text-white font-mono font-bold text-[11px] inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
+                  className="focus-clock-fs-btn min-h-[40px] sm:min-h-0 sm:h-8.5 px-3 sm:px-2.5 rounded-lg bg-[#081729] hover:bg-[#132944] border border-cyan-400/40 text-cyan-200 hover:text-white font-mono font-bold text-[11px] inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
                   title="Enter Immersive Full Screen"
                 >
                   <Maximize2 className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
@@ -14943,7 +14943,7 @@ export default function DigitalPomodora({
             </div>
 
             {/* Inner Clock Readout (Current Day - MMM DD + Time & Status) */}
-            <div className="text-center space-y-4 z-10 my-4 w-full">
+            <div className="text-center space-y-3 sm:space-y-4 z-10 my-3 sm:my-4 w-full">
               <div className="flex items-center justify-center">
                 <span className="focus-clock-date-pill text-xs sm:text-sm font-medium tracking-wide text-slate-300 tabular-nums whitespace-nowrap">
                   {`${wallTime.toLocaleDateString('en-US', { weekday: 'long' })} - ${wallTime.toLocaleDateString('en-US', { month: 'short' })} ${String(wallTime.getDate()).padStart(2, '0')}`}
@@ -14954,7 +14954,7 @@ export default function DigitalPomodora({
                 {formatWallClock(wallTime)}
               </h1>
 
-              <div className={`focus-clock-status-pill mx-auto min-h-8 py-1.5 sm:py-0 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 w-full sm:w-auto sm:min-w-[260px] max-w-full ${activeMode === 'idle' && pausedSessionState ? 'bg-amber-500/15 border-amber-500/40' : `${MODE_META[activeMode].bgColor} ${MODE_META[activeMode].borderColor}`} border rounded-xl shadow-xs transition-colors duration-300`}>
+              <div className={`focus-clock-status-pill mx-auto min-h-10 sm:min-h-8 py-2 sm:py-0 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 w-full sm:w-auto sm:min-w-[260px] max-w-full ${activeMode === 'idle' && pausedSessionState ? 'bg-amber-500/15 border-amber-500/40' : `${MODE_META[activeMode].bgColor} ${MODE_META[activeMode].borderColor}`} border rounded-xl shadow-xs transition-colors duration-300`}>
                 <ActiveIcon className={`h-4 w-4 shrink-0 ${activeMode === 'idle' && pausedSessionState ? 'text-amber-400' : `${MODE_META[activeMode].color} animate-pulse`}`} />
                 <span className={`text-xs font-bold whitespace-nowrap ${activeMode === 'idle' && pausedSessionState ? 'text-amber-300' : MODE_META[activeMode].color} tracking-wide uppercase`}>
                   Status: {activeMode === 'idle' && pausedSessionState
@@ -14966,7 +14966,7 @@ export default function DigitalPomodora({
                     : MODE_META[activeMode].label}
                 </span>
                 {(activeMode !== 'idle' || pausedSessionState) && (
-                  <span className="focus-clock-elapsed-badge h-5 inline-flex items-center justify-center text-[10px] font-mono font-bold text-white bg-slate-900/95 px-2 rounded ml-1 border border-slate-800 tabular-nums shrink-0">
+                  <span className="focus-clock-elapsed-badge h-6 sm:h-5 inline-flex items-center justify-center text-[10px] font-mono font-bold text-white bg-slate-900/95 px-2 rounded ml-1 border border-slate-800 tabular-nums shrink-0">
                     {activeMode === 'sleep' && isPowerNapping
                       ? `${formatElapsed(powerNapTimeLeftSeconds)} left • ${formatElapsed(modeSeconds)}`
                       : formatElapsed(modeSeconds)}
@@ -14976,7 +14976,7 @@ export default function DigitalPomodora({
                   <button
                     type="button"
                     onClick={handleToggleMainClockPauseResume}
-                    className={`h-6 w-[74px] ml-1 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider border transition inline-flex items-center justify-center cursor-pointer shrink-0 ${
+                    className={`min-h-[36px] sm:min-h-0 sm:h-6 px-3 sm:px-0 sm:w-[74px] ml-1 rounded-lg text-[11px] sm:text-[10px] font-mono font-bold uppercase tracking-wider border transition inline-flex items-center justify-center cursor-pointer shrink-0 ${
                       pausedSessionState
                         ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-500/40'
                         : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/30'
@@ -14990,13 +14990,13 @@ export default function DigitalPomodora({
             </div>
 
             {/* Integrated Master Clock Controls & Active Mode Quick Actions (Centered Resume Action) */}
-            <div className="focus-clock-footer w-full z-10 pt-4 border-t border-slate-800/70 space-y-2.5">
-              <div className="flex items-center justify-center h-8 w-full">
+            <div className="focus-clock-footer w-full z-10 pt-3.5 sm:pt-4 border-t border-slate-800/70 space-y-2.5">
+              <div className="flex items-center justify-center min-h-[40px] sm:min-h-0 sm:h-8 w-full">
                 {(() => {
                   const lastSession = getLastUsedStudySession();
                   if (!lastSession) {
                     return (
-                      <span className="focus-clock-hint-pill h-7 px-3.5 rounded-xl bg-slate-950/60 border border-slate-800/80 inline-flex items-center justify-center text-[10px] font-mono text-slate-400 truncate max-w-full">
+                      <span className="focus-clock-hint-pill min-h-[36px] sm:min-h-0 sm:h-7 px-3.5 rounded-xl bg-slate-950/60 border border-slate-800/80 inline-flex items-center justify-center text-[10.5px] sm:text-[10px] font-mono text-slate-400 truncate max-w-full">
                         {activeMode === 'idle'
                           ? 'Select channel or link task'
                           : `Active: ${MODE_META[activeMode].label}`}
@@ -15008,7 +15008,7 @@ export default function DigitalPomodora({
                       type="button"
                       id="resume-previous-session-btn"
                       onClick={handleResumePreviousSession}
-                      className="focus-clock-resume-btn h-7 px-3.5 max-w-[280px] rounded-xl text-[10px] font-bold font-mono bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/25 hover:border-amber-500/45 inline-flex items-center justify-center gap-1.5 transition-colors duration-200 cursor-pointer shrink-0"
+                      className="focus-clock-resume-btn min-h-[40px] sm:min-h-0 sm:h-7 px-4 sm:px-3.5 w-full sm:w-auto max-w-full sm:max-w-[280px] rounded-xl text-[11px] sm:text-[10px] font-bold font-mono bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/25 hover:border-amber-500/45 inline-flex items-center justify-center gap-1.5 transition-colors duration-200 cursor-pointer shrink-0"
                       title={`Last: [${lastSession.subjectCode}] ${lastSession.title}${lastSession.chapterName ? ` (${lastSession.chapterName})` : ''}`}
                     >
                       <RotateCcw className="h-3.5 w-3.5 text-amber-400 shrink-0" />
@@ -15169,7 +15169,7 @@ export default function DigitalPomodora({
         </div>
 
         {/* PALETTE ROW 1 & 2 - RIGHT (lg:col-span-5 lg:row-span-2): Target Board (Always visible at all times with identical formatting) */}
-        <div className="lg:col-span-5 lg:row-span-2 relative min-h-[580px] lg:min-h-0">
+        <div className="lg:col-span-5 lg:row-span-2 relative min-h-[360px] sm:min-h-[480px] lg:min-h-0">
           <div className="lg:absolute lg:inset-0 flex flex-col gap-4 h-full">
             <LmrSprintBoard
               sprintInfo={sprintInfo}
@@ -15224,20 +15224,20 @@ export default function DigitalPomodora({
         </div>
 
         {/* PALETTE ROW 2 - LEFT (lg:col-span-7): Target Slot (aligned with 24h Clock buttons deck) + Allocation Channels (moved down & aligned to 24h Clock bottom) */}
-        <div className="lg:col-span-7 flex flex-col justify-between gap-5 h-full">
+        <div className="lg:col-span-7 flex flex-col justify-between gap-4 sm:gap-5 h-full">
 
-          {/* 1C. TARGET SLOT - Fixed 184px height matching the 24-Hour Target Clock Header + Action Buttons Deck (20px pad + 164px deck = 184px) */}
+          {/* 1C. TARGET SLOT - Fixed 184px height on sm+ matching the 24-Hour Target Clock Header + Action Buttons Deck; flexible height on phones */}
           <div
             data-slot-state={activeFocusTask ? (activeFocusTaskElapsedInfo?.isExceeded ? 'exceeded' : 'active') : 'idle'}
-            className={`focus-target-slot-card relative h-[184px] min-h-[184px] max-h-[184px] rounded-3xl p-4 sm:px-5 sm:py-4 backdrop-blur-2xl border transition-all duration-300 flex flex-col justify-between overflow-hidden shrink-0 ${
+            className={`focus-target-slot-card relative min-h-[184px] sm:h-[184px] sm:min-h-[184px] sm:max-h-[184px] rounded-3xl p-4 sm:px-5 sm:py-4 backdrop-blur-2xl border transition-all duration-300 flex flex-col justify-between gap-3 sm:gap-0 overflow-hidden shrink-0 ${
             activeFocusTask
               ? activeFocusTaskElapsedInfo?.isExceeded
                 ? 'bg-gradient-to-br from-rose-950/45 via-[#130919]/90 to-[#09050f]/95 border-rose-400/45 shadow-[0_20px_50px_rgba(244,63,94,0.16),inset_0_1px_1px_rgba(255,255,255,0.14)]'
                 : 'bg-gradient-to-br from-[#161c33]/85 via-[#0c1224]/90 to-[#070b16]/95 border-amber-400/40 shadow-[0_20px_50px_rgba(245,158,11,0.12),inset_0_1px_1px_rgba(255,255,255,0.14)]'
               : 'bg-gradient-to-br from-[#11192e]/85 via-[#0a1020]/90 to-[#060a14]/95 border-white/[0.12] shadow-[0_20px_50px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.12)]'
           }`}>
-            {/* Row 1: Fixed-height Header & Action Tabs */}
-            <div className="relative z-10 h-8 min-h-[32px] max-h-[32px] flex items-center justify-between gap-2 border-b border-white/[0.08] pb-2 shrink-0 overflow-hidden">
+            {/* Row 1: Fixed-height Header & Action Tabs on sm+; wraps cleanly on mobile */}
+            <div className="relative z-10 min-h-[32px] sm:h-8 sm:min-h-[32px] sm:max-h-[32px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2 shrink-0 overflow-hidden">
               <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden text-left">
                 <Target className={`h-4 w-4 text-amber-400 shrink-0 ${activeFocusTask ? 'animate-pulse' : ''}`} />
                 <h2 className="text-xs sm:text-sm font-black text-white font-mono uppercase tracking-wider shrink-0">
@@ -15421,17 +15421,17 @@ export default function DigitalPomodora({
                       <button
                         type="button"
                         onClick={startLinkedTaskFocus}
-                        className={`h-5 px-2.5 font-black text-[9.5px] rounded-md transition cursor-pointer inline-flex items-center gap-1 shadow-xs whitespace-nowrap ${
+                        className={`min-h-[34px] sm:min-h-0 sm:h-5 px-3 sm:px-2.5 font-black text-[10.5px] sm:text-[9.5px] rounded-md transition cursor-pointer inline-flex items-center gap-1 shadow-xs whitespace-nowrap ${
                           isMockTestTask(activeFocusTask)
                             ? 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
                             : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
                         }`}
                       >
-                        <Play className="h-2.5 w-2.5 fill-slate-950 shrink-0" />
+                        <Play className="h-3 w-3 sm:h-2.5 sm:w-2.5 fill-slate-950 shrink-0" />
                         <span>{isMockTestTask(activeFocusTask) ? (activeFocusTask.subjectCode === 'IBS' ? 'Start Mock Exam (15m + 4h)' : 'Start Mock Exam (15m + 3h)') : 'Start Focused Study'}</span>
                       </button>
                     ) : (
-                      <span className="h-5 px-2.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold text-[9.5px] rounded-md inline-flex items-center gap-1 whitespace-nowrap">
+                      <span className="h-6 sm:h-5 px-2.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold text-[10px] sm:text-[9.5px] rounded-md inline-flex items-center gap-1 whitespace-nowrap">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                         <span>Focused Study Active</span>
                       </span>
@@ -15443,8 +15443,8 @@ export default function DigitalPomodora({
           </div>
 
           {/* 2. ALLOCATION TARGET SELECTION CHANNELS - Moved down to align top with 24h Clock Dial & bottom with 24h Clock card */}
-          <div className="focus-channels-card relative overflow-hidden bg-gradient-to-br from-[#11192e]/85 via-[#0a1020]/90 to-[#060a14]/95 backdrop-blur-2xl border border-white/[0.12] rounded-3xl p-5 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.12)] flex-1 flex flex-col justify-between gap-4">
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+          <div className="focus-channels-card relative overflow-hidden bg-gradient-to-br from-[#11192e]/85 via-[#0a1020]/90 to-[#060a14]/95 backdrop-blur-2xl border border-white/[0.12] rounded-3xl p-4 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.12)] flex-1 flex flex-col justify-between gap-3.5 sm:gap-4">
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5 sm:pb-3">
               <div className="flex flex-col text-left">
                 <h2 className="text-xs sm:text-sm font-black text-white font-mono uppercase tracking-wider">Allocation Channels</h2>
               </div>
@@ -15455,7 +15455,7 @@ export default function DigitalPomodora({
               </div>
             </div>
 
-            <div className="relative z-10 grid grid-cols-2 sm:grid-cols-5 gap-3 my-auto">
+            <div className="relative z-10 grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3 my-auto">
               {Object.entries(MODE_META).map(([key, meta]) => {
                 const IconComp = meta.icon;
                 const isSelected = activeMode === key;
@@ -15466,13 +15466,13 @@ export default function DigitalPomodora({
                     data-channel={key}
                     data-selected={isSelected ? 'true' : 'false'}
                     onClick={() => handleModeSelection(key as AllocationMode)}
-                    className={`focus-channel-tile flex flex-col items-center justify-center py-4 px-3 min-h-[104px] rounded-2xl border backdrop-blur-md text-center transition-all duration-300 group cursor-pointer ${
+                    className={`focus-channel-tile last:col-span-2 sm:last:col-span-1 flex flex-col items-center justify-center py-3 sm:py-4 px-3 min-h-[82px] sm:min-h-[104px] rounded-2xl border backdrop-blur-md text-center transition-all duration-300 group cursor-pointer ${
                       isSelected 
                         ? `${meta.bgColor} ${meta.borderColor} shadow-lg ${meta.glowingShadow} ring-1 ring-white/15 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]` 
                         : 'bg-white/[0.03] border-white/[0.08] hover:bg-white/[0.07] hover:border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
                     }`}
                   >
-                    <div className={`focus-channel-icon-well w-9 h-9 rounded-xl flex items-center justify-center mb-2 transition-all duration-300 border ${
+                    <div className={`focus-channel-icon-well w-9 h-9 rounded-xl flex items-center justify-center mb-1.5 sm:mb-2 transition-all duration-300 border ${
                       isSelected
                         ? `${meta.bgColor} ${meta.borderColor}`
                         : 'bg-white/[0.04] border-white/[0.08] group-hover:scale-105'
@@ -15481,7 +15481,7 @@ export default function DigitalPomodora({
                         isSelected ? meta.color : 'text-slate-400 group-hover:text-white'
                       }`} />
                     </div>
-                    <span className={`text-[10px] font-black tracking-wide uppercase transition-colors ${
+                    <span className={`text-[11px] sm:text-[10px] font-black tracking-wide uppercase transition-colors ${
                       isSelected ? 'text-white' : 'text-slate-300 group-hover:text-white'
                     }`}>
                       {key === 'idle' ? 'Idle' : key === 'study' ? 'Study' : key === 'break' ? 'Break' : key === 'sleep' ? (isPowerNapping ? 'Power Nap' : 'Sleep') : 'Routine'}

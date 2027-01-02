@@ -9,6 +9,9 @@ import {
   RotateCcw,
   Bookmark,
   Lock,
+  Search,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { doc, setDoc, deleteDoc, collection, onSnapshot } from '../lib/supabaseStore';
 import { auth, db } from '../lib/supabase';
@@ -24,7 +27,7 @@ import {
   ExtractedPastPaperQuestion,
 } from '../data/pastPapersQuestionBank';
 import { SUBJECTS_METADATA } from '../data/syllabus';
-import { CA_CURRICULUM_LEVELS, useCALevel } from '../data/curriculumLevels';
+import { CA_CURRICULUM_LEVELS, useCALevel, useCMAFinalElective } from '../data/curriculumLevels';
 import {
   getDefaultSubjectForLevelAndGroup,
   isSubjectInActiveGroup,
@@ -328,6 +331,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   onNavigateStudyVault,
 }) => {
   const caLevel = useCALevel();
+  const cmaFinalElective = useCMAFinalElective();
   const coursePreference = useCoursePreference(caLevel);
   const [internalSubject, setInternalSubject] = useState<SubjectShortCode>(() =>
     getDefaultSubjectForLevelAndGroup(caLevel, coursePreference)
@@ -336,14 +340,18 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
     if (!isSubjectInActiveGroup(internalSubject, caLevel, coursePreference)) {
       setInternalSubject(getDefaultSubjectForLevelAndGroup(caLevel, coursePreference));
     }
-  }, [caLevel, coursePreference, internalSubject]);
+  }, [caLevel, coursePreference, cmaFinalElective, internalSubject]);
   const activeSubjectCode: SubjectShortCode = subjectCode || internalSubject;
+  const isCMACourse = caLevel.startsWith('cma_') || activeSubjectCode.startsWith('CMA');
 
   const [questionBank, setQuestionBank] = useState<ExtractedPastPaperQuestion[]>(
     INITIAL_PAST_PAPER_QUESTION_BANK
   );
   const [selectedChapter, setSelectedChapter] = useState<string>('ALL');
   const [selectedAttempt, setSelectedAttempt] = useState<AttemptCode | 'ALL'>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
   const [revealedAnswers, setRevealedAnswers] = useState<Record<string, boolean>>({});
   const [localBookmarks, setLocalBookmarks] = useState<BookmarkedQuestion[]>(() => {
     try {
@@ -464,10 +472,17 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
     };
   }, []);
 
-  // Reset chapter selection when active subject changes
+  // Reset chapter, source, search and pagination when active subject changes
   useEffect(() => {
     setSelectedChapter('ALL');
+    setSelectedAttempt('ALL');
+    setSearchQuery('');
+    setCurrentPage(1);
   }, [activeSubjectCode]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedChapter, selectedAttempt, searchQuery]);
 
   const toggleRevealAnswer = (questionId: string) => {
     setRevealedAnswers((prev) => ({
@@ -499,26 +514,54 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
     }));
   }, [activeSubjectCode, subjectQuestionsAll]);
 
-  // Questions filtered by Chapter dropdown and Attempt Year dropdown
+  // Available attempts/sources for the current subject
+  const availableAttempts = useMemo(() => {
+    const present = new Set(subjectQuestionsAll.map((q) => q.attempt));
+    const filtered = ATTEMPT_LIST.filter((att) => present.has(att.code));
+    return filtered.length > 0 ? filtered : ATTEMPT_LIST;
+  }, [subjectQuestionsAll]);
+
+  // Questions filtered by Chapter dropdown, Attempt/Source dropdown, and Keyword Search
   const filteredQuestions = useMemo(() => {
+    const qLower = searchQuery.trim().toLowerCase();
     return subjectQuestionsAll.filter((q) => {
       if (selectedChapter !== 'ALL' && q.chapterName !== selectedChapter) return false;
       if (selectedAttempt !== 'ALL' && q.attempt !== selectedAttempt) return false;
+      if (qLower) {
+        const hay = `${q.questionNumber} ${q.topicTag} ${q.chapterName} ${q.questionText.join(' ')}`.toLowerCase();
+        if (!hay.includes(qLower)) return false;
+      }
       return true;
     });
-  }, [subjectQuestionsAll, selectedChapter, selectedAttempt]);
+  }, [subjectQuestionsAll, selectedChapter, selectedAttempt, searchQuery]);
+
+  const PAGE_SIZE = 20;
+  const totalPages = Math.max(1, Math.ceil(filteredQuestions.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedQuestions = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredQuestions.slice(start, start + PAGE_SIZE);
+  }, [filteredQuestions, safePage]);
 
   const meta = SUBJECT_BANK_META[activeSubjectCode];
+  const displayGroupLabel =
+    caLevel === 'cma_final'
+      ? meta.group === 'Group I'
+        ? 'Group 3'
+        : meta.group === 'Group II'
+        ? 'Group 4'
+        : meta.group
+      : meta.group;
   const downloadAttempt: AttemptCode = selectedAttempt === 'ALL' ? 'May-26' : selectedAttempt;
 
   return (
     <div className="space-y-6 pb-20">
-      {/* Subject Header, Subject Switcher & Backend QP/SA Download Bar */}
+      {/* Subject Header, Subject Switcher & Source Info / Backend QP/SA Download Bar */}
       <div className="rounded-xl border border-slate-800 bg-[#0b0f19] p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-400">
-              <span className="font-mono font-bold text-amber-400">{meta.group}</span>
+              <span className="font-mono font-bold text-amber-400">{displayGroupLabel}</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono font-semibold text-slate-300">{meta.paperNumber}</span>
               <span aria-hidden="true">·</span>
@@ -535,37 +578,77 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             </div>
           </div>
 
-          {/* Compact Backend PDF Download Buttons (QP & SA) */}
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
-            <a
-              href={`/api/past-papers/download?subject=${encodeURIComponent(
-                meta.code
-              )}&attempt=${encodeURIComponent(downloadAttempt)}&type=qp`}
-              download={`${CA_CURRICULUM_LEVELS[caLevel].shortName.replace(/\s+/g, '_')}_${meta.code}_${downloadAttempt}_Question_Paper.pdf`}
-              className="flex-1 sm:flex-initial min-h-[40px] justify-center inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold transition-colors whitespace-nowrap overflow-hidden"
-              title={`Download Official ${meta.code} ${downloadAttempt} Question Paper PDF from Backend`}
-            >
-              <Download className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span className="truncate">Download QP ({downloadAttempt})</span>
-            </a>
+          {/* Source Badge for CMA Workbooks or Backend PDF Download Buttons for CA Past Papers */}
+          {isCMACourse ? (
+            <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-mono font-semibold shrink-0">
+              <span>ICMAI Syllabus 2022 · Official Workbook Bank</span>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
+              <a
+                href={`/api/past-papers/download?subject=${encodeURIComponent(
+                  meta.code
+                )}&attempt=${encodeURIComponent(downloadAttempt)}&type=qp`}
+                download={`${CA_CURRICULUM_LEVELS[caLevel].shortName.replace(/\s+/g, '_')}_${meta.code}_${downloadAttempt}_Question_Paper.pdf`}
+                className="flex-1 sm:flex-initial min-h-[40px] justify-center inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold transition-colors whitespace-nowrap overflow-hidden"
+                title={`Download Official ${meta.code} ${downloadAttempt} Question Paper PDF from Backend`}
+              >
+                <Download className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">Download QP ({downloadAttempt})</span>
+              </a>
 
-            <a
-              href={`/api/past-papers/download?subject=${encodeURIComponent(
-                meta.code
-              )}&attempt=${encodeURIComponent(downloadAttempt)}&type=sa`}
-              download={`${CA_CURRICULUM_LEVELS[caLevel].shortName.replace(/\s+/g, '_')}_${meta.code}_${downloadAttempt}_Suggested_Answer.pdf`}
-              className="flex-1 sm:flex-initial min-h-[40px] justify-center inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold transition-colors whitespace-nowrap overflow-hidden"
-              title={`Download Official ${meta.code} ${downloadAttempt} Suggested Answer PDF from Backend`}
-            >
-              <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span className="truncate">Download SA ({downloadAttempt})</span>
-            </a>
-          </div>
+              <a
+                href={`/api/past-papers/download?subject=${encodeURIComponent(
+                  meta.code
+                )}&attempt=${encodeURIComponent(downloadAttempt)}&type=sa`}
+                download={`${CA_CURRICULUM_LEVELS[caLevel].shortName.replace(/\s+/g, '_')}_${meta.code}_${downloadAttempt}_Suggested_Answer.pdf`}
+                className="flex-1 sm:flex-initial min-h-[40px] justify-center inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold transition-colors whitespace-nowrap overflow-hidden"
+                title={`Download Official ${meta.code} ${downloadAttempt} Suggested Answer PDF from Backend`}
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span className="truncate">Download SA ({downloadAttempt})</span>
+              </a>
+            </div>
+          )}
         </div>
 
-        {/* Filter Controls: Chapter Dropdown + Attempt Year Dropdown */}
-        <div className="pt-4 border-t border-slate-800/80 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          <div className="md:col-span-7">
+        {/* Mobile Collapsible Filter Toggle Bar */}
+        <div className="md:hidden pt-3 border-t border-slate-800/80 flex items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search questions or topics..."
+              className="w-full min-h-[44px] rounded-xl bg-[#070a12] border border-slate-800 focus:border-amber-500/60 pl-9 pr-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((prev) => !prev)}
+            aria-expanded={mobileFiltersOpen}
+            className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors ${
+              mobileFiltersOpen || selectedChapter !== 'ALL' || selectedAttempt !== 'ALL'
+                ? 'bg-amber-500/15 border-amber-400/50 text-amber-300'
+                : 'bg-[#070a12] border-slate-800 text-slate-200'
+            }`}
+          >
+            <Filter className="w-4 h-4 shrink-0" />
+            <span>Filters</span>
+            {(selectedChapter !== 'ALL' || selectedAttempt !== 'ALL') && (
+              <span className="h-2 w-2 rounded-full bg-amber-400" />
+            )}
+          </button>
+        </div>
+
+        {/* Filter Controls: Chapter Dropdown + Source/Attempt Dropdown + Keyword Search */}
+        <div
+          className={`${
+            mobileFiltersOpen ? 'grid' : 'hidden'
+          } md:grid pt-3 md:pt-4 md:border-t border-slate-800/80 grid-cols-1 md:grid-cols-12 gap-3 items-end`}
+        >
+          <div className="md:col-span-5">
             <label
               htmlFor="question-bank-chapter-select"
               className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 mb-1.5"
@@ -577,7 +660,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
               id="question-bank-chapter-select"
               value={selectedChapter}
               onChange={(e) => setSelectedChapter(e.target.value)}
-              className="w-full rounded-lg bg-[#070a12] border border-slate-800 focus:border-amber-500/60 px-3.5 py-2.5 text-xs sm:text-sm text-slate-100 font-medium focus:outline-none cursor-pointer"
+              className="w-full min-h-[44px] rounded-lg bg-[#070a12] border border-slate-800 focus:border-amber-500/60 px-3.5 py-2.5 text-sm text-slate-100 font-medium focus:outline-none cursor-pointer"
             >
               <option value="ALL">
                 All Chapters ({subjectQuestionsAll.length} Questions)
@@ -590,26 +673,48 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             </select>
           </div>
 
-          <div className="md:col-span-5">
+          <div className="md:col-span-3">
             <label
               htmlFor="question-bank-attempt-select"
               className="block text-xs font-semibold text-slate-300 mb-1.5"
             >
-              Filter by Attempt Year
+              {isCMACourse ? 'Filter by Source / Attempt' : 'Filter by Attempt Year'}
             </label>
             <select
               id="question-bank-attempt-select"
               value={selectedAttempt}
               onChange={(e) => setSelectedAttempt(e.target.value as AttemptCode | 'ALL')}
-              className="w-full rounded-lg bg-[#070a12] border border-slate-800 focus:border-amber-500/60 px-3.5 py-2.5 text-xs sm:text-sm text-slate-100 font-medium focus:outline-none cursor-pointer"
+              className="w-full min-h-[44px] rounded-lg bg-[#070a12] border border-slate-800 focus:border-amber-500/60 px-3.5 py-2.5 text-sm text-slate-100 font-medium focus:outline-none cursor-pointer"
             >
-              <option value="ALL">All Attempts (May 2024 – May 2026)</option>
-              {ATTEMPT_LIST.map((att) => (
+              <option value="ALL">
+                {isCMACourse ? 'All Sources & Workbooks' : 'All Attempts (May 2024 – May 2026)'}
+              </option>
+              {availableAttempts.map((att) => (
                 <option key={att.code} value={att.code}>
                   {att.label} ({att.code})
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="hidden md:block md:col-span-4">
+            <label
+              htmlFor="question-bank-search"
+              className="block text-xs font-semibold text-slate-300 mb-1.5"
+            >
+              Search Questions or Topics
+            </label>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                id="question-bank-search"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search module, section, keyword..."
+                className="w-full min-h-[44px] rounded-lg bg-[#070a12] border border-slate-800 focus:border-amber-500/60 pl-9 pr-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -618,37 +723,73 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
       {filteredQuestions.length === 0 ? (
         <div className="rounded-xl border border-slate-800 bg-[#0b0f19] p-8 text-center space-y-3">
           <p className="text-sm font-semibold text-slate-200">
-            No extracted questions found for the selected Chapter and Attempt Year filter.
+            {subjectQuestionsAll.length === 0
+              ? 'No workbook or past-paper questions have been uploaded for this subject yet.'
+              : 'No extracted questions found for the selected Chapter, Source, or Search filter.'}
           </p>
-          <div>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedChapter('ALL');
-                setSelectedAttempt('ALL');
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Reset Filters
-            </button>
-          </div>
+          {subjectQuestionsAll.length > 0 && (
+            <div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedChapter('ALL');
+                  setSelectedAttempt('ALL');
+                  setSearchQuery('');
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Reset Filters
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-5">
-          {filteredQuestions.map((item) => {
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 sm:px-4 py-2.5 rounded-xl bg-[#0b0f19] border border-slate-800 text-xs font-mono text-slate-400">
+              <span>
+                Showing <strong className="text-slate-200">{(safePage - 1) * PAGE_SIZE + 1}</strong>–
+                <strong className="text-slate-200">{Math.min(safePage * PAGE_SIZE, filteredQuestions.length)}</strong> of{' '}
+                <strong className="text-amber-400">{filteredQuestions.length}</strong> Questions
+              </span>
+              <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 px-3.5 sm:px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" /> Prev
+                </button>
+                <span className="text-slate-300 font-semibold tabular-nums">
+                  Page {safePage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 px-3.5 sm:px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Next <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {paginatedQuestions.map((item) => {
             const isAnswerRevealed = !!revealedAnswers[item.id];
             const isBookmarked = activeBookmarks.some((b) => b.questionId === item.id);
 
             return (
               <article
                 key={item.id}
-                className="rounded-xl border border-slate-800 bg-[#0b0f19] p-5 sm:p-6 space-y-4"
+                className="rounded-xl border border-slate-800 bg-[#0b0f19] p-4 sm:p-6 space-y-4"
               >
                 {/* Question Metadata Header + Bookmark Icon Button */}
-                <div className="flex items-start justify-between gap-4 border-b border-slate-800/80 pb-3.5">
+                <div className="flex items-start justify-between gap-3 sm:gap-4 border-b border-slate-800/80 pb-3.5">
                   <div className="space-y-1.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 tabular-nums">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400 tabular-nums">
                       <span className="font-semibold text-amber-400">{item.attemptLabel}</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-semibold text-slate-200">{item.questionNumber}</span>
@@ -658,7 +799,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                       <span className="text-sky-400 font-medium">Chapter: {item.chapterName}</span>
                     </div>
 
-                    <h2 className="text-base font-semibold text-slate-100">
+                    <h2 className="text-[15px] sm:text-base font-semibold text-slate-100 leading-snug">
                       {item.topicTag}
                     </h2>
                   </div>
@@ -672,7 +813,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                         ? 'Remove question from My Bookmarks in Profile'
                         : 'Save high-priority question to My Bookmarks in Profile'
                     }
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                    className={`min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
                       isBookmarked
                         ? 'bg-amber-500/15 border-amber-500/50 text-amber-300 hover:bg-amber-500/25'
                         : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
@@ -683,13 +824,13 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                         isBookmarked ? 'fill-amber-400 text-amber-400' : 'text-slate-400'
                       }`}
                     />
-                    <span>{isBookmarked ? 'Bookmarked' : 'Bookmark'}</span>
+                    <span className="hidden sm:inline">{isBookmarked ? 'Bookmarked' : 'Bookmark'}</span>
                   </button>
                 </div>
 
                 {/* Question Body */}
-                <div className="space-y-2.5 text-sm text-slate-200 leading-relaxed">
-                  <ul className="space-y-2 list-disc pl-5">
+                <div className="space-y-2.5 text-[14.5px] sm:text-sm text-slate-200 leading-[1.68]">
+                  <ul className="space-y-2 list-disc pl-4 sm:pl-5">
                     {item.questionText.map((line, idx) => (
                       <li key={idx} className="text-slate-200">
                         {line}
@@ -698,35 +839,40 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                   </ul>
 
                   {item.questionTable && (
-                    <div className="overflow-x-auto pt-2">
-                      <table className="w-full text-left border-collapse border border-slate-800 text-xs sm:text-sm tabular-nums">
-                        <thead>
-                          <tr className="bg-slate-900/90 text-slate-300">
-                            {item.questionTable.headers.map((h, i) => (
-                              <th
-                                key={i}
-                                className="py-2.5 px-3.5 border border-slate-800 font-semibold"
-                              >
-                                {h}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-800/80">
-                          {item.questionTable.rows.map((row, rIdx) => (
-                            <tr key={rIdx} className="bg-[#070a12]/60">
-                              {row.map((cell, cIdx) => (
-                                <td
-                                  key={cIdx}
-                                  className="py-2 px-3.5 border border-slate-800 text-slate-200"
+                    <div className="pt-2 space-y-1.5">
+                      <p className="sm:hidden text-[11px] font-mono text-slate-400">
+                        Swipe horizontally to view full table
+                      </p>
+                      <div className="overflow-x-auto rounded-lg border border-slate-800">
+                        <table className="w-full min-w-[460px] text-left border-collapse text-xs sm:text-sm tabular-nums">
+                          <thead>
+                            <tr className="bg-slate-900/90 text-slate-300">
+                              {item.questionTable.headers.map((h, i) => (
+                                <th
+                                  key={i}
+                                  className="py-2.5 px-3 border-b border-r last:border-r-0 border-slate-800 font-semibold whitespace-nowrap"
                                 >
-                                  {cell}
-                                </td>
+                                  {h}
+                                </th>
                               ))}
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/80">
+                            {item.questionTable.rows.map((row, rIdx) => (
+                              <tr key={rIdx} className="bg-[#070a12]/60">
+                                {row.map((cell, cIdx) => (
+                                  <td
+                                    key={cIdx}
+                                    className="py-2 px-3 border-r last:border-r-0 border-slate-800 text-slate-200"
+                                  >
+                                    {cell}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -737,7 +883,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                     type="button"
                     onClick={() => toggleRevealAnswer(item.id)}
                     aria-expanded={isAnswerRevealed}
-                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`w-full sm:w-auto min-h-[46px] sm:min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                       isAnswerRevealed
                         ? 'bg-slate-800 text-slate-200 hover:bg-slate-700'
                         : 'bg-amber-500 text-slate-950 hover:bg-amber-400'
@@ -757,19 +903,21 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                   </button>
                 </div>
 
-                {/* Revealed Official ICAI Suggested Answer */}
+                {/* Revealed Official Suggested Answer */}
                 {isAnswerRevealed && (
-                  <div className="mt-4 pt-4 border-t border-slate-800 space-y-4 bg-[#070b13] rounded-lg p-4 sm:p-5">
+                  <div className="mt-4 pt-4 border-t border-slate-800 space-y-4 bg-[#070b13] rounded-xl p-3.5 sm:p-5">
                     <div className="text-xs font-semibold text-emerald-400">
-                      Official ICAI Suggested Answer ({item.attemptLabel} · {item.questionNumber})
+                      {isCMACourse ? 'Official ICMAI Workbook Solution' : 'Official ICAI Suggested Answer'} ({item.attemptLabel} · {item.questionNumber})
                     </div>
 
                     {/* 1. Applicable Statutory Provisions / Standards */}
                     <div className="space-y-1.5">
                       <h3 className="text-xs font-semibold text-slate-300">
-                        1. Applicable Statutory Provisions / Ind AS / Auditing Standards:
+                        {isCMACourse
+                          ? '1. ICMAI Workbook Module & Statutory / Standard Reference:'
+                          : '1. Applicable Statutory Provisions / Ind AS / Auditing Standards:'}
                       </h3>
-                      <ul className="space-y-1.5 list-disc pl-5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                      <ul className="space-y-1.5 list-disc pl-4 sm:pl-5 text-[14px] sm:text-sm text-slate-300 leading-[1.65]">
                         {item.suggestedAnswer.provisionOrStandard.map((p, idx) => (
                           <li key={idx}>{p}</li>
                         ))}
@@ -781,7 +929,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                       <h3 className="text-xs font-semibold text-slate-300">
                         2. Step-by-Step Computation & Working Notes:
                       </h3>
-                      <ul className="space-y-1.5 list-disc pl-5 text-xs sm:text-sm text-slate-200 leading-relaxed tabular-nums">
+                      <ul className="space-y-1.5 list-disc pl-4 sm:pl-5 text-[14px] sm:text-sm text-slate-200 leading-[1.65] tabular-nums">
                         {item.suggestedAnswer.analysisAndWorkings.map((w, idx) => (
                           <li key={idx}>{w}</li>
                         ))}
@@ -790,40 +938,45 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
 
                     {/* 3. Computation Table */}
                     {item.suggestedAnswer.computationTable && (
-                      <div className="overflow-x-auto pt-1">
-                        <table className="w-full text-left border-collapse border border-slate-800 text-xs sm:text-sm tabular-nums">
-                          <thead>
-                            <tr className="bg-slate-900 text-slate-300">
-                              {item.suggestedAnswer.computationTable.headers.map((h, i) => (
-                                <th
-                                  key={i}
-                                  className="py-2 px-3.5 border border-slate-800 font-semibold"
-                                >
-                                  {h}
-                                </th>
-                              ))}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {item.suggestedAnswer.computationTable.rows.map((row, rIdx) => (
-                              <tr key={rIdx} className="bg-[#0b0f19]">
-                                {row.map((cell, cIdx) => (
-                                  <td
-                                    key={cIdx}
-                                    className="py-2 px-3.5 border border-slate-800 text-slate-200"
+                      <div className="pt-1 space-y-1.5">
+                        <p className="sm:hidden text-[11px] font-mono text-slate-400">
+                          Swipe horizontally to view full computation
+                        </p>
+                        <div className="overflow-x-auto rounded-lg border border-slate-800">
+                          <table className="w-full min-w-[460px] text-left border-collapse text-xs sm:text-sm tabular-nums">
+                            <thead>
+                              <tr className="bg-slate-900 text-slate-300">
+                                {item.suggestedAnswer.computationTable.headers.map((h, i) => (
+                                  <th
+                                    key={i}
+                                    className="py-2 px-3 border-b border-r last:border-r-0 border-slate-800 font-semibold whitespace-nowrap"
                                   >
-                                    {cell}
-                                  </td>
+                                    {h}
+                                  </th>
                                 ))}
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody>
+                              {item.suggestedAnswer.computationTable.rows.map((row, rIdx) => (
+                                <tr key={rIdx} className="bg-[#0b0f19] border-b last:border-b-0 border-slate-800/80">
+                                  {row.map((cell, cIdx) => (
+                                    <td
+                                      key={cIdx}
+                                      className="py-2 px-3 border-r last:border-r-0 border-slate-800 text-slate-200"
+                                    >
+                                      {cell}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
                     )}
 
                     {/* 4. Final Conclusion */}
-                    <div className="pt-2 border-t border-slate-800/80 text-xs sm:text-sm text-slate-100">
+                    <div className="pt-2 border-t border-slate-800/80 text-[14px] sm:text-sm text-slate-100 leading-relaxed">
                       <span className="font-semibold text-emerald-400">Conclusion: </span>
                       <span>{item.suggestedAnswer.conclusion}</span>
                     </div>
@@ -832,6 +985,38 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
               </article>
             );
           })}
+
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 sm:px-4 py-3 rounded-xl bg-[#0b0f19] border border-slate-800 text-xs font-mono text-slate-400">
+              <span>
+                Page <strong className="text-slate-200">{safePage}</strong> of <strong className="text-slate-200">{totalPages}</strong> ({filteredQuestions.length} Total Questions)
+              </span>
+              <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => {
+                    setCurrentPage((p) => Math.max(1, p - 1));
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 px-4 sm:px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" /> Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => {
+                    setCurrentPage((p) => Math.min(totalPages, p + 1));
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 px-4 sm:px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Next <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -27,6 +27,7 @@ interface IcaExamPaletteProps {
   onSelectIndex: (index: number) => void;
   onSubmitExam?: () => void;
   isTestMode?: boolean;
+  isCMACourse?: boolean;
   className?: string;
   onCloseMobile?: () => void;
 }
@@ -37,6 +38,7 @@ export default function IcaExamPalette({
   onSelectIndex,
   onSubmitExam,
   isTestMode = false,
+  isCMACourse = false,
   className = '',
   onCloseMobile
 }: IcaExamPaletteProps) {
@@ -107,7 +109,7 @@ export default function IcaExamPalette({
             Question Palette
           </h3>
           <p className="text-[10px] text-slate-400 font-mono mt-0.5">
-            ICAI CBT Standard Navigation
+            {isCMACourse ? 'ICMAI CBT Standalone Navigation' : 'ICAI CBT Standard Navigation'}
           </p>
         </div>
 

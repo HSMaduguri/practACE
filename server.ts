@@ -28,11 +28,15 @@ import {
   upsertDocumentBySegments,
   type StoreConstraint,
 } from "./src/db/repository.ts";
-import {
-  PAST_PAPERS_PDF_MANIFEST,
-  INITIAL_PAST_PAPER_QUESTION_BANK,
-  type ExtractedPastPaperQuestion,
-} from "./src/data/pastPapersQuestionBank.ts";
+import type { ExtractedPastPaperQuestion } from "./src/data/pastPapersQuestionBank.ts";
+
+let pastPaperBankPromise: Promise<typeof import("./src/data/pastPapersQuestionBank.ts")> | null = null;
+function loadPastPaperBank() {
+  if (!pastPaperBankPromise) {
+    pastPaperBankPromise = import("./src/data/pastPapersQuestionBank.ts");
+  }
+  return pastPaperBankPromise;
+}
 
 // Load environment variables
 dotenv.config();
@@ -944,7 +948,8 @@ loadExtractedBankCache();
  * GET /api/past-papers/bank
  * Returns all structured, chapter-tagged Questions & Suggested Answers (and PDF download metadata).
  */
-app.get("/api/past-papers/bank", (req, res) => {
+app.get("/api/past-papers/bank", async (req, res) => {
+  const { INITIAL_PAST_PAPER_QUESTION_BANK, PAST_PAPERS_PDF_MANIFEST } = await loadPastPaperBank();
   const subjectFilter = String(req.query.subject || "").trim();
   const chapterFilter = String(req.query.chapter || "").trim();
   const attemptFilter = String(req.query.attempt || "").trim();
@@ -982,6 +987,7 @@ app.get("/api/past-papers/bank", (req, res) => {
  */
 app.get("/api/past-papers/download", async (req, res) => {
   try {
+    const { PAST_PAPERS_PDF_MANIFEST } = await loadPastPaperBank();
     const subjectParam = String(req.query.subject || "FR").trim();
     const attemptParam = String(req.query.attempt || "May-26").trim();
     const docType = String(req.query.type || "qp").trim().toLowerCase() === "sa" ? "sa" : "qp";

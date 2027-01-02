@@ -66,6 +66,7 @@ const HomeView = lazyWithRetry(() => import('./components/HomeView'), 'HomeView'
 const StudyPeersView = lazyWithRetry(() => import('./components/StudyPeersView'), 'StudyPeersView');
 const MentalWellbeingView = lazyWithRetry(() => import('./components/MentalWellbeingView'), 'MentalWellbeingView');
 const DigitalPomodora = lazyWithRetry(() => import('./components/DigitalPomodora'), 'DigitalPomodora');
+const NotFoundView = lazyWithRetry(() => import('./components/NotFoundView'), 'NotFoundView');
 
 interface RouteErrorBoundaryProps {
   resetKey: string;
@@ -188,8 +189,14 @@ import {
   Sparkles
 } from 'lucide-react';
 import ShareStudyProgressModal from './components/ShareStudyProgressModal';
-import { SubjectId, PracticeAttempt, BookmarkedSection, BookmarkedQuestion, FocusSession, RevisionCycleKey, ScheduledPracticeSessionRecord } from './types';
+import { SubjectId, SUBJECT_COLORS, PracticeAttempt, BookmarkedSection, BookmarkedQuestion, FocusSession, RevisionCycleKey, ScheduledPracticeSessionRecord } from './types';
 import CourseLevelOnboardingModal from './components/CourseLevelOnboardingModal';
+import WorkspaceIntroOverlay, {
+  hasWorkspaceIntroPlayed,
+  markWorkspaceIntroPlayed,
+  resetWorkspaceIntroPlayed,
+} from './components/WorkspaceIntroOverlay';
+import { PWAInstallButton, OfflineIndicator } from './components/PWAInstallButton';
 import ScheduledPracticeQuestionModal from './components/ScheduledPracticeQuestionModal';
 import TimedPracticeNotificationModal from './components/TimedPracticeNotificationModal';
 import {
@@ -345,29 +352,45 @@ const playHydrationSound = (enabled: boolean = true) => {
   }
 };
 
-function parseUrlRoute(pathname: string): { view: AppViewKey; subjectId: SubjectId | null } {
+const LIBRARY_ROUTE_VIEWS = new Set<AppViewKey>(['subjects', 'references', 'practice', 'pastpapers']);
+
+function parseUrlRoute(pathname: string): { view: AppViewKey; subjectId: SubjectId | null; requestedPath: string } {
   const cleanPath = (pathname || '/').replace(/\/+$/, '') || '/';
   if (PATH_TO_VIEW[cleanPath]) {
-    return { view: PATH_TO_VIEW[cleanPath], subjectId: null };
+    return { view: PATH_TO_VIEW[cleanPath], subjectId: null, requestedPath: cleanPath };
   }
   const segments = cleanPath.split('/').filter(Boolean);
-  if (segments.length >= 2) {
+  if (segments.length === 2) {
     const baseSlug = `/${segments[0]}`;
     const mappedView = PATH_TO_VIEW[baseSlug];
-    if (mappedView) {
-      return { view: mappedView, subjectId: segments[1] as SubjectId };
+    const candidateSub = segments[1];
+    if (
+      mappedView &&
+      LIBRARY_ROUTE_VIEWS.has(mappedView) &&
+      (candidateSub in SUBJECT_COLORS || candidateSub === 'AUD')
+    ) {
+      return { view: mappedView, subjectId: candidateSub as SubjectId, requestedPath: cleanPath };
     }
   }
-  return { view: 'home', subjectId: null };
+  return { view: 'notfound', subjectId: null, requestedPath: cleanPath };
 }
 
 export default function App() {
   const initialRoute = React.useMemo(() => {
-    if (typeof window === 'undefined') return { view: 'home' as AppViewKey, subjectId: null };
+    if (typeof window === 'undefined') {
+      return { view: 'home' as AppViewKey, subjectId: null, requestedPath: '/' };
+    }
     return parseUrlRoute(window.location.pathname);
   }, []);
 
+  const [notFoundPath, setNotFoundPath] = useState<string>(() =>
+    initialRoute.view === 'notfound' ? initialRoute.requestedPath : '/404'
+  );
+
   const [currentView, setView] = useState<AppViewKey>(() => {
+    if (initialRoute.view === 'notfound') {
+      return 'notfound';
+    }
     try {
       if (localStorage.getItem('practca_active_mock_test')) {
         return 'pomodora';
@@ -375,6 +398,8 @@ export default function App() {
     } catch (e) {}
     return initialRoute.view;
   });
+  const [showWorkspaceIntro, setShowWorkspaceIntro] = useState<boolean>(false);
+  const prevViewForIntroRef = React.useRef<AppViewKey>(currentView);
   const [activeFocusTask, setActiveFocusTask] = useState<{
     id?: string;
     subjectCode: string;
@@ -513,6 +538,14 @@ export default function App() {
             : selectedPastPaperSubjectId || selectedSubjectId
       : null;
 
+    if (currentView === 'notfound') {
+      document.title = VIEW_TITLES.notfound;
+      if (isHandlingPopStateRef.current) {
+        isHandlingPopStateRef.current = false;
+      }
+      return;
+    }
+
     const basePath = VIEW_TO_PATH[currentView] || '/';
     const targetPath = isLibraryView && activeSub ? `${basePath}/${activeSub}` : basePath;
 
@@ -548,10 +581,16 @@ export default function App() {
       isHandlingPopStateRef.current = true;
       const state = event.state as { view?: AppViewKey; subjectId?: SubjectId | null } | null;
       if (state && state.view) {
+        if (state.view === 'notfound') {
+          setNotFoundPath(window.location.pathname || '/404');
+        }
         setView(state.view);
         syncLibrarySubject(state.subjectId || null);
       } else {
         const parsed = parseUrlRoute(window.location.pathname);
+        if (parsed.view === 'notfound') {
+          setNotFoundPath(parsed.requestedPath);
+        }
         setView(parsed.view);
         syncLibrarySubject(parsed.subjectId);
       }
@@ -3880,6 +3919,7 @@ export default function App() {
       };
       localStorage.setItem('practca_custom_user', JSON.stringify(activeUser));
       localStorage.setItem('practca_use_local_mode', 'false');
+      resetWorkspaceIntroPlayed(activeUser.uid);
       setCurrentUser(activeUser);
       setIsAuthModalOpen(false);
       setAuthSuccessMessage(null);
@@ -3916,6 +3956,7 @@ export default function App() {
         emailVerified: true
       };
       localStorage.setItem('practca_custom_user', JSON.stringify(activeUser));
+      resetWorkspaceIntroPlayed(activeUser.uid);
       setCurrentUser(activeUser);
       setIsAuthModalOpen(false);
       setAuthSuccessMessage(null);
@@ -4021,6 +4062,7 @@ export default function App() {
 
       localStorage.setItem('practca_custom_user', JSON.stringify(activeUser));
       localStorage.setItem('practca_use_local_mode', 'false');
+      resetWorkspaceIntroPlayed(activeUser.uid);
       setCurrentUser(activeUser);
       setIsAuthModalOpen(false);
 
@@ -4107,6 +4149,7 @@ export default function App() {
       };
       localStorage.setItem('practca_custom_user', JSON.stringify(activeUser));
       localStorage.setItem('practca_use_local_mode', 'false');
+      resetWorkspaceIntroPlayed(activeUser.uid);
       setCurrentUser(activeUser);
       setIsAuthModalOpen(false);
 
@@ -4191,7 +4234,7 @@ export default function App() {
   // Prompt unauthenticated guests to pick their Course & Level on first entry into the workspace
   useEffect(() => {
     if (authLoading || isAuthModalOpen || showCourseLevelOnboarding) return;
-    if (currentView === 'home') return;
+    if (currentView === 'home' || currentView === 'notfound') return;
     const isSignedInRealUser = Boolean(
       currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user' && auth.currentUser
     );
@@ -4205,6 +4248,25 @@ export default function App() {
       }
     } catch {}
   }, [authLoading, currentView, currentUser, isAuthModalOpen, showCourseLevelOnboarding]);
+
+  // Play the full-screen brand intro after login when entering from the Home page into the workspace
+  useEffect(() => {
+    const prevView = prevViewForIntroRef.current;
+    prevViewForIntroRef.current = currentView;
+
+    const enteringFromHome =
+      prevView === 'home' && currentView !== 'home' && currentView !== 'notfound';
+    if (!enteringFromHome) return;
+
+    const isSignedInRealUser = Boolean(
+      currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user'
+    );
+    if (!isSignedInRealUser || !currentUser?.uid) return;
+    if (hasWorkspaceIntroPlayed(currentUser.uid)) return;
+
+    markWorkspaceIntroPlayed(currentUser.uid);
+    setShowWorkspaceIntro(true);
+  }, [currentView, currentUser]);
 
   const handleConfirmCourseLevelOnboarding = async (selection: {
     course: CourseStream;
@@ -4330,6 +4392,8 @@ export default function App() {
       setExamDate('');
       setPendingRequests([]);
       setPendingPeersCount(0);
+      resetWorkspaceIntroPlayed(signedInUid);
+      setShowWorkspaceIntro(false);
       setCurrentUser(null);
 
       await signOut(auth);
@@ -4412,7 +4476,7 @@ export default function App() {
       <ConfettiOverlay isDashboardView={currentView === 'dashboard'} />
       {/* 1. LINKEDIN-STYLE FLOATING NAVIGATION OVERLAY (Anchored Under Top-Left Logo, Zero Workspace Reflow) */}
       <AnimatePresence>
-        {currentView !== 'home' && isNavOverlayOpen && (
+        {currentView !== 'home' && currentView !== 'notfound' && isNavOverlayOpen && (
           <>
             {/* Click-Outside Backdrop */}
             <motion.div
@@ -4422,21 +4486,25 @@ export default function App() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18 }}
               onClick={() => setIsNavOverlayOpen(false)}
-              className="fixed inset-0 top-14 sm:top-16 z-40 bg-slate-950/45 backdrop-blur-[2px]"
+              className="fixed inset-0 sm:top-16 z-45 bg-slate-950/60 sm:bg-slate-950/45 backdrop-blur-[2px]"
             />
 
-            {/* Floating Navigation Drawer Card Anchored Beneath Top-Left Logo */}
+            {/* Mobile Bottom Sheet / Desktop Floating Navigation Drawer */}
             <motion.aside
               key="nav-overlay-drawer"
               id="app-sidebar"
-              initial={{ opacity: 0, y: -10, scale: 0.98 }}
+              initial={{ opacity: 0, y: 24, scale: 0.99 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.98 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="fixed top-[56px] sm:top-[76px] md:top-[82px] left-2 sm:left-5 z-50 w-[min(300px,calc(100vw-16px))] max-h-[calc(100dvh-68px)] sm:max-h-[calc(100dvh-94px)] flex flex-col rounded-2xl bg-[#081728]/98 border border-sky-400/35 text-cav-sidebar-text shadow-[0_24px_64px_rgba(2,8,20,0.88)] backdrop-blur-xl overflow-hidden"
+              exit={{ opacity: 0, y: 24, scale: 0.99 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="fixed bottom-0 inset-x-0 sm:bottom-auto sm:inset-x-auto sm:top-[76px] md:top-[82px] sm:left-5 z-50 w-full sm:w-[min(300px,calc(100vw-16px))] max-h-[82dvh] sm:max-h-[calc(100dvh-94px)] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[#081728]/98 border-t sm:border border-sky-400/35 text-cav-sidebar-text shadow-[0_-18px_56px_rgba(2,8,20,0.88)] sm:shadow-[0_24px_64px_rgba(2,8,20,0.88)] backdrop-blur-xl overflow-hidden"
             >
+              {/* Mobile Sheet Grab Handle */}
+              <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[#051424]/70 shrink-0">
+                <span className="w-10 h-1.5 rounded-full bg-slate-600/80" />
+              </div>
               {/* Top Section: Executive Home Action + Close Button */}
-              <div className="px-3.5 py-4 border-b border-cav-border flex items-center justify-between gap-2.5 relative z-10 bg-[#051424]/70">
+              <div className="px-3.5 py-3 sm:py-4 border-b border-cav-border flex items-center justify-between gap-2.5 relative z-10 bg-[#051424]/70">
                 <button
                   type="button"
                   onMouseEnter={() => setHoveredShellIcon('nav-home')}
@@ -4693,7 +4761,8 @@ export default function App() {
               </nav>
 
               {/* Overlay Footer / User Segment */}
-              <div id="sidebar-footer" className="p-3 border-t border-cav-border bg-[#051424]/90 flex flex-col gap-2">
+              <div id="sidebar-footer" className="p-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:pb-3 border-t border-cav-border bg-[#051424]/90 flex flex-col gap-2">
+                <PWAInstallButton variant="drawer" />
                 {authLoading ? (
                   <div className="h-10 w-full bg-[#122131] rounded-xl animate-pulse" />
                 ) : currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user' ? (
@@ -4780,7 +4849,7 @@ export default function App() {
       <div className="flex-1 w-full min-w-0 flex flex-col app-shell-dvh overflow-hidden">
         
         {/* Sleek Minimal Header Bar with Top-Left Logo Navigation Overlay Trigger (Hidden on Homepage Display Board) */}
-        {currentView !== 'home' && (
+        {currentView !== 'home' && currentView !== 'notfound' && (
         <header
           id="app-workspace-header"
           className={`sticky top-0 z-45 flex-shrink-0 w-full max-w-full overflow-hidden rounded-b-xl sm:rounded-b-2xl border-b sm:border border-slate-600/60 ring-1 ring-white/[0.06] safe-top-pad ${isHeaderScrolled ? 'min-h-[48px] sm:min-h-[64px] py-1 sm:py-2' : 'min-h-[52px] sm:min-h-[72px] md:min-h-[82px] py-1 sm:py-2.5 md:py-3'} bg-gradient-to-r from-[#0a192c]/95 via-[#102540]/95 to-[#0b1b30]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_30px_-8px_rgba(2,8,20,0.85)] backdrop-blur-xl transition-all duration-200 flex items-center`}
@@ -4795,7 +4864,7 @@ export default function App() {
                 type="button"
                 onClick={() => setIsNavOverlayOpen(prev => !prev)}
                 aria-expanded={isNavOverlayOpen}
-                className={`relative flex items-center gap-1 sm:gap-2.5 px-2 sm:px-3.5 py-1 sm:py-2.5 rounded-xl border transition-all cursor-pointer select-none shrink-0 group min-h-[38px] sm:min-h-[40px] ${
+                className={`relative flex items-center gap-1 sm:gap-2.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2.5 rounded-xl border transition-all cursor-pointer select-none shrink-0 group min-h-[44px] ${
                   isNavOverlayOpen
                     ? 'bg-[#12263d] border-amber-400/70 shadow-[0_0_16px_rgba(245,158,11,0.2)]'
                     : 'bg-[#0b1929]/90 hover:bg-[#12263d] border-cav-border hover:border-amber-400/45'
@@ -4955,7 +5024,7 @@ export default function App() {
                 setIsSearchOpen(true);
               }}
               aria-label="Search Syllabus"
-              className="flex md:hidden items-center justify-center h-9 px-2.5 gap-1.5 bg-[#0d1c2d] border border-cav-accent/35 hover:border-cav-accent/70 rounded-xl text-slate-200 hover:text-white transition text-xs font-semibold cursor-pointer shrink-0"
+              className="flex md:hidden items-center justify-center min-h-[44px] min-w-[44px] px-2.5 gap-1.5 bg-[#0d1c2d] border border-cav-accent/35 hover:border-cav-accent/70 rounded-xl text-slate-200 hover:text-white transition text-xs font-semibold cursor-pointer shrink-0"
               title="Search Syllabus (⌘K / Ctrl+K)"
             >
               <MotionSearchIcon
@@ -4970,7 +5039,7 @@ export default function App() {
               onMouseEnter={() => setHoveredShellIcon('hdr-exam-mobile')}
               onMouseLeave={() => setHoveredShellIcon(null)}
               onClick={() => setShowExamModal(true)}
-              className="flex lg:hidden items-center gap-1 h-9 sm:h-11 px-2 sm:px-3 bg-[#0d1c2d] border border-cav-border rounded-xl text-[11px] font-mono font-bold text-cav-accent shrink-0 cursor-pointer"
+              className="flex lg:hidden items-center gap-1 min-h-[44px] px-2.5 sm:px-3 bg-[#0d1c2d] border border-cav-border rounded-xl text-[11px] font-mono font-bold text-cav-accent shrink-0 cursor-pointer"
               title={!examScheduleInfo.hasScheduledExam ? 'No Scheduled Exam — Select Next Attempt' : 'Configure Exam Target Date'}
             >
               <MotionCalendarIcon
@@ -5051,6 +5120,7 @@ export default function App() {
               </button>
 
               <StudyBoardHeaderButton variant="workspace" />
+              <PWAInstallButton variant="header" className="hidden sm:flex" />
 
               <motion.button
                 type="button"
@@ -5059,7 +5129,7 @@ export default function App() {
                 onMouseLeave={() => setHoveredShellIcon(null)}
                 onClick={handleToggleDarkMode}
                 aria-label={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                className="relative flex items-center justify-center h-9 w-9 sm:h-11 sm:w-11 rounded-xl border bg-[#0d1c2d] border-cav-border hover:border-amber-400/50 hover:bg-[#14263b] text-slate-200 hover:text-amber-300 transition-all duration-200 cursor-pointer shrink-0 group"
+                className="relative flex items-center justify-center min-h-[44px] min-w-[44px] h-11 w-11 rounded-xl border bg-[#0d1c2d] border-cav-border hover:border-amber-400/50 hover:bg-[#14263b] text-slate-200 hover:text-amber-300 transition-all duration-200 cursor-pointer shrink-0 group"
                 title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               >
                 <MotionSunMoonIcon
@@ -5077,7 +5147,7 @@ export default function App() {
                 onClick={() => setView('profile')}
                 aria-label="Open Student Profile"
                 aria-current={currentView === 'profile' ? 'page' : undefined}
-                className={`relative flex items-center justify-center h-9 w-9 sm:h-11 sm:w-11 rounded-xl border transition-all duration-200 cursor-pointer shrink-0 group ${
+                className={`relative flex items-center justify-center min-h-[44px] min-w-[44px] h-11 w-11 rounded-xl border transition-all duration-200 cursor-pointer shrink-0 group ${
                   currentView === 'profile'
                     ? 'bg-amber-500/20 border-amber-400/75 text-amber-300 shadow-[0_0_16px_rgba(245,158,11,0.28)]'
                     : 'bg-[#0d1c2d] border-cav-border hover:border-amber-400/50 hover:bg-[#14263b] text-slate-200 hover:text-amber-300'
@@ -5262,12 +5332,27 @@ export default function App() {
               setShowScrollTop(false);
             }
           }}
-          className="flex-1 min-w-0 max-w-full overflow-y-auto overflow-x-clip bg-cav-bg transition-colors relative flex flex-col justify-between pb-20 md:pb-0"
+          className={`flex-1 min-w-0 max-w-full overflow-y-auto overflow-x-clip bg-cav-bg transition-colors relative flex flex-col justify-between ${currentView === 'home' || currentView === 'notfound' ? 'pb-0' : 'pb-20 md:pb-0'}`}
         >
           <div className="flex-1 min-w-0 w-full max-w-full">
           <RouteErrorBoundary resetKey={currentView}>
           <Suspense fallback={<RouteViewFallback />}>
-          {currentView === 'home' ? (
+          {currentView === 'notfound' ? (
+            <div key="view-notfound" className="w-full max-w-full overflow-x-clip">
+              <NotFoundView
+                requestedPath={notFoundPath}
+                onNavigate={(view) => setView(view)}
+                onGoBack={() => {
+                  if (typeof window !== 'undefined' && window.history.length > 1) {
+                    window.history.back();
+                  } else {
+                    setView('home');
+                  }
+                }}
+                onOpenSearch={() => setIsSearchOpen(true)}
+              />
+            </div>
+          ) : currentView === 'home' ? (
             <div key="view-home" className="w-full max-w-full overflow-x-clip">
               <HomeView
                 onNavigate={(view) => setView(view)}
@@ -5717,21 +5802,23 @@ export default function App() {
           </RouteErrorBoundary>
           </div>
 
-          <div className="w-full">
-            <BrandFooter
-              currentView={currentView}
-              onNavigate={(view) => setView(view)}
-              onSelectSubject={(subjectId) => syncLibrarySubject(subjectId)}
-              onScrollTop={() => {
-                mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              examDate={examDate}
-            />
-          </div>
+          {currentView !== 'notfound' && (
+            <div className="w-full">
+              <BrandFooter
+                currentView={currentView}
+                onNavigate={(view) => setView(view)}
+                onSelectSubject={(subjectId) => syncLibrarySubject(subjectId)}
+                onScrollTop={() => {
+                  mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                examDate={examDate}
+              />
+            </div>
+          )}
 
           {/* Floating Back to Top Button for Deep Revision & Statutory Reading */}
           <AnimatePresence>
-            {showScrollTop && (
+            {showScrollTop && currentView !== 'notfound' && (
               <motion.button
                 type="button"
                 initial={{ opacity: 0, y: 12, scale: 0.9 }}
@@ -5756,41 +5843,50 @@ export default function App() {
           </AnimatePresence>
         </main>
 
-        {/* Mobile Bottom Navigation Bar (Streamlined Thumb-Reach Navigation for Small Screens) */}
+        {/* Mobile Bottom Navigation Bar (Thumb-Reach Workspace Navigation — Hidden on Home & 404) */}
+        {currentView !== 'home' && currentView !== 'notfound' && (
         <nav
           aria-label="Mobile quick navigation"
-          className="mobile-bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#071525]/96 border-t border-slate-800/90 backdrop-blur-xl pt-1 shadow-[0_-8px_28px_rgba(2,8,20,0.55)] print:hidden"
+          className="mobile-bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#071525]/96 border-t border-slate-800/90 backdrop-blur-xl pt-1.5 shadow-[0_-8px_28px_rgba(2,8,20,0.55)] print:hidden"
         >
-          <div className="grid grid-cols-5 gap-0.5 max-w-lg mx-auto">
+          <div className="grid grid-cols-5 gap-1 max-w-lg mx-auto">
             {(
               [
                 { id: 'dashboard', label: 'Dashboard', icon: MotionDashboardIcon },
+                { id: 'library', label: 'Library', icon: MotionLibraryIcon },
                 { id: 'tasks', label: 'Planner', icon: MotionPlannerIcon },
-                { id: 'pomodora', label: 'Desk', icon: MotionClockIcon },
-                { id: 'revision', label: 'Reports', icon: MotionCalendarIcon },
+                { id: 'pomodora', label: 'Focus', icon: MotionClockIcon },
                 { id: 'menu', label: 'More', icon: null },
               ] as const
             ).map((item) => {
               const isMenu = item.id === 'menu';
-              const isActive = isMenu ? isNavOverlayOpen : currentView === item.id;
+              const isLibrary = item.id === 'library';
+              const isActive = isMenu
+                ? isNavOverlayOpen
+                : isLibrary
+                ? currentView === 'subjects' ||
+                  currentView === 'references' ||
+                  currentView === 'practice' ||
+                  currentView === 'pastpapers'
+                : currentView === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={isActive && !isMenu ? 'page' : undefined}
+                  aria-expanded={isMenu ? isNavOverlayOpen : undefined}
                   onClick={() => {
                     if (isMenu) {
-                      if (currentView === 'home') {
-                        setView('dashboard');
-                        setIsNavOverlayOpen(true);
-                      } else {
-                        setIsNavOverlayOpen((prev) => !prev);
-                      }
+                      setIsNavOverlayOpen((prev) => !prev);
+                    } else if (isLibrary) {
+                      setIsNavOverlayOpen(false);
+                      setView(lastLibraryPillar || 'practice');
                     } else {
                       setIsNavOverlayOpen(false);
                       setView(item.id);
                     }
                   }}
-                  className={`relative min-h-[44px] min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition-colors cursor-pointer ${
+                  className={`relative min-h-[48px] min-w-0 flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[10.5px] font-semibold tracking-tight transition-colors cursor-pointer active:scale-[0.96] ${
                     isActive
                       ? 'text-amber-300'
                       : 'text-slate-400 hover:text-slate-100'
@@ -5807,12 +5903,12 @@ export default function App() {
                     {isMenu ? (
                       <MotionMenuIcon
                         open={isNavOverlayOpen}
-                        className={`h-4 w-4 shrink-0 ${isActive ? 'text-amber-300' : 'text-slate-400'}`}
+                        className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-amber-300' : 'text-slate-400'}`}
                       />
                     ) : (
                       <item.icon
                         active={isActive}
-                        className={`h-4 w-4 shrink-0 ${isActive ? 'text-amber-300' : 'text-slate-400'}`}
+                        className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-amber-300' : 'text-slate-400'}`}
                       />
                     )}
                   </span>
@@ -5822,6 +5918,7 @@ export default function App() {
             })}
           </div>
         </nav>
+        )}
       </div>
 
       {isSearchOpen && (
@@ -6885,6 +6982,12 @@ export default function App() {
         onConfirm={handleConfirmCourseLevelOnboarding}
         onDismiss={handleDismissCourseLevelOnboarding}
       />
+
+      {showWorkspaceIntro && (
+        <WorkspaceIntroOverlay onComplete={() => setShowWorkspaceIntro(false)} />
+      )}
+
+      <OfflineIndicator hasBottomNav={currentView !== 'home' && currentView !== 'notfound'} />
     </div>
     </StudyBoardProvider>
   );

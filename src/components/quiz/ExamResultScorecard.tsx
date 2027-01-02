@@ -41,6 +41,7 @@ interface ExamResultScorecardProps {
   durationSeconds: number;
   onReturnToLobby: () => void;
   onRetakeExam: () => void;
+  isCMACourse?: boolean;
 }
 
 export default function ExamResultScorecard({
@@ -49,7 +50,8 @@ export default function ExamResultScorecard({
   evaluatedQuestions,
   durationSeconds,
   onReturnToLobby,
-  onRetakeExam
+  onRetakeExam,
+  isCMACourse = false
 }: ExamResultScorecardProps) {
   const [filter, setFilter] = useState<'all' | 'incorrect' | 'correct' | 'skipped'>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -83,7 +85,11 @@ export default function ExamResultScorecard({
                   ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                   : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
               }`}>
-                {isPassed ? 'ICAI Benchmark Met (>= 50%)' : 'Needs Reinforcement (< 50%)'}
+                {isPassed
+                  ? isCMACourse
+                    ? 'ICMAI Benchmark Met (>= 50%)'
+                    : 'ICAI Benchmark Met (>= 50%)'
+                  : 'Needs Reinforcement (< 50%)'}
               </span>
               <span className="text-xs font-mono text-slate-400">
                 {subjectName}
@@ -289,7 +295,7 @@ export default function ExamResultScorecard({
                     {/* Official Statutory Rationale */}
                     <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
                       <div className="flex items-center gap-1.5 text-amber-400 font-mono text-[10px] uppercase font-bold">
-                        <BookOpen className="w-3.5 h-3.5" /> Statutory Analysis & ICAI Citation
+                        <BookOpen className="w-3.5 h-3.5" /> {isCMACourse ? 'Official ICMAI Answer Key & Rationale' : 'Statutory Analysis & ICAI Citation'}
                       </div>
                       <p className="text-xs text-slate-300 leading-relaxed font-sans whitespace-pre-wrap">
                         {q.explanation}

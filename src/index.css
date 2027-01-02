@@ -4888,6 +4888,43 @@ pre {
     width: 100% !important;
     padding: 4px 12px 10px !important;
   }
+
+  /* Responsive workbook/financial tables: keep crisp horizontal momentum scrolling inside cards */
+  #app-main-viewport table:not(.statutory-matrix-table) {
+    font-size: 13px;
+  }
+}
+
+/* Touch-friendly hidden scrollbar utility for mobile horizontal chip strips */
+.mobile-h-scroller {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+.mobile-h-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+/* Native Bottom-Sheet Ergonomics for All ModalPortal Dialogs on Small Screens (< 640px) */
+@media (max-width: 639px) {
+  [data-modal-portal] > .fixed.inset-0 {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+
+  [data-modal-portal] > .fixed.inset-0 > div:not([aria-hidden="true"]) {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 92dvh !important;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border-bottom-left-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+    border-top-left-radius: 1.5rem !important;
+    border-top-right-radius: 1.5rem !important;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px)) !important;
+    margin-bottom: 0 !important;
+  }
 }
 
 /* Prevent iOS Safari involuntary page zoom when tapping inputs on touch devices */

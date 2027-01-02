@@ -91,7 +91,7 @@ export default function PracticeArenaView({
     ) {
       setSelectedSubjectId(null);
     }
-  }, [selectedSubjectId, caLevel, coursePreference, setSelectedSubjectId]);
+  }, [selectedSubjectId, caLevel, coursePreference, cmaFinalElective, setSelectedSubjectId]);
 
   const subject =
     selectedSubjectId &&
@@ -196,7 +196,11 @@ export default function PracticeArenaView({
               </span>
             ) : (
               <span className="text-[10px] font-mono font-bold text-slate-400 shrink-0">
-                {totalMcqs > 0 ? `${totalMcqs} MCQs · Theory · Cards` : 'MCQs · Theory · Cards'}
+                {totalMcqs > 0
+                  ? `${totalMcqs} ${caLevel.startsWith('cma_') ? 'Standalone MCQs' : 'MCQs'} · Theory · Cards`
+                  : caLevel.startsWith('cma_')
+                  ? 'MCQs Pending · Theory · Cards'
+                  : 'MCQs · Theory · Cards'}
               </span>
             )}
           </div>
@@ -340,37 +344,38 @@ export default function PracticeArenaView({
       {/* Row 1: Sub-tabs (Exam Quizzes | AI Theory Auditor | Flashcards) */}
       <div className="flex flex-wrap items-center justify-end gap-3 min-w-0">
         {/* Sub-tabs: 1. Exam Quizzes, 2. AI Theory Auditor, 3. Flashcards */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-cav-card border border-cav-border w-full sm:w-auto shadow-inner overflow-hidden">
+        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-cav-card border border-cav-border w-full sm:w-auto shadow-inner overflow-hidden">
           <button
             id="tab-btn-practice-quiz"
             onClick={() => setActiveTab('quiz')}
-            className={`flex-1 min-w-[115px] sm:flex-initial flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 px-2.5 sm:px-3.5 font-sans font-extrabold text-[11px] sm:text-xs rounded-lg uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+            className={`sm:flex-initial flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-9 px-2 sm:px-3.5 font-sans font-extrabold text-[11px] sm:text-xs rounded-lg uppercase tracking-wider transition-all duration-200 cursor-pointer min-w-0 ${
               activeTab === 'quiz'
                 ? 'bg-teal-500 text-slate-950 shadow-[0_0_12px_rgba(20,184,166,0.3)] border border-teal-400/40 font-black'
                 : 'text-slate-300 hover:text-teal-300 hover:bg-slate-900'
             }`}
           >
             <HelpCircle className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">Exam Quizzes</span>
+            <span className="truncate">Quizzes</span>
           </button>
 
           <button
             id="tab-btn-practice-theory"
             onClick={() => setActiveTab('theory')}
-            className={`flex-1 min-w-[130px] sm:flex-initial flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 px-2.5 sm:px-3.5 font-sans font-extrabold text-[11px] sm:text-xs rounded-lg uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+            className={`sm:flex-initial flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-9 px-2 sm:px-3.5 font-sans font-extrabold text-[11px] sm:text-xs rounded-lg uppercase tracking-wider transition-all duration-200 cursor-pointer min-w-0 ${
               activeTab === 'theory'
                 ? 'bg-teal-500 text-slate-950 shadow-[0_0_12px_rgba(20,184,166,0.3)] border border-teal-400/40 font-black'
                 : 'text-slate-300 hover:text-teal-300 hover:bg-slate-900'
             }`}
           >
             <BrainCircuit className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">AI Theory Auditor</span>
+            <span className="truncate sm:hidden">Theory</span>
+            <span className="truncate hidden sm:inline">AI Theory Auditor</span>
           </button>
 
           <button
             id="tab-btn-practice-flashcards"
             onClick={() => setActiveTab('flashcards')}
-            className={`flex-1 min-w-[110px] sm:flex-initial flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 px-2.5 sm:px-3.5 font-sans font-extrabold text-[11px] sm:text-xs rounded-lg uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+            className={`sm:flex-initial flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-9 px-2 sm:px-3.5 font-sans font-extrabold text-[11px] sm:text-xs rounded-lg uppercase tracking-wider transition-all duration-200 cursor-pointer min-w-0 ${
               activeTab === 'flashcards'
                 ? 'bg-teal-500 text-slate-950 shadow-[0_0_12px_rgba(20,184,166,0.3)] border border-teal-400/40 font-black'
                 : 'text-slate-300 hover:text-teal-300 hover:bg-slate-900'
@@ -382,30 +387,22 @@ export default function PracticeArenaView({
         </div>
       </div>
 
-      {/* Row 2: Compact Subject Header + 6 Paper Quick Selector */}
-      <div className="p-3 sm:px-4 rounded-2xl bg-cav-card border border-cav-border shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 relative overflow-hidden">
+      {/* Row 2: Compact Subject Header + Paper Quick Selector */}
+      <div className="p-3 sm:px-4 rounded-2xl bg-cav-card border border-cav-border shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 relative overflow-hidden">
         <div className="flex items-center gap-2.5 relative z-10 min-w-0">
           <span className={`shrink-0 uppercase font-black px-2.5 py-1 rounded-lg text-xs font-mono leading-none border whitespace-nowrap ${SUBJECT_COLORS[subject.id]?.bg || 'bg-teal-500/10'} ${SUBJECT_COLORS[subject.id]?.text || 'text-teal-400'} ${SUBJECT_COLORS[subject.id]?.border || 'border-teal-500/20'}`}>
             {getSubjectShortLabel(subject.id)}
           </span>
-          <h2 className="font-display font-black text-white text-base sm:text-lg truncate">
+          <h2 className="font-display font-black text-white text-[15px] sm:text-lg truncate">
             {getCleanFullSubjectName(subject.fullName)}
           </h2>
         </div>
 
         {/* Active Level & Group Paper Quick Selector */}
         {(() => {
-          const activeSubIds = getActiveGroupSubjectIds(caLevel, coursePreference);
-          const gridCols =
-            activeSubIds.length === 3
-              ? 'grid-cols-3'
-              : activeSubIds.length === 4
-              ? 'grid-cols-4'
-              : activeSubIds.length >= 8
-              ? 'grid-cols-4'
-              : 'grid-cols-3 sm:grid-cols-6';
+          const activeSubIds = getActiveGroupSubjectIds(caLevel, coursePreference, cmaFinalElective);
           return (
-            <div className={`grid ${gridCols} sm:flex sm:flex-wrap items-center gap-1 bg-cav-bg p-1 rounded-xl border border-cav-border w-full sm:w-auto shrink-0 relative z-10`}>
+            <div className="mobile-h-scroller flex items-center overflow-x-auto snap-x snap-mandatory sm:overflow-visible sm:flex-wrap gap-1.5 sm:gap-1 bg-cav-bg p-1 rounded-xl border border-cav-border w-full sm:w-auto shrink-0 relative z-10">
               {activeSubIds.map(subId => {
                 const isLocked = isSubjectLockedAfterFinalExam(subId);
                 return (
@@ -416,7 +413,7 @@ export default function PracticeArenaView({
                       if (!isLocked) setSelectedSubjectId(subId);
                     }}
                     title={isLocked ? `${getSubjectShortLabel(subId)} Exam Completed (Locked)` : getSubjectShortLabel(subId)}
-                    className={`min-h-[38px] sm:min-h-0 sm:h-8 px-1.5 sm:px-2.5 rounded-lg text-xs font-mono font-black transition flex items-center justify-center gap-1 min-w-0 ${
+                    className={`shrink-0 snap-start min-h-[40px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs font-mono font-black transition flex items-center justify-center gap-1 whitespace-nowrap ${
                       isLocked
                         ? 'text-slate-600 cursor-not-allowed opacity-60'
                         : selectedSubjectId === subId
@@ -425,7 +422,7 @@ export default function PracticeArenaView({
                     }`}
                   >
                     {isLocked && <Lock className="h-3 w-3 text-emerald-400 shrink-0" />}
-                    <span className="truncate">{getSubjectShortLabel(subId)}</span>
+                    <span>{getSubjectShortLabel(subId)}</span>
                   </button>
                 );
               })}

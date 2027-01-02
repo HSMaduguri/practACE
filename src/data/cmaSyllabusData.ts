@@ -31,6 +31,15 @@ import { CMA_INTER_OMSM_MCQS } from './cmaInterOmsmMcqs.ts';
 import { CMA_INTER_CAA_MCQS } from './cmaInterCaaMcqs.ts';
 import { CMA_INTER_FMDA_MCQS } from './cmaInterFmdaMcqs.ts';
 import { CMA_INTER_MA_MCQS } from './cmaInterMaMcqs.ts';
+import { CMA_FINAL_LAW_MCQS } from './cmaFinalLawMcqs.ts';
+import { CMA_FINAL_SFM_MCQS } from './cmaFinalSfmMcqs.ts';
+import { CMA_FINAL_SCM_MCQS } from './cmaFinalScmMcqs.ts';
+import { CMA_FINAL_CMA_MCQS } from './cmaFinalCmaMcqs.ts';
+import { CMA_FINAL_CFR_MCQS } from './cmaFinalCfrMcqs.ts';
+import { CMA_FINAL_IDT_MCQS } from './cmaFinalIdtMcqs.ts';
+import { CMA_FINAL_SPBV_MCQS } from './cmaFinalSpbvMcqs.ts';
+import { CMA_FINAL_RMBI_MCQS } from './cmaFinalRmbiMcqs.ts';
+import { CMA_FINAL_ES_MCQS } from './cmaFinalEsMcqs.ts';
 
 const ALL_CMA_LEVELS: CALevel[] = ['cma_foundation', 'cma_intermediate', 'cma_final'];
 export const ALL_CMA_SUBJECT_IDS: CMASubjectId[] = [
@@ -271,7 +280,16 @@ const CMA_QUIZ_BANK_OVERRIDES: Partial<Record<CMASubjectId, QuizQuestionItem[]>>
   CMAInterCAA: CMA_INTER_CAA_MCQS,
   CMAInterFMDA: CMA_INTER_FMDA_MCQS,
   CMAInterMA: CMA_INTER_MA_MCQS,
+  CMAFinalLaw: CMA_FINAL_LAW_MCQS,
+  CMAFinalSFM: CMA_FINAL_SFM_MCQS,
   CMAFinalDT: [],
+  CMAFinalSCM: CMA_FINAL_SCM_MCQS,
+  CMAFinalCMA: CMA_FINAL_CMA_MCQS,
+  CMAFinalCFR: CMA_FINAL_CFR_MCQS,
+  CMAFinalIDT: CMA_FINAL_IDT_MCQS,
+  CMAFinalSPBV: CMA_FINAL_SPBV_MCQS,
+  CMAFinalRMBI: CMA_FINAL_RMBI_MCQS,
+  CMAFinalES: CMA_FINAL_ES_MCQS,
 };
 
 export const CMA_QUIZ_QUESTIONS: Record<CMASubjectId, QuizQuestionItem[]> = (() => {

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#081C32" />
+      <stop offset="100%" stop-color="#030D1A" />
+    </linearGradient>
+    <linearGradient id="gold" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#F2CE6D" />
+      <stop offset="50%" stop-color="#E0A33A" />
+      <stop offset="100%" stop-color="#C28B28" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="10" y="10" width="492" height="492" rx="102" fill="none" stroke="#E0A33A" stroke-opacity="0.22" stroke-width="4" />
+  <g transform="translate(26, 44) scale(0.45)">
+    <path d="M 198 332 L 234 344 L 234 706 C 315 690 420 712 494 795 C 568 712 673 690 754 706 L 754 448 L 790 410 L 790 748 C 678 728 566 750 494 834 C 422 750 310 728 198 748 Z" fill="url(#gold)" />
+    <path d="M 260 294 C 355 308 440 355 498 442 C 435 382 358 354 296 344 L 296 642 C 365 650 438 696 494 792 C 428 720 345 678 260 672 Z" fill="url(#gold)" />
+    <path d="M 391 472 L 475 556 L 786 206 L 742 165 L 928 98 L 895 298 L 836 250 L 473 660 L 342 521 Z" fill="url(#gold)" />
+  </g>
+</svg>

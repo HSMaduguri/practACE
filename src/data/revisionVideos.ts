@@ -1,5 +1,6 @@
 import { RevisionVideoReference } from '../types';
 import { FOUNDATION_INTER_REVISION_VIDEOS } from './foundationAndInterPracticeData';
+import { CMA_INTER_REVISION_VIDEOS } from './cmaInterRevisionVideos';
 
 export const INITIAL_REVISION_VIDEOS: RevisionVideoReference[] = [
   // ==========================================
@@ -525,5 +526,131 @@ export const INITIAL_REVISION_VIDEOS: RevisionVideoReference[] = [
     tags: ['Security Analysis', 'Fundamental Analysis', 'Technical Analysis', 'EMH'],
     description: 'Fundamental analysis (E-I-C framework), technical analysis indicators, and Efficient Market Hypothesis (EMH).'
   },
+
+  // ==========================================
+  // CMA FINAL PAPER 13 — CORPORATE & ECONOMIC LAWS (CMAFinalLaw)
+  // ==========================================
+  {
+    id: 'cma-final-law-1',
+    subjectId: 'CMAFinalLaw',
+    chapterName: 'Full Syllabus Marathon — Corporate & Economic Laws ⭐',
+    facultyName: 'Masterminds for CA & CMA',
+    videoTitle: 'CMA Final | Corporate and Economic Laws Marathon Revision Classes | For Dec 2026 Attempt',
+    youtubeUrl: 'https://www.youtube.com/watch?v=3nLwk5mRTd8',
+    youtubeVideoId: '3nLwk5mRTd8',
+    duration: 'Marathon',
+    tags: ['Paper 13', 'Full Syllabus', 'Marathon', 'Dec 2026', 'Corporate & Economic Laws'],
+    description: 'Comprehensive marathon revision covering Corporate and Economic Laws (Paper 13) for CMA Final Syllabus 2022.'
+  },
+  {
+    id: 'cma-final-law-2',
+    subjectId: 'CMAFinalLaw',
+    chapterName: 'Company Law (Companies Act, 2013) — Part I (English) ⭐',
+    facultyName: 'CA Shivangi Agrawal',
+    videoTitle: 'CMA Final Law Marathon Dec 2026 | Part I of II | 100% English',
+    youtubeUrl: 'https://www.youtube.com/watch?v=bH288XUtMuw',
+    youtubeVideoId: 'bH288XUtMuw',
+    duration: '9 hrs 18 mins',
+    tags: ['Paper 13', 'Companies Act 2013', '100% English', 'Part I', 'Dec 2026'],
+    description: 'Fast-track 100% English marathon revision of Company Law under CMA Final Paper 13 (Syllabus 2022).'
+  },
+  {
+    id: 'cma-final-law-3',
+    subjectId: 'CMAFinalLaw',
+    chapterName: 'Company Law (Companies Act, 2013) — Part I (Hinglish)',
+    facultyName: 'CA Shivangi Agrawal',
+    videoTitle: 'CMA Final Law Marathon Dec 2026 | Part I of II | Hindi English Mix',
+    youtubeUrl: 'https://www.youtube.com/watch?v=tcC7ol7Svsk',
+    youtubeVideoId: 'tcC7ol7Svsk',
+    duration: 'Marathon',
+    tags: ['Paper 13', 'Companies Act 2013', 'Hindi-English Mix', 'Part I', 'Dec 2026'],
+    description: 'Fast-track Hindi-English mix marathon revision of Company Law under CMA Final Paper 13 (Syllabus 2022).'
+  },
+  {
+    id: 'cma-final-law-4',
+    subjectId: 'CMAFinalLaw',
+    chapterName: 'Companies Act, 2013: Company Formation & Conversion',
+    facultyName: 'CS Disha Lohana',
+    videoTitle: 'CMA Final Law | Revision Marathon | Company Formation & Conversion',
+    youtubeUrl: 'https://www.youtube.com/watch?v=OIKN8AXkDNA',
+    youtubeVideoId: 'OIKN8AXkDNA',
+    duration: 'Revision',
+    tags: ['Paper 13', 'Company Formation', 'Conversion', 'Companies Act 2013'],
+    description: 'Focused revision marathon on Company Formation, Incorporation, and Conversion provisions under Companies Act, 2013.'
+  },
+  {
+    id: 'cma-final-law-5',
+    subjectId: 'CMAFinalLaw',
+    chapterName: 'Quick Revision Marathon — Part 1',
+    facultyName: 'CMA Bhavya (BCCA)',
+    videoTitle: 'CMA Final | Law Marathon | Quick Revision | For June 2026 | By CMA Bhavya',
+    youtubeUrl: 'https://www.youtube.com/watch?v=7ebjAPJ6W2s',
+    youtubeVideoId: '7ebjAPJ6W2s',
+    duration: 'Marathon',
+    tags: ['Paper 13', 'Quick Revision', 'Marathon Part 1', 'June 2026'],
+    description: 'High-speed exam-oriented quick revision marathon covering core Paper 13 Corporate & Economic Laws concepts.'
+  },
+  {
+    id: 'cma-final-law-6',
+    subjectId: 'CMAFinalLaw',
+    chapterName: 'Supreme Revision Marathon — Part 2',
+    facultyName: 'CMA Bhavya (BCCA)',
+    videoTitle: 'CMA Final Law | Supreme Marathon Part 2 | June 2026 | By CMA Bhavya',
+    youtubeUrl: 'https://www.youtube.com/watch?v=YaN7r3CLHLM',
+    youtubeVideoId: 'YaN7r3CLHLM',
+    duration: 'Marathon',
+    tags: ['Paper 13', 'Supreme Marathon', 'Part 2', 'June 2026'],
+    description: 'Part 2 of the Supreme Law Marathon completing remaining Corporate & Economic Laws topics for CMA Final.'
+  },
+  {
+    id: 'cma-final-law-7',
+    subjectId: 'CMAFinalLaw',
+    chapterName: 'Last-Minute Exemption Marathon — Part 1',
+    facultyName: 'Pruthvi K (Lakshya Edu)',
+    videoTitle: 'Last Revision for CMA Final Law | Marathon Part 1 | Score Exemption Easily | Pruthvi K',
+    youtubeUrl: 'https://www.youtube.com/watch?v=oh4yFK3rPjA',
+    youtubeVideoId: 'oh4yFK3rPjA',
+    duration: 'Marathon',
+    tags: ['Paper 13', 'Last Revision', 'Exemption Strategy', 'Part 1'],
+    description: 'Structured last-minute revision marathon (Part 1) designed to lock high-weightage Paper 13 provisions for exemption.'
+  },
+  {
+    id: 'cma-final-law-8',
+    subjectId: 'CMAFinalLaw',
+    chapterName: 'Last-Minute Exemption Marathon — Part 2',
+    facultyName: 'Pruthvi K (Lakshya Edu)',
+    videoTitle: 'Last Revision for CMA Final Law | Marathon Part 2 | Score Exemption Easily | Pruthvi K',
+    youtubeUrl: 'https://www.youtube.com/watch?v=_pkE7qWbbbM',
+    youtubeVideoId: '_pkE7qWbbbM',
+    duration: 'Marathon',
+    tags: ['Paper 13', 'Last Revision', 'Exemption Strategy', 'Part 2'],
+    description: 'Part 2 of the last-minute revision marathon wrapping up key Corporate, IBC, and Economic Laws provisions.'
+  },
+  {
+    id: 'cma-final-law-9',
+    subjectId: 'CMAFinalLaw',
+    chapterName: 'Important Questions & Super 60 Marathon ⭐',
+    facultyName: 'CS Arjun Chhabra (ACT)',
+    videoTitle: 'CMA Final Law Important Questions | Law Marathon | Super 60 Questions | Arjun Chhabra',
+    youtubeUrl: 'https://www.youtube.com/watch?v=C86qt5cw9bo',
+    youtubeVideoId: 'C86qt5cw9bo',
+    duration: 'Marathon',
+    tags: ['Paper 13', 'Super 60', 'Important Questions', 'Exam Practice'],
+    description: 'Dedicated marathon solving the Super 60 most expected exam questions across CMA Final Corporate & Economic Laws.'
+  },
+  {
+    id: 'cma-final-law-10',
+    subjectId: 'CMAFinalLaw',
+    chapterName: 'Revision & Amendments Marathon — Part 1 ⭐',
+    facultyName: 'CS Ramandeep Singh (AFLM)',
+    videoTitle: 'CMA Final Law Marathon / Revision and Amendments (Part 1) for Dec 26 / June 27',
+    youtubeUrl: 'https://www.youtube.com/watch?v=7nSNaipnthE',
+    youtubeVideoId: '7nSNaipnthE',
+    duration: 'Marathon',
+    tags: ['Paper 13', 'Amendments', 'Dec 2026', 'June 2027', 'Part 1'],
+    description: 'Comprehensive revision and latest statutory amendments marathon (Part 1) tailored for Dec 2026 and June 2027 attempts.'
+  },
+
+  ...CMA_INTER_REVISION_VIDEOS,
   ...FOUNDATION_INTER_REVISION_VIDEOS
 ];
