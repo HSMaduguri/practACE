@@ -300,8 +300,22 @@ export const SUBJECT_BANK_META: Record<
   CMAFinalSPBV: {
     id: 'CMAFinalSPBV',
     code: 'CMAFinalSPBV',
-    paperNumber: 'Paper 20',
+    paperNumber: 'Paper 20A',
     fullName: SUBJECTS_METADATA.CMAFinalSPBV.fullName,
+    group: 'Group II',
+  },
+  CMAFinalRMBI: {
+    id: 'CMAFinalRMBI',
+    code: 'CMAFinalRMBI',
+    paperNumber: 'Paper 20B',
+    fullName: SUBJECTS_METADATA.CMAFinalRMBI.fullName,
+    group: 'Group II',
+  },
+  CMAFinalES: {
+    id: 'CMAFinalES',
+    code: 'CMAFinalES',
+    paperNumber: 'Paper 20C',
+    fullName: SUBJECTS_METADATA.CMAFinalES.fullName,
     group: 'Group II',
   },
 };

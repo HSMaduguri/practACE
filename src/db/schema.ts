@@ -341,6 +341,36 @@ export const peerMessages = pgTable(
   ],
 );
 
+// 9. Study Board Sticky Notes (cross-device sync for signed-in students)
+export const studyBoardNotes = pgTable(
+  'study_board_notes',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.uid, { onDelete: 'cascade' }),
+    id: text('id').notNull(),
+    content: text('content').notNull().default(''),
+    shape: text('shape').notNull().default('square'),
+    sizePreset: text('size_preset').notNull().default('md'),
+    x: integer('x').notNull().default(40),
+    y: integer('y').notNull().default(40),
+    width: integer('width').notNull().default(265),
+    height: integer('height').notNull().default(265),
+    color: text('color').notNull().default('parchment'),
+    fontStyle: text('font_style').notNull().default('kalam'),
+    zIndex: integer('z_index').notNull().default(1),
+    subjectId: text('subject_id'),
+    isPinned: boolean('is_pinned').notNull().default(false),
+    pinnedOrder: integer('pinned_order'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.id] }),
+    index('idx_study_board_notes_user').on(table.userId),
+  ],
+);
+
 // Drizzle Relations
 export const usersRelations = relations(users, ({ many, one }) => ({
   username: one(usernames, {
@@ -358,6 +388,7 @@ export const usersRelations = relations(users, ({ many, one }) => ({
   bookmarkedQuestions: many(bookmarkedQuestions),
   workspacePreferences: many(workspacePreferences),
   peerConnections: many(peerConnections),
+  studyBoardNotes: many(studyBoardNotes),
 }));
 
 export const tasksRelations = relations(tasks, ({ one }) => ({

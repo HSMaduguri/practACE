@@ -10,7 +10,15 @@ import {
   autoCompleteFinalExamMilestonesAfter5PM,
   isSubjectLockedAfterFinalExam
 } from '../utils/taskCompletionSync';
-import { CALevel, CA_CURRICULUM_LEVELS, getSelectedCALevel, useCALevel } from '../data/curriculumLevels';
+import {
+  CALevel,
+  CMAFinalElective,
+  CA_CURRICULUM_LEVELS,
+  getSelectedCALevel,
+  useCALevel,
+  useCMAFinalElective,
+  getSelectedCMAFinalElective,
+} from '../data/curriculumLevels';
 import {
   getLevelScopedKey,
   getLevelFirestoreDocId,
@@ -114,7 +122,7 @@ export const ICMAI_INTERMEDIATE_PAPERS: IcaiPaperDefinition[] = [
   { paperNumber: 12, subjectId: 'CMAInterMA', codeLabel: 'Paper 12', fullName: 'Management Accounting (MA)', group: 'Group II' },
 ];
 
-export const ICMAI_FINAL_PAPERS: IcaiPaperDefinition[] = [
+export const ICMAI_FINAL_CORE_PAPERS: IcaiPaperDefinition[] = [
   { paperNumber: 13, subjectId: 'CMAFinalLaw', codeLabel: 'Paper 13', fullName: 'Corporate and Economic Laws (Law)', group: 'Group I' },
   { paperNumber: 14, subjectId: 'CMAFinalSFM', codeLabel: 'Paper 14', fullName: 'Strategic Financial Management (SFM)', group: 'Group I' },
   { paperNumber: 15, subjectId: 'CMAFinalDT', codeLabel: 'Paper 15', fullName: 'Direct Tax Laws and International Taxation (DT)', group: 'Group I' },
@@ -122,15 +130,52 @@ export const ICMAI_FINAL_PAPERS: IcaiPaperDefinition[] = [
   { paperNumber: 17, subjectId: 'CMAFinalCMA', codeLabel: 'Paper 17', fullName: 'Cost and Management Audit (CMA)', group: 'Group II' },
   { paperNumber: 18, subjectId: 'CMAFinalCFR', codeLabel: 'Paper 18', fullName: 'Corporate Financial Reporting (CFR)', group: 'Group II' },
   { paperNumber: 19, subjectId: 'CMAFinalIDT', codeLabel: 'Paper 19', fullName: 'Indirect Tax Laws and Practice (IDT)', group: 'Group II' },
-  { paperNumber: 20, subjectId: 'CMAFinalSPBV', codeLabel: 'Paper 20', fullName: 'Strategic Performance Mgmt & Business Valuation (SPBV)', group: 'Group II' },
 ];
 
-export function getSequentialPapersForLevel(level: CALevel = getSelectedCALevel()): IcaiPaperDefinition[] {
+export const ICMAI_FINAL_PAPER_20_ELECTIVES: Record<CMAFinalElective, IcaiPaperDefinition> = {
+  '20A': {
+    paperNumber: 20,
+    subjectId: 'CMAFinalSPBV',
+    codeLabel: 'Paper 20A',
+    fullName: 'Strategic Performance Mgmt & Business Valuation (SPBV)',
+    group: 'Group II',
+  },
+  '20B': {
+    paperNumber: 20,
+    subjectId: 'CMAFinalRMBI',
+    codeLabel: 'Paper 20B',
+    fullName: 'Risk Management in Banking and Insurance (RMBI)',
+    group: 'Group II',
+  },
+  '20C': {
+    paperNumber: 20,
+    subjectId: 'CMAFinalES',
+    codeLabel: 'Paper 20C',
+    fullName: 'Entrepreneurship and Start Up (ES)',
+    group: 'Group II',
+  },
+};
+
+export const ICMAI_FINAL_PAPERS: IcaiPaperDefinition[] = [
+  ...ICMAI_FINAL_CORE_PAPERS,
+  ICMAI_FINAL_PAPER_20_ELECTIVES['20A'],
+];
+
+export function getIcmaiFinalPapersForElective(
+  elective: CMAFinalElective = getSelectedCMAFinalElective()
+): IcaiPaperDefinition[] {
+  return [...ICMAI_FINAL_CORE_PAPERS, ICMAI_FINAL_PAPER_20_ELECTIVES[elective] || ICMAI_FINAL_PAPER_20_ELECTIVES['20A']];
+}
+
+export function getSequentialPapersForLevel(
+  level: CALevel = getSelectedCALevel(),
+  cmaFinalElective?: CMAFinalElective
+): IcaiPaperDefinition[] {
   if (level === 'foundation') return ICAI_FOUNDATION_PAPERS;
   if (level === 'intermediate') return ICAI_INTERMEDIATE_PAPERS;
   if (level === 'cma_foundation') return ICMAI_FOUNDATION_PAPERS;
   if (level === 'cma_intermediate') return ICMAI_INTERMEDIATE_PAPERS;
-  if (level === 'cma_final') return ICMAI_FINAL_PAPERS;
+  if (level === 'cma_final') return getIcmaiFinalPapersForElective(cmaFinalElective);
   return ICAI_SEQUENTIAL_PAPERS;
 }
 
@@ -198,7 +243,7 @@ const createEmptySubjectStringMap = (): Record<SubjectId, string> => ({
   CMAInterLaw: '', CMAInterFA: '', CMAInterTax: '', CMAInterCost: '',
   CMAInterOMSM: '', CMAInterCAA: '', CMAInterFMDA: '', CMAInterMA: '',
   CMAFinalLaw: '', CMAFinalSFM: '', CMAFinalDT: '', CMAFinalSCM: '',
-  CMAFinalCMA: '', CMAFinalCFR: '', CMAFinalIDT: '', CMAFinalSPBV: '',
+  CMAFinalCMA: '', CMAFinalCFR: '', CMAFinalIDT: '', CMAFinalSPBV: '', CMAFinalRMBI: '', CMAFinalES: '',
 });
 
 export function loadStoredSubjectExamDates(level: CALevel = getSelectedCALevel()): Record<SubjectId, string> {
@@ -258,9 +303,10 @@ export default function FinalExamDatesModal({
   onSaved
 }: FinalExamDatesModalProps) {
   const caLevel = useCALevel();
+  const cmaFinalElective = useCMAFinalElective();
   const coursePreference = useCoursePreference(caLevel);
   const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
-  const allSequentialPapers = getSequentialPapersForLevel(caLevel);
+  const allSequentialPapers = getSequentialPapersForLevel(caLevel, cmaFinalElective);
   const sequentialPapers = allSequentialPapers.filter(p =>
     isGroupSelectedInPreference(p.group, coursePreference, caLevel)
   );

@@ -8,7 +8,7 @@ import { SubjectId, FlashcardRating, ConfidenceRatingValue } from '../types';
 import { SUBJECTS_METADATA, CHAPTER_SUMMARIES, FORM_ITEMS } from '../data/syllabus';
 import { HIGH_YIELD_FLASHCARDS } from '../data/flashcards';
 import { SUBJECT_CHAPTERS, getCanonicalChapterKey } from '../utils/revisionPlannerHelpers';
-import { CA_CURRICULUM_LEVELS, getSelectedCALevel, useCALevel } from '../data/curriculumLevels';
+import { CA_CURRICULUM_LEVELS, getSelectedCALevel, useCALevel, useCMAFinalElective } from '../data/curriculumLevels';
 import {
   getActiveGroupSubjectIds,
   getLevelScopedKey,
@@ -500,9 +500,10 @@ export default function QuickReviewQuiz({
 }: QuickReviewQuizProps) {
   const caLevel = useCALevel();
   const coursePreference = useCoursePreference(caLevel);
+  const cmaFinalElective = useCMAFinalElective();
   const activeGroupSubjectIds = useMemo(
-    () => getActiveGroupSubjectIds(caLevel, coursePreference),
-    [caLevel, coursePreference]
+    () => getActiveGroupSubjectIds(caLevel, coursePreference, cmaFinalElective),
+    [caLevel, coursePreference, cmaFinalElective]
   );
   const [scopeSubjectId, setScopeSubjectId] = useState<SubjectId | null>(subjectId);
   const [selectedChapterFilter, setSelectedChapterFilter] = useState<string>('ALL');

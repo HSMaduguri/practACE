@@ -8,7 +8,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { SubjectId, GoogleTask, getSubjectShortLabel } from '../types';
 import { SUBJECTS_METADATA } from '../data/syllabus';
-import { getLevelSubjectIds, CA_CURRICULUM_LEVELS } from '../data/curriculumLevels';
+import { getLevelSubjectIds, CA_CURRICULUM_LEVELS, useCMAFinalElective } from '../data/curriculumLevels';
 import { useCALevel, getLevelScopedKey, useCoursePreference, getActiveGroupSubjectIds } from '../utils/levelStorage';
 import { ModalPortal } from './ModalPortal';
 import { auth, db } from '../lib/supabase';
@@ -234,6 +234,8 @@ const SUBJECT_COLORS: Record<SubjectId, {
   CMAFinalCFR: { bg: 'bg-indigo-500/10', text: 'text-indigo-400', border: 'border-indigo-500/40', bar: 'bg-indigo-500', glow: 'rgba(99, 102, 241, 0.4)', badge: 'bg-indigo-950/70 text-indigo-300 border-indigo-800', hex: '#6366f1', tagBg: 'bg-indigo-900/60' },
   CMAFinalIDT: { bg: 'bg-amber-500/10', text: 'text-amber-400', border: 'border-amber-500/40', bar: 'bg-amber-500', glow: 'rgba(245, 158, 11, 0.4)', badge: 'bg-amber-950/70 text-amber-300 border-amber-800', hex: '#f59e0b', tagBg: 'bg-amber-900/60' },
   CMAFinalSPBV: { bg: 'bg-emerald-500/10', text: 'text-emerald-400', border: 'border-emerald-500/40', bar: 'bg-emerald-500', glow: 'rgba(16, 185, 129, 0.4)', badge: 'bg-emerald-950/70 text-emerald-300 border-emerald-800', hex: '#10b981', tagBg: 'bg-emerald-900/60' },
+  CMAFinalRMBI: { bg: 'bg-cyan-500/10', text: 'text-cyan-400', border: 'border-cyan-500/40', bar: 'bg-cyan-500', glow: 'rgba(6, 182, 212, 0.4)', badge: 'bg-cyan-950/70 text-cyan-300 border-cyan-800', hex: '#06b6d4', tagBg: 'bg-cyan-900/60' },
+  CMAFinalES: { bg: 'bg-rose-500/10', text: 'text-rose-400', border: 'border-rose-500/40', bar: 'bg-rose-500', glow: 'rgba(244, 63, 94, 0.4)', badge: 'bg-rose-950/70 text-rose-300 border-rose-800', hex: '#f43f5e', tagBg: 'bg-rose-900/60' },
 };
 
 const SUBJECT_FULL_NAMES: Record<SubjectId, string> = {
@@ -272,7 +274,9 @@ const SUBJECT_FULL_NAMES: Record<SubjectId, string> = {
   CMAFinalCMA: 'Cost & Management Audit',
   CMAFinalCFR: 'Corporate Financial Reporting',
   CMAFinalIDT: 'Indirect Tax Laws & Practice',
-  CMAFinalSPBV: 'Strategic Performance Mgmt & Business Valuation'
+  CMAFinalSPBV: 'Strategic Performance Mgmt & Business Valuation',
+  CMAFinalRMBI: 'Risk Management in Banking and Insurance',
+  CMAFinalES: 'Entrepreneurship and Start Up'
 };
 
 const BASE_STORAGE_KEY_CONFIG = 'practca_prep_roadmap_config_v2';
@@ -288,10 +292,14 @@ export default function PreparationRoadmapView({
 }: PreparationRoadmapViewProps) {
   const caLevel = useCALevel();
   const coursePreference = useCoursePreference(caLevel);
-  const allLevelSubjects = useMemo(() => getLevelSubjectIds(caLevel, true), [caLevel]);
+  const cmaFinalElective = useCMAFinalElective();
+  const allLevelSubjects = useMemo(
+    () => getLevelSubjectIds(caLevel, true, cmaFinalElective),
+    [caLevel, cmaFinalElective]
+  );
   const DEFAULT_SUBJECTS = useMemo(
-    () => getActiveGroupSubjectIds(caLevel, coursePreference),
-    [caLevel, coursePreference]
+    () => getActiveGroupSubjectIds(caLevel, coursePreference, cmaFinalElective),
+    [caLevel, coursePreference, cmaFinalElective]
   );
   const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
   const STORAGE_KEY_CONFIG = getLevelScopedKey(BASE_STORAGE_KEY_CONFIG, caLevel);

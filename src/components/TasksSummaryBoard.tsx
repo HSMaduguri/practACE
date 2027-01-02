@@ -134,6 +134,8 @@ const SUBJECT_BAR_META: Record<string, { barClass: string; badgeClass: string; t
   CMAFinalCFR: { barClass: 'bg-indigo-500', badgeClass: 'bg-indigo-500/15 border-indigo-500/35 text-indigo-300', textClass: 'text-indigo-400' },
   CMAFinalIDT: { barClass: 'bg-cyan-500', badgeClass: 'bg-cyan-500/15 border-cyan-500/35 text-cyan-300', textClass: 'text-cyan-400' },
   CMAFinalSPBV: { barClass: 'bg-teal-500', badgeClass: 'bg-teal-500/15 border-teal-500/35 text-teal-300', textClass: 'text-teal-400' },
+  CMAFinalRMBI: { barClass: 'bg-sky-500', badgeClass: 'bg-sky-500/15 border-sky-500/35 text-sky-300', textClass: 'text-sky-400' },
+  CMAFinalES: { barClass: 'bg-rose-500', badgeClass: 'bg-rose-500/15 border-rose-500/35 text-rose-300', textClass: 'text-rose-400' },
 };
 
 function resolveNormalizedTaskDate(t: TaskItem, fallbackDateStr: string): string {

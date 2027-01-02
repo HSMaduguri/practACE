@@ -22,7 +22,8 @@ import {
   CA_CURRICULUM_LEVELS,
   getSelectedCALevel,
   getLevelForSubject,
-  useCALevel
+  useCALevel,
+  useCMAFinalElective
 } from '../data/curriculumLevels';
 import {
   getLevelSubjectIds,
@@ -141,10 +142,14 @@ interface RevisionPlannerProps {
 export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectChangeProp, onGoToClock, onGoToTasks }: RevisionPlannerProps = {}) {
   const caLevel = useCALevel();
   const coursePreference = useCoursePreference(caLevel);
-  const levelSubjects = useMemo(() => getLevelSubjectIds(caLevel, true), [caLevel]);
+  const cmaFinalElective = useCMAFinalElective();
+  const levelSubjects = useMemo(
+    () => getLevelSubjectIds(caLevel, true, cmaFinalElective),
+    [caLevel, cmaFinalElective]
+  );
   const activeGroupSubjects = useMemo(
-    () => getActiveGroupSubjectIds(caLevel, coursePreference),
-    [caLevel, coursePreference]
+    () => getActiveGroupSubjectIds(caLevel, coursePreference, cmaFinalElective),
+    [caLevel, coursePreference, cmaFinalElective]
   );
   const levelShortName = CA_CURRICULUM_LEVELS[caLevel]?.shortName || 'CA Final';
   const activeGroupLabel = CA_CURRICULUM_LEVELS[caLevel]?.hasGroups
@@ -420,6 +425,8 @@ export default function RevisionPlanner({ activeSubjectIdProp, onActiveSubjectCh
     CMAFinalCFR: 115,
     CMAFinalIDT: 100,
     CMAFinalSPBV: 95,
+    CMAFinalRMBI: 95,
+    CMAFinalES: 95,
   };
 
   // Report modals & Subject Hourly Targets state

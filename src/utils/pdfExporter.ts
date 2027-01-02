@@ -48,6 +48,8 @@ export const exportToPdfEngine = (filenamePart: string, bodyContentHtml: string)
       { id: 'CMAFinalCFR', prefixes: ['CMAFINALCFR'], name: SUBJECT_NAMES.CMAFinalCFR },
       { id: 'CMAFinalIDT', prefixes: ['CMAFINALIDT'], name: SUBJECT_NAMES.CMAFinalIDT },
       { id: 'CMAFinalSPBV', prefixes: ['CMAFINALSPBV'], name: SUBJECT_NAMES.CMAFinalSPBV },
+      { id: 'CMAFinalRMBI', prefixes: ['CMAFINALRMBI'], name: SUBJECT_NAMES.CMAFinalRMBI },
+      { id: 'CMAFinalES', prefixes: ['CMAFINALES'], name: SUBJECT_NAMES.CMAFinalES },
       // CA Intermediate & Foundation & Final
       { id: 'AdvAcc', prefixes: ['ADVACC'], name: SUBJECT_NAMES.AdvAcc },
       { id: 'CorpLaw', prefixes: ['CORPLAW'], name: SUBJECT_NAMES.CorpLaw },

@@ -38,7 +38,8 @@ service cloud.firestore {
         sub == 'CMAInterLaw' || sub == 'CMAInterFA' || sub == 'CMAInterTax' || sub == 'CMAInterCost' ||
         sub == 'CMAInterOMSM' || sub == 'CMAInterCAA' || sub == 'CMAInterFMDA' || sub == 'CMAInterMA' ||
         sub == 'CMAFinalLaw' || sub == 'CMAFinalSFM' || sub == 'CMAFinalDT' || sub == 'CMAFinalSCM' ||
-        sub == 'CMAFinalCMA' || sub == 'CMAFinalCFR' || sub == 'CMAFinalIDT' || sub == 'CMAFinalSPBV'
+        sub == 'CMAFinalCMA' || sub == 'CMAFinalCFR' || sub == 'CMAFinalIDT' || sub == 'CMAFinalSPBV' ||
+        sub == 'CMAFinalRMBI' || sub == 'CMAFinalES'
       );
     }
 
@@ -141,7 +142,8 @@ service cloud.firestore {
         && (!('time_budget_mode' in data) || (data.time_budget_mode is string && data.time_budget_mode.size() <= 32))
         && (!('course' in data) || (data.course is string && (data.course == 'CA' || data.course == 'CMA')))
         && (!('courseLevelSelected' in data) || data.courseLevelSelected is bool)
-        && (!('caLevel' in data) || isValidCALevel(data.caLevel));
+        && (!('caLevel' in data) || isValidCALevel(data.caLevel))
+        && (!('cmaFinalElective' in data) || (data.cmaFinalElective is string && (data.cmaFinalElective == '20A' || data.cmaFinalElective == '20B' || data.cmaFinalElective == '20C')));
     }
 
     function isValidTaskList(data) {

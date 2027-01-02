@@ -42,7 +42,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { SubjectId, PracticeAttempt, BookmarkedSection, FocusSession, getSubjectShortLabel } from '../types';
-import { CALevel, CA_CURRICULUM_LEVELS, useCALevel } from '../data/curriculumLevels';
+import { CALevel, CA_CURRICULUM_LEVELS, useCALevel, useCMAFinalElective } from '../data/curriculumLevels';
 import {
   getLevelScopedKey,
   getActiveGroupSubjectIds,
@@ -620,10 +620,11 @@ export default function Dashboard({
 }: DashboardProps) {
   const caLevel = useCALevel();
   const coursePreference = useCoursePreference(caLevel);
+  const cmaFinalElective = useCMAFinalElective();
   const levelConfig = CA_CURRICULUM_LEVELS[caLevel];
   const levelSubjectIds = useMemo(
-    () => getActiveGroupSubjectIds(caLevel, coursePreference),
-    [caLevel, coursePreference]
+    () => getActiveGroupSubjectIds(caLevel, coursePreference, cmaFinalElective),
+    [caLevel, coursePreference, cmaFinalElective]
   );
   const levelSubjectSet = useMemo(() => new Set<string>(levelSubjectIds), [levelSubjectIds]);
   const levelShortName = levelConfig?.shortName || 'CA Final';
@@ -771,6 +772,8 @@ export default function Dashboard({
     CMAFinalCFR: 115,
     CMAFinalIDT: 100,
     CMAFinalSPBV: 95,
+    CMAFinalRMBI: 95,
+    CMAFinalES: 95,
   }), []);
 
   const [subjectHourlyTargets, setSubjectHourlyTargets] = useState<Record<SubjectId, number>>(() => {
@@ -1511,6 +1514,8 @@ export default function Dashboard({
       CMAFinalCFR: { minutes: 0, sessionsCount: 0 },
       CMAFinalIDT: { minutes: 0, sessionsCount: 0 },
       CMAFinalSPBV: { minutes: 0, sessionsCount: 0 },
+      CMAFinalRMBI: { minutes: 0, sessionsCount: 0 },
+      CMAFinalES: { minutes: 0, sessionsCount: 0 },
     };
 
     const countedSessionIds = new Set<string>();
@@ -1598,6 +1603,8 @@ export default function Dashboard({
       CMAFinalCFR: "#00D2FF",
       CMAFinalIDT: "#EC4899",
       CMAFinalSPBV: "#FFD166",
+      CMAFinalRMBI: "#38BDF8",
+      CMAFinalES: "#F43F5E",
     };
 
     const subjectsOrder: SubjectId[] = levelSubjectIds;
@@ -1842,6 +1849,8 @@ export default function Dashboard({
       CMAFinalCFR: "#a78bfa",
       CMAFinalIDT: "#f472b6",
       CMAFinalSPBV: "#facc15",
+      CMAFinalRMBI: "#38bdf8",
+      CMAFinalES: "#fb7185",
     };
 
     targetSubjects.forEach(subId => {
@@ -1957,6 +1966,8 @@ export default function Dashboard({
       CMAFinalCFR: "#a78bfa",
       CMAFinalIDT: "#f472b6",
       CMAFinalSPBV: "#facc15",
+      CMAFinalRMBI: "#38bdf8",
+      CMAFinalES: "#fb7185",
     };
 
     return subjects.map(subId => {
@@ -3728,12 +3739,13 @@ interface PlannerCheckpoint {
 export function SyllabusRoadmap({ examDate, darkMode }: SyllabusRoadmapProps) {
   const caLevel = useCALevel();
   const coursePreference = useCoursePreference(caLevel);
+  const cmaFinalElective = useCMAFinalElective();
   const levelConfig = CA_CURRICULUM_LEVELS[caLevel];
   const levelShortName = levelConfig?.shortName || 'CA Final';
   const activeGroupLabel = levelConfig?.hasGroups ? getShortGroupLabelForLevel(coursePreference, caLevel) : '';
   const activeGroupSpecs = useMemo(
-    () => getActiveGroupSubjectSpecs(caLevel, coursePreference),
-    [caLevel, coursePreference]
+    () => getActiveGroupSubjectSpecs(caLevel, coursePreference, cmaFinalElective),
+    [caLevel, coursePreference, cmaFinalElective]
   );
   const levelSubjectSet = useMemo(
     () => new Set<string>(activeGroupSpecs.map((s) => s.id)),

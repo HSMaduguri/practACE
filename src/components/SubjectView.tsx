@@ -31,10 +31,11 @@ import {
 import { isSubjectLockedAfterFinalExam } from '../utils/taskCompletionSync';
 import { StudyVaultTabId } from './StudyVaultInterconnectBar';
 import {
-  CA_CURRICULUM_LEVELS,
+  getLevelConfig,
   getDefaultSubjectForLevel,
   setSelectedCALevel,
   useCALevel,
+  useCMAFinalElective,
 } from '../data/curriculumLevels';
 import {
   getShortGroupLabelForLevel,
@@ -79,8 +80,9 @@ export default function SubjectView({
   setHubQuickReviewActive: propSetQuickReviewActive,
 }: SubjectViewProps) {
   const caLevel = useCALevel();
+  const cmaFinalElective = useCMAFinalElective();
   const isKnowledgeHubLocked = caLevel !== 'final';
-  const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
+  const levelInfo = getLevelConfig(caLevel, true, cmaFinalElective);
   const coursePreference = useCoursePreference(caLevel);
   const [internalActiveTab, setInternalActiveTab] = useState<SubjectViewTab>('blueprint');
   const activeTab = propActiveTab !== undefined ? propActiveTab : internalActiveTab;

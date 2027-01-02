@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { Component, useState, useEffect, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import Header from './components/Header';
 import BrandMark from './components/BrandMark';
@@ -20,19 +20,124 @@ import { StudyVaultTabId } from './components/StudyVaultInterconnectBar';
 import FinalExamDatesModal, { loadStoredSubjectExamDates, addDaysToDateStr } from './components/FinalExamDatesModal';
 import { AttractiveDatePicker } from './components/AttractiveDateTimePickers';
 
-const Dashboard = lazy(() => import('./components/Dashboard'));
-const SubjectView = lazy(() => import('./components/SubjectView'));
-const TasksPlanner = lazy(() => import('./components/TasksPlanner'));
-const RevisionPlanner = lazy(() => import('./components/RevisionPlanner'));
-const PastPapersView = lazy(() => import('./components/PastPapersView'));
-const PracticeArenaView = lazy(() => import('./components/PracticeArenaView'));
-const RevisionReferencesView = lazy(() => import('./components/RevisionReferencesView'));
-const UniversalSearch = lazy(() => import('./components/UniversalSearch'));
-const ProfileView = lazy(() => import('./components/ProfileView'));
-const HomeView = lazy(() => import('./components/HomeView'));
-const StudyPeersView = lazy(() => import('./components/StudyPeersView'));
-const MentalWellbeingView = lazy(() => import('./components/MentalWellbeingView'));
-const DigitalPomodora = lazy(() => import('./components/DigitalPomodora'));
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  importer: () => Promise<{ default: T }>,
+  moduleName: string
+): React.LazyExoticComponent<T> {
+  return lazy(async () => {
+    const maxAttempts = 3;
+    let lastError: unknown;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const mod = await importer();
+        try {
+          window.sessionStorage.removeItem(`practace_chunk_retry_${moduleName}`);
+        } catch {}
+        return mod;
+      } catch (err) {
+        lastError = err;
+        if (attempt < maxAttempts - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 350 * (attempt + 1)));
+        }
+      }
+    }
+    try {
+      const retryKey = `practace_chunk_retry_${moduleName}`;
+      if (!window.sessionStorage.getItem(retryKey)) {
+        window.sessionStorage.setItem(retryKey, '1');
+        window.location.reload();
+        return await new Promise<{ default: T }>(() => {});
+      }
+    } catch {}
+    throw lastError;
+  });
+}
+
+const Dashboard = lazyWithRetry(() => import('./components/Dashboard'), 'Dashboard');
+const SubjectView = lazyWithRetry(() => import('./components/SubjectView'), 'SubjectView');
+const TasksPlanner = lazyWithRetry(() => import('./components/TasksPlanner'), 'TasksPlanner');
+const RevisionPlanner = lazyWithRetry(() => import('./components/RevisionPlanner'), 'RevisionPlanner');
+const PastPapersView = lazyWithRetry(() => import('./components/PastPapersView'), 'PastPapersView');
+const PracticeArenaView = lazyWithRetry(() => import('./components/PracticeArenaView'), 'PracticeArenaView');
+const RevisionReferencesView = lazyWithRetry(() => import('./components/RevisionReferencesView'), 'RevisionReferencesView');
+const UniversalSearch = lazyWithRetry(() => import('./components/UniversalSearch'), 'UniversalSearch');
+const ProfileView = lazyWithRetry(() => import('./components/ProfileView'), 'ProfileView');
+const HomeView = lazyWithRetry(() => import('./components/HomeView'), 'HomeView');
+const StudyPeersView = lazyWithRetry(() => import('./components/StudyPeersView'), 'StudyPeersView');
+const MentalWellbeingView = lazyWithRetry(() => import('./components/MentalWellbeingView'), 'MentalWellbeingView');
+const DigitalPomodora = lazyWithRetry(() => import('./components/DigitalPomodora'), 'DigitalPomodora');
+
+interface RouteErrorBoundaryProps {
+  resetKey: string;
+  children: React.ReactNode;
+}
+
+interface RouteErrorBoundaryState {
+  hasError: boolean;
+  errorMessage: string;
+}
+
+class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, RouteErrorBoundaryState> {
+  declare props: Readonly<RouteErrorBoundaryProps>;
+  declare setState: (
+    state:
+      | RouteErrorBoundaryState
+      | Partial<RouteErrorBoundaryState>
+      | ((prevState: Readonly<RouteErrorBoundaryState>) => RouteErrorBoundaryState | Partial<RouteErrorBoundaryState>)
+  ) => void;
+
+  state: RouteErrorBoundaryState = {
+    hasError: false,
+    errorMessage: '',
+  };
+
+  static getDerivedStateFromError(error: Error): RouteErrorBoundaryState {
+    return {
+      hasError: true,
+      errorMessage: error?.message || 'Unable to load this section right now.',
+    };
+  }
+
+  componentDidUpdate(prevProps: RouteErrorBoundaryProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, errorMessage: '' });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="w-full max-w-xl mx-auto px-4 py-14 text-center">
+          <div className="rounded-2xl bg-[#102136] border border-[#C9A84C]/35 p-6 space-y-4 shadow-xl">
+            <h2 className="text-base font-extrabold text-white">
+              This section couldn&apos;t load
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300">
+              A temporary network or refresh interruption prevented the view from loading.
+            </p>
+            <div className="flex items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => this.setState({ hasError: false, errorMessage: '' })}
+                className="px-4 py-2 rounded-xl bg-[#C9A84C] hover:bg-[#d8ba66] text-[#0D1B2A] text-xs font-extrabold cursor-pointer transition-colors"
+              >
+                Try again
+              </button>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-4 py-2 rounded-xl bg-[#0D1B2A] hover:bg-white/10 border border-white/15 text-slate-200 text-xs font-bold cursor-pointer transition-colors"
+              >
+                Reload page
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const RouteViewFallback: React.FC = () => (
   <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-4 animate-pulse" aria-label="Loading view">
@@ -98,6 +203,27 @@ import {
 import StudyPictureInPicture from './components/StudyPictureInPicture';
 import { RestSelectionModal } from './components/RestSelectionModal';
 import { PowerNapAlarmModal } from './components/PowerNapAlarmModal';
+import { StudyBoardProvider } from './components/studyBoard/StudyBoardProvider';
+import { StudyBoardHeaderButton } from './components/studyBoard/StudyBoardHeaderButton';
+import { GlobalExpandableSearch } from './components/GlobalExpandableSearch';
+import {
+  MotionArrowUpIcon,
+  MotionCalendarIcon,
+  MotionChevronDownIcon,
+  MotionClockIcon,
+  MotionDashboardIcon,
+  MotionHeartIcon,
+  MotionHomeIcon,
+  MotionLibraryIcon,
+  MotionLogOutIcon,
+  MotionMailIcon,
+  MotionMenuIcon,
+  MotionPlannerIcon,
+  MotionSearchIcon,
+  MotionSunMoonIcon,
+  MotionUserIcon,
+  MotionUsersIcon,
+} from './components/MotionSystemIcons';
 import { GlobalSmartBreakController } from './components/GlobalSmartBreakController';
 import { ModalPortal } from './components/ModalPortal';
 import { ConfettiOverlay, triggerFinalRevisionConfetti } from './components/ConfettiOverlay';
@@ -110,7 +236,7 @@ import {
   clearExamAttemptSchedule
 } from './utils/taskCompletionSync';
 import { resolveActiveExamSchedule, syncLmrAutoTriggerForActiveWindow } from './components/LmrSprintBoard';
-import { CALevel, CourseStream, CA_CURRICULUM_LEVELS, LEVEL_STORAGE_KEY, getSelectedCALevel, setSelectedCALevel, getLevelSubjectIds, getDefaultSubjectForLevel, isValidCALevelValue, isFoundationLevel, hasExplicitCourseLevelSelection, setCourseLevelConfirmed, clearCourseLevelSelection, useHasCourseLevelSelected } from './data/curriculumLevels';
+import { CALevel, CourseStream, CMAFinalElective, CA_CURRICULUM_LEVELS, LEVEL_STORAGE_KEY, getSelectedCALevel, setSelectedCALevel, getLevelSubjectIds, getDefaultSubjectForLevel, isValidCALevelValue, isFoundationLevel, hasExplicitCourseLevelSelection, setCourseLevelConfirmed, clearCourseLevelSelection, useHasCourseLevelSelected, isValidCMAFinalElective, normalizeCMAFinalElective, getSelectedCMAFinalElective, setSelectedCMAFinalElective, getElectiveForCMAFinalSubjectId, getSelectedCMAFinalPaper20SubjectId } from './data/curriculumLevels';
 import { ALL_CA_LEVELS, getLevelScopedKey, getFirestoreSubcollectionName, getLevelFirestoreDocId, getUserDocExamDateField, getUserDocDailyGoalField, getAttemptsForLevel, getSelectedCoursePreference, setSelectedCoursePreference, getShortGroupLabelForLevel, normalizeCoursePreferenceForLevel, switchWorkspaceCALevel } from './utils/levelStorage';
 import { hydrateAllUserDataFromFirestore, migrateAllLevelsLocalDataToFirestore, registerAutoCloudSyncListeners, syncAllUserDataToFirestore } from './utils/userDataCloudSync';
 import { playPowerNapAlarm, stopPowerNapAlarm, testPowerNapAlarmSound } from './utils/audioAlarm';
@@ -686,13 +812,28 @@ export default function App() {
         : getSelectedCoursePreference(activeLvl);
       setCoursePreference(nextPref);
     };
+    const handleCmaElectiveUpdate = (e: any) => {
+      const nextElective = e?.detail?.elective
+        ? normalizeCMAFinalElective(e.detail.elective)
+        : getSelectedCMAFinalElective();
+      const nextPaper20Subject = getSelectedCMAFinalPaper20SubjectId(nextElective);
+      const swapIfOldPaper20 = (prev: SubjectId | null): SubjectId | null =>
+        prev && getElectiveForCMAFinalSubjectId(prev) ? nextPaper20Subject : prev;
+      setSelectedSubjectId(swapIfOldPaper20);
+      setSelectedRevisionReferenceSubjectId(swapIfOldPaper20);
+      setSelectedPracticeSubjectId(swapIfOldPaper20);
+      setSelectedPastPaperSubjectId(swapIfOldPaper20);
+      setMilestoneSyncTick(t => t + 1);
+    };
     window.addEventListener('practca_level_changed', handleLevelChange);
     window.addEventListener('practca_ca_level_changed', handleLevelChange);
     window.addEventListener('practca_course_preference_updated', handleCoursePrefUpdate);
+    window.addEventListener('practca_cma_elective_updated', handleCmaElectiveUpdate);
     return () => {
       window.removeEventListener('practca_level_changed', handleLevelChange);
       window.removeEventListener('practca_ca_level_changed', handleLevelChange);
       window.removeEventListener('practca_course_preference_updated', handleCoursePrefUpdate);
+      window.removeEventListener('practca_cma_elective_updated', handleCmaElectiveUpdate);
     };
   }, []);
 
@@ -1885,6 +2026,8 @@ export default function App() {
 
   // Universal Search and deep linking Subject Active Tab active states
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+  const [globalSearchDraft, setGlobalSearchDraft] = useState<string>('');
+  const [hoveredShellIcon, setHoveredShellIcon] = useState<string | null>(null);
   const [subjectActiveTab, setSubjectActiveTab] = useState<'blueprint' | 'references' | 'sections' | 'limits' | 'formulas' | 'standards' | 'quick_review'>('blueprint');
   const [practiceInitialTab, setPracticeInitialTab] = useState<'quiz' | 'theory' | 'flashcards'>('quiz');
   const mainScrollRef = React.useRef<HTMLElement | null>(null);
@@ -2214,6 +2357,11 @@ export default function App() {
                 setSelectedCoursePreference(normalizedCloudPref, resolvedCloudLevel);
               }
             } catch {}
+          }
+          if (data.cmaFinalElective && isValidCMAFinalElective(data.cmaFinalElective)) {
+            if (getSelectedCMAFinalElective() !== data.cmaFinalElective) {
+              setSelectedCMAFinalElective(data.cmaFinalElective);
+            }
           }
           // Synchronize target exam date and focus goal for active CA level
           const examField = getUserDocExamDateField(caLevel);
@@ -3709,6 +3857,9 @@ export default function App() {
           const resolvedPref = normalizeCoursePreferenceForLevel(existingData.coursePreference, existingData.caLevel);
           setCoursePreference(resolvedPref);
           setSelectedCoursePreference(resolvedPref, existingData.caLevel);
+          if (isValidCMAFinalElective(existingData.cmaFinalElective)) {
+            setSelectedCMAFinalElective(existingData.cmaFinalElective);
+          }
           try {
             localStorage.setItem(GUEST_COURSE_LEVEL_CONFIRMED_KEY, 'true');
           } catch {}
@@ -3822,6 +3973,9 @@ export default function App() {
         setSelectedCALevel(resolvedLevel);
         setCoursePreference(resolvedPref);
         setSelectedCoursePreference(resolvedPref, resolvedLevel);
+        if (existingData && isValidCMAFinalElective(existingData.cmaFinalElective)) {
+          setSelectedCMAFinalElective(existingData.cmaFinalElective);
+        }
         try {
           localStorage.setItem(GUEST_COURSE_LEVEL_CONFIRMED_KEY, 'true');
         } catch {}
@@ -3924,6 +4078,9 @@ export default function App() {
           const resolvedPref = normalizeCoursePreferenceForLevel(existingData.coursePreference, existingData.caLevel);
           setCoursePreference(resolvedPref);
           setSelectedCoursePreference(resolvedPref, existingData.caLevel);
+          if (isValidCMAFinalElective(existingData.cmaFinalElective)) {
+            setSelectedCMAFinalElective(existingData.cmaFinalElective);
+          }
           try {
             localStorage.setItem(GUEST_COURSE_LEVEL_CONFIRMED_KEY, 'true');
           } catch {}
@@ -4053,6 +4210,7 @@ export default function App() {
     course: CourseStream;
     level: CALevel;
     coursePreference: string;
+    cmaFinalElective?: CMAFinalElective;
   }) => {
     setIsSavingOnboarding(true);
     try {
@@ -4060,6 +4218,10 @@ export default function App() {
       setCaLevel(selection.level);
       const normalizedPref = setSelectedCoursePreference(selection.coursePreference, selection.level);
       setCoursePreference(normalizedPref);
+      const resolvedElective =
+        selection.level === 'cma_final'
+          ? setSelectedCMAFinalElective(selection.cmaFinalElective ?? getSelectedCMAFinalElective())
+          : undefined;
       awaitingAuthOnboardingRef.current = false;
       try {
         localStorage.setItem(GUEST_COURSE_LEVEL_CONFIRMED_KEY, 'true');
@@ -4078,6 +4240,7 @@ export default function App() {
           course: selection.course,
           caLevel: selection.level,
           coursePreference: normalizedPref,
+          ...(resolvedElective ? { cmaFinalElective: resolvedElective } : {}),
           courseLevelSelected: true,
         };
         try {
@@ -4087,6 +4250,7 @@ export default function App() {
               course: selection.course,
               caLevel: selection.level,
               coursePreference: normalizedPref,
+              ...(resolvedElective ? { cmaFinalElective: resolvedElective } : {}),
               courseLevelSelected: true,
               updatedAt: new Date().toISOString(),
             },
@@ -4234,7 +4398,13 @@ export default function App() {
     );
   }
 
+  const signedInStudyBoardUid =
+    currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user'
+      ? currentUser.uid
+      : null;
+
   return (
+    <StudyBoardProvider signedInUserId={signedInStudyBoardUid}>
     <div 
       id="app-container" 
       className="flex app-shell-dvh w-full max-w-full transition-colors duration-300 bg-cav-bg text-cav-text font-sans overflow-hidden"
@@ -4269,6 +4439,8 @@ export default function App() {
               <div className="px-3.5 py-4 border-b border-cav-border flex items-center justify-between gap-2.5 relative z-10 bg-[#051424]/70">
                 <button
                   type="button"
+                  onMouseEnter={() => setHoveredShellIcon('nav-home')}
+                  onMouseLeave={() => setHoveredShellIcon(null)}
                   onClick={() => {
                     setView('home');
                     setIsNavOverlayOpen(false);
@@ -4277,7 +4449,10 @@ export default function App() {
                   title="Return to Executive Home & Overview"
                 >
                   <span className="h-8 w-8 rounded-lg bg-amber-400/25 border border-amber-300/60 flex items-center justify-center shrink-0">
-                    <Home className="h-4.5 w-4.5 text-amber-200 shrink-0" />
+                    <MotionHomeIcon
+                      hovered={hoveredShellIcon === 'nav-home'}
+                      className="h-4.5 w-4.5 text-amber-200 shrink-0"
+                    />
                   </span>
                   <span className="font-display text-[14px] font-black tracking-tight text-white block leading-tight truncate">
                     Executive Home
@@ -4296,9 +4471,11 @@ export default function App() {
 
               {/* Navigation Links — Clean Flat Order, No Subtitles */}
               <nav className="flex-1 overflow-y-auto px-3 py-3.5 space-y-2 scrollbar-none">
-                {/* 1. Dashboard */}
+                {/* Dashboard */}
                 <button
                   type="button"
+                  onMouseEnter={() => setHoveredShellIcon('nav-dashboard')}
+                  onMouseLeave={() => setHoveredShellIcon(null)}
                   onClick={() => {
                     setView('dashboard');
                     setIsNavOverlayOpen(false);
@@ -4311,16 +4488,22 @@ export default function App() {
                   title="Dashboard"
                 >
                   <span className="h-7 w-7 rounded-lg bg-sky-500/25 border border-sky-300/55 flex items-center justify-center shrink-0 shadow-xs">
-                    <BarChart3 className="h-4 w-4 text-sky-200 shrink-0" />
+                    <MotionDashboardIcon
+                      active={currentView === 'dashboard'}
+                      hovered={hoveredShellIcon === 'nav-dashboard'}
+                      className="h-4 w-4 text-sky-200 shrink-0"
+                    />
                   </span>
                   <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
-                    1. Dashboard
+                    Dashboard
                   </span>
                 </button>
 
-                {/* 2. Study Planner */}
+                {/* Study Planner */}
                 <button
                   type="button"
+                  onMouseEnter={() => setHoveredShellIcon('nav-tasks')}
+                  onMouseLeave={() => setHoveredShellIcon(null)}
                   onClick={() => {
                     setView('tasks');
                     setIsNavOverlayOpen(false);
@@ -4333,17 +4516,23 @@ export default function App() {
                   title="Study Planner"
                 >
                   <span className="h-7 w-7 rounded-lg bg-emerald-500/25 border border-emerald-300/55 flex items-center justify-center shrink-0 shadow-xs">
-                    <ListTodo className="h-4 w-4 text-emerald-200 shrink-0" />
+                    <MotionPlannerIcon
+                      active={currentView === 'tasks'}
+                      hovered={hoveredShellIcon === 'nav-tasks'}
+                      className="h-4 w-4 text-emerald-200 shrink-0"
+                    />
                   </span>
                   <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
-                    2. Study Planner
+                    Study Planner
                   </span>
                 </button>
 
-                {/* 3. Study Desk */}
+                {/* Study Desk */}
                 <button
                   type="button"
                   id="nav-pomodora-button"
+                  onMouseEnter={() => setHoveredShellIcon('nav-pomodora')}
+                  onMouseLeave={() => setHoveredShellIcon(null)}
                   onClick={() => {
                     setView('pomodora');
                     setIsNavOverlayOpen(false);
@@ -4356,16 +4545,22 @@ export default function App() {
                   title="Study Desk"
                 >
                   <span className="h-7 w-7 rounded-lg bg-amber-500/25 border border-amber-300/55 flex items-center justify-center shrink-0 shadow-xs">
-                    <Clock className="h-4 w-4 text-amber-200 shrink-0" />
+                    <MotionClockIcon
+                      active={currentView === 'pomodora'}
+                      hovered={hoveredShellIcon === 'nav-pomodora'}
+                      className="h-4 w-4 text-amber-200 shrink-0"
+                    />
                   </span>
                   <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
-                    3. Study Desk
+                    Study Desk
                   </span>
                 </button>
 
-                {/* 4. Study Reports */}
+                {/* Study Reports */}
                 <button
                   type="button"
+                  onMouseEnter={() => setHoveredShellIcon('nav-revision')}
+                  onMouseLeave={() => setHoveredShellIcon(null)}
                   onClick={() => {
                     setView('revision');
                     setIsNavOverlayOpen(false);
@@ -4378,10 +4573,14 @@ export default function App() {
                   title="Study Reports"
                 >
                   <span className="h-7 w-7 rounded-lg bg-cyan-500/25 border border-cyan-300/55 flex items-center justify-center shrink-0 shadow-xs">
-                    <Calendar className="h-4 w-4 text-cyan-200 shrink-0" />
+                    <MotionCalendarIcon
+                      active={currentView === 'revision'}
+                      hovered={hoveredShellIcon === 'nav-revision'}
+                      className="h-4 w-4 text-cyan-200 shrink-0"
+                    />
                   </span>
                   <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
-                    4. Study Reports
+                    Study Reports
                   </span>
                 </button>
 
@@ -4391,6 +4590,8 @@ export default function App() {
                 <button
                   type="button"
                   id="nav-practace-library-button"
+                  onMouseEnter={() => setHoveredShellIcon('nav-library')}
+                  onMouseLeave={() => setHoveredShellIcon(null)}
                   onClick={() => {
                     setView(lastLibraryPillar);
                     setIsNavOverlayOpen(false);
@@ -4407,7 +4608,16 @@ export default function App() {
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="h-7 w-7 rounded-lg bg-amber-400/30 border border-amber-300/60 flex items-center justify-center shrink-0 shadow-xs">
-                      <Library className="h-4 w-4 text-amber-200 shrink-0" />
+                      <MotionLibraryIcon
+                        active={
+                          currentView === 'subjects' ||
+                          currentView === 'references' ||
+                          currentView === 'practice' ||
+                          currentView === 'pastpapers'
+                        }
+                        hovered={hoveredShellIcon === 'nav-library'}
+                        className="h-4 w-4 text-amber-200 shrink-0"
+                      />
                     </span>
                     <span className="font-display text-[14px] font-black tracking-tight truncate">
                       practACE Library
@@ -4418,6 +4628,8 @@ export default function App() {
                 {/* Peer Lounge */}
                 <button
                   type="button"
+                  onMouseEnter={() => setHoveredShellIcon('nav-peers')}
+                  onMouseLeave={() => setHoveredShellIcon(null)}
                   onClick={() => {
                     setView('peers');
                     setIsNavOverlayOpen(false);
@@ -4431,7 +4643,11 @@ export default function App() {
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="relative shrink-0 h-7 w-7 rounded-lg bg-indigo-500/25 border border-indigo-300/55 flex items-center justify-center shadow-xs">
-                      <Users className="h-4 w-4 text-indigo-200" />
+                      <MotionUsersIcon
+                        active={currentView === 'peers'}
+                        hovered={hoveredShellIcon === 'nav-peers'}
+                        className="h-4 w-4 text-indigo-200"
+                      />
                     </div>
                     <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
                       Peer Lounge
@@ -4448,6 +4664,8 @@ export default function App() {
                 <button
                   type="button"
                   id="nav-wellbeing-button"
+                  onMouseEnter={() => setHoveredShellIcon('nav-wellbeing')}
+                  onMouseLeave={() => setHoveredShellIcon(null)}
                   onClick={() => {
                     setView('wellbeing');
                     setIsNavOverlayOpen(false);
@@ -4461,7 +4679,11 @@ export default function App() {
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="h-7 w-7 rounded-lg bg-rose-500/25 border border-rose-300/55 flex items-center justify-center shrink-0 shadow-xs">
-                      <Heart className="h-4 w-4 text-rose-200 shrink-0" />
+                      <MotionHeartIcon
+                        active={currentView === 'wellbeing'}
+                        hovered={hoveredShellIcon === 'nav-wellbeing'}
+                        className="h-4 w-4 text-rose-200 shrink-0"
+                      />
                     </span>
                     <span className="font-display text-[14px] font-black tracking-tight text-white truncate">
                       Mind Space
@@ -4499,6 +4721,8 @@ export default function App() {
                     <button
                       type="button"
                       disabled={isSigningOut}
+                      onMouseEnter={() => setHoveredShellIcon('sidebar-logout')}
+                      onMouseLeave={() => setHoveredShellIcon(null)}
                       onClick={() => {
                         setIsNavOverlayOpen(false);
                         void handleSignOut();
@@ -4507,7 +4731,10 @@ export default function App() {
                       title="Sign Out"
                       aria-label="Sign Out"
                     >
-                      <LogOut className="h-4 w-4 text-rose-400" />
+                      <MotionLogOutIcon
+                        hovered={hoveredShellIcon === 'sidebar-logout'}
+                        className="h-4 w-4 text-rose-400"
+                      />
                     </button>
                   </div>
                 ) : (
@@ -4524,6 +4751,8 @@ export default function App() {
                     </div>
                     <button
                       type="button"
+                      onMouseEnter={() => setHoveredShellIcon('sidebar-mail')}
+                      onMouseLeave={() => setHoveredShellIcon(null)}
                       onClick={() => {
                         setIsNavOverlayOpen(false);
                         handleSignIn();
@@ -4531,7 +4760,10 @@ export default function App() {
                       className="py-3 px-3 text-[13px] bg-cav-accent text-slate-950 hover:bg-cav-accent/90 rounded-xl font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-cav-accent/20 transition cursor-pointer w-full"
                       title="Sign In with Email"
                     >
-                      <Mail className="h-[18px] w-[18px] shrink-0" />
+                      <MotionMailIcon
+                        hovered={hoveredShellIcon === 'sidebar-mail'}
+                        className="h-[18px] w-[18px] shrink-0"
+                      />
                       <span className="whitespace-nowrap overflow-hidden text-[13px] font-extrabold">
                         Sign In with Email
                       </span>
@@ -4576,10 +4808,9 @@ export default function App() {
                   align="left"
                   svgClassName="h-5 sm:h-8 md:h-9 w-auto"
                 />
-                <ChevronDown
-                  className={`h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-400 transition-transform duration-200 shrink-0 ${
-                    isNavOverlayOpen ? 'rotate-180' : ''
-                  }`}
+                <MotionChevronDownIcon
+                  rotated={isNavOverlayOpen}
+                  className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-400 shrink-0"
                 />
                 {pendingPeersCount > 0 && (
                   <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
@@ -4590,34 +4821,30 @@ export default function App() {
               </button>
             </div>
 
-            {/* Universal Search Box shifted towards the left so the Target Meter sits in the exact center */}
-            <button
-              type="button"
-              onClick={() => setIsSearchOpen(true)}
-              className="hidden md:flex items-center justify-between gap-2 h-10 lg:h-11 w-36 lg:w-52 xl:w-60 px-3 lg:px-3.5 bg-[#0d1c2d] hover:bg-[#14263b] border border-cav-accent/35 hover:border-cav-accent/70 rounded-xl text-slate-200 hover:text-white transition-all duration-200 text-xs font-medium cursor-pointer group shrink-0 shadow-xs mr-1 lg:mr-3"
-              title="Search anything (Syllabus, Sections, Rates, MCQs) — Ctrl+K / ⌘K"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <Search className="h-4 w-4 text-cav-accent group-hover:scale-110 transition duration-200 shrink-0" />
-                <span className="truncate text-slate-200 group-hover:text-white font-semibold">
-                  Search...
-                </span>
-              </div>
-              <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-bold text-cav-accent bg-[#051424] border border-cav-border rounded-md shrink-0">
-                ⌘K
-              </kbd>
-            </button>
+            {/* Compact Expanding Global Search Block (Motion layout spring expansion on click) */}
+            <GlobalExpandableSearch
+              onOpenCommandSearch={(q) => {
+                setGlobalSearchDraft(q || '');
+                setIsSearchOpen(true);
+              }}
+              className="hidden md:flex mr-1 lg:mr-3"
+            />
           </div>
 
           {/* Center Zone: Centered Target Meter (or Next Exam in Active Milestone order, or No Scheduled Exam post-cycle) */}
           <div className="hidden lg:flex items-center justify-center shrink-0">
             {!examScheduleInfo.hasScheduledExam ? (
               <button
+                onMouseEnter={() => setHoveredShellIcon('hdr-exam')}
+                onMouseLeave={() => setHoveredShellIcon(null)}
                 onClick={() => setShowExamModal(true)}
                 className="relative flex items-center gap-2.5 h-11 bg-cav-bg hover:bg-[#0d1c2d] border border-cav-border hover:border-cav-accent/40 px-4 rounded-xl transition-all duration-200 cursor-pointer select-none active:scale-[0.99] group shrink-0"
                 title="No Scheduled Exam — Click to select a next exam attempt"
               >
-                <Calendar className="h-4 w-4 text-slate-400 group-hover:text-cav-accent transition-colors shrink-0" />
+                <MotionCalendarIcon
+                  hovered={hoveredShellIcon === 'hdr-exam'}
+                  className="h-4 w-4 text-slate-400 group-hover:text-cav-accent transition-colors shrink-0"
+                />
                 <span className="text-xs font-bold text-slate-200 group-hover:text-white tracking-tight whitespace-nowrap">
                   No Scheduled Exam
                 </span>
@@ -4626,6 +4853,8 @@ export default function App() {
               <div className="relative flex items-center h-11 bg-cav-bg border border-cav-border hover:border-cav-accent/40 rounded-xl transition-all duration-200 select-none shrink-0 overflow-hidden">
                 <button
                   type="button"
+                  onMouseEnter={() => setHoveredShellIcon('hdr-next-exam')}
+                  onMouseLeave={() => setHoveredShellIcon(null)}
                   onClick={() => setShowExamModal(true)}
                   className="flex items-center gap-2.5 h-full hover:bg-[#0d1c2d] pl-4 pr-3 transition-colors cursor-pointer active:scale-[0.99] group"
                   title={`Next Exam: ${examScheduleInfo.nextExam.subjectId} (${examScheduleInfo.nextExam.formattedDate})`}
@@ -4641,7 +4870,10 @@ export default function App() {
 
                   {/* Final Exam Date from Study Planner Milestones */}
                   <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold tabular-nums text-slate-200 bg-[#0d1c2d] border border-cav-border px-2.5 py-1 rounded-lg">
-                    <Calendar className="h-3 w-3 text-cav-accent shrink-0" />
+                    <MotionCalendarIcon
+                      hovered={hoveredShellIcon === 'hdr-next-exam'}
+                      className="h-3 w-3 text-cav-accent shrink-0"
+                    />
                     <span className="text-white">{examScheduleInfo.nextExam.formattedDate}</span>
                     <span className="text-slate-500">•</span>
                     <span className="text-[10px] text-[#ffc174] font-semibold">
@@ -4713,24 +4945,38 @@ export default function App() {
           {/* Right Quick Action Bar (Right Zone) */}
           <div className="flex lg:flex-1 items-center justify-end gap-1 sm:gap-2 min-w-0 pl-0.5 sm:pl-2 lg:pl-5 shrink-0">
             {/* Mobile-only compact search button */}
-            <button
+            <motion.button
               type="button"
-              onClick={() => setIsSearchOpen(true)}
+              whileTap={{ scale: 0.94 }}
+              onMouseEnter={() => setHoveredShellIcon('hdr-search-mobile')}
+              onMouseLeave={() => setHoveredShellIcon(null)}
+              onClick={() => {
+                setGlobalSearchDraft('');
+                setIsSearchOpen(true);
+              }}
               aria-label="Search Syllabus"
-              className="flex md:hidden items-center justify-center h-9 w-9 bg-[#0d1c2d] border border-cav-accent/35 rounded-xl text-slate-200 hover:text-white transition text-xs font-semibold cursor-pointer shrink-0"
+              className="flex md:hidden items-center justify-center h-9 px-2.5 gap-1.5 bg-[#0d1c2d] border border-cav-accent/35 hover:border-cav-accent/70 rounded-xl text-slate-200 hover:text-white transition text-xs font-semibold cursor-pointer shrink-0"
               title="Search Syllabus (⌘K / Ctrl+K)"
             >
-              <Search className="h-4 w-4 text-cav-accent" />
-            </button>
+              <MotionSearchIcon
+                hovered={hoveredShellIcon === 'hdr-search-mobile'}
+                className="h-4 w-4 text-cav-accent"
+              />
+            </motion.button>
 
             {/* Mobile & Tablet compact Target / Countdown button */}
             <button
               type="button"
+              onMouseEnter={() => setHoveredShellIcon('hdr-exam-mobile')}
+              onMouseLeave={() => setHoveredShellIcon(null)}
               onClick={() => setShowExamModal(true)}
               className="flex lg:hidden items-center gap-1 h-9 sm:h-11 px-2 sm:px-3 bg-[#0d1c2d] border border-cav-border rounded-xl text-[11px] font-mono font-bold text-cav-accent shrink-0 cursor-pointer"
               title={!examScheduleInfo.hasScheduledExam ? 'No Scheduled Exam — Select Next Attempt' : 'Configure Exam Target Date'}
             >
-              <Calendar className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-cav-accent shrink-0" />
+              <MotionCalendarIcon
+                hovered={hoveredShellIcon === 'hdr-exam-mobile'}
+                className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-cav-accent shrink-0"
+              />
               <span className="text-white tabular-nums max-w-[52px] sm:max-w-[68px] truncate">
                 {!examScheduleInfo.hasScheduledExam
                   ? 'Exam'
@@ -4763,11 +5009,16 @@ export default function App() {
             {/* Real-time Peer Request alert icon (Shown only when pending requests exist) */}
             {currentUser && pendingPeersCount > 0 && (
               <button
+                onMouseEnter={() => setHoveredShellIcon('hdr-peers')}
+                onMouseLeave={() => setHoveredShellIcon(null)}
                 onClick={() => setView('peers')}
                 className="relative flex items-center justify-center h-10 sm:h-11 px-2.5 sm:px-3.5 rounded-xl border bg-rose-500/10 border-rose-500/30 text-rose-400 hover:bg-rose-500/20 shadow-[0_0_12px_rgba(239,68,68,0.2)] transition cursor-pointer group shrink-0"
                 title={`${pendingPeersCount} Pending Peer Request${pendingPeersCount === 1 ? '' : 's'} received! Click to open Peer Lounge.`}
               >
-                <Users className="h-4 w-4 text-rose-400" />
+                <MotionUsersIcon
+                  hovered={hoveredShellIcon === 'hdr-peers'}
+                  className="h-4 w-4 text-rose-400"
+                />
                 <span className="ml-1 font-mono text-[10px] font-bold text-rose-300 tabular-nums">
                   {pendingPeersCount}
                 </span>
@@ -4799,22 +5050,30 @@ export default function App() {
                 )}
               </button>
 
-              <button
+              <StudyBoardHeaderButton variant="workspace" />
+
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.93 }}
+                onMouseEnter={() => setHoveredShellIcon('hdr-theme')}
+                onMouseLeave={() => setHoveredShellIcon(null)}
                 onClick={handleToggleDarkMode}
                 aria-label={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                 className="relative flex items-center justify-center h-9 w-9 sm:h-11 sm:w-11 rounded-xl border bg-[#0d1c2d] border-cav-border hover:border-amber-400/50 hover:bg-[#14263b] text-slate-200 hover:text-amber-300 transition-all duration-200 cursor-pointer shrink-0 group"
                 title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               >
-                {darkMode ? (
-                  <Sun className="h-4 w-4 text-amber-400 transition-transform duration-200 group-hover:scale-105" />
-                ) : (
-                  <Moon className="h-4 w-4 text-amber-500 transition-transform duration-200 group-hover:scale-105" />
-                )}
-              </button>
+                <MotionSunMoonIcon
+                  darkMode={darkMode}
+                  hovered={hoveredShellIcon === 'hdr-theme'}
+                  className="h-4 w-4 text-amber-400"
+                />
+              </motion.button>
 
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.94 }}
+                onMouseEnter={() => setHoveredShellIcon('hdr-profile')}
+                onMouseLeave={() => setHoveredShellIcon(null)}
                 onClick={() => setView('profile')}
                 aria-label="Open Student Profile"
                 aria-current={currentView === 'profile' ? 'page' : undefined}
@@ -4829,26 +5088,33 @@ export default function App() {
                     : `@${getOrCreateGuestUsername()} — Not Signed In`
                 }
               >
-                <UserIcon
-                  className={`h-4 w-4 transition-transform duration-200 group-hover:scale-105 ${
+                <MotionUserIcon
+                  active={currentView === 'profile'}
+                  hovered={hoveredShellIcon === 'hdr-profile'}
+                  className={`h-4 w-4 ${
                     currentView === 'profile' ? 'text-amber-300' : 'text-amber-400'
                   }`}
                 />
                 {currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user' && (
                   <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 border-2 border-[#0a192c]" />
                 )}
-              </button>
+              </motion.button>
 
               {currentUser && !currentUser.isGuest && currentUser.uid !== 'guest_user' ? (
                 <button
                   type="button"
                   disabled={isSigningOut}
+                  onMouseEnter={() => setHoveredShellIcon('hdr-logout')}
+                  onMouseLeave={() => setHoveredShellIcon(null)}
                   onClick={() => { void handleSignOut(); }}
                   aria-label="Sign Out"
                   className="relative hidden sm:flex items-center justify-center gap-1.5 h-10 sm:h-11 px-2.5 sm:px-3 rounded-xl border bg-[#0d1c2d] border-cav-border hover:border-rose-500/45 hover:bg-rose-500/15 text-rose-300 hover:text-rose-200 transition-all duration-200 cursor-pointer shrink-0 whitespace-nowrap disabled:opacity-50"
                   title="Sign Out"
                 >
-                  <LogOut className="h-4 w-4 shrink-0" />
+                  <MotionLogOutIcon
+                    hovered={hoveredShellIcon === 'hdr-logout'}
+                    className="h-4 w-4 shrink-0"
+                  />
                   <span className="hidden xl:inline text-xs font-bold">
                     {isSigningOut ? 'Signing Out...' : 'Sign Out'}
                   </span>
@@ -4999,6 +5265,7 @@ export default function App() {
           className="flex-1 min-w-0 max-w-full overflow-y-auto overflow-x-clip bg-cav-bg transition-colors relative flex flex-col justify-between pb-20 md:pb-0"
         >
           <div className="flex-1 min-w-0 w-full max-w-full">
+          <RouteErrorBoundary resetKey={currentView}>
           <Suspense fallback={<RouteViewFallback />}>
           {currentView === 'home' ? (
             <div key="view-home" className="w-full max-w-full overflow-x-clip">
@@ -5447,6 +5714,7 @@ export default function App() {
           </div>
           )}
           </Suspense>
+          </RouteErrorBoundary>
           </div>
 
           <div className="w-full">
@@ -5470,13 +5738,18 @@ export default function App() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 12, scale: 0.9 }}
                 transition={{ duration: 0.2 }}
+                onMouseEnter={() => setHoveredShellIcon('scroll-top')}
+                onMouseLeave={() => setHoveredShellIcon(null)}
                 onClick={() => {
                   mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 className="mobile-scroll-top-btn fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-3 sm:right-4 md:right-6 z-40 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0d1c2d]/95 hover:bg-[#16293f] border border-cav-accent/40 hover:border-cav-accent text-cav-accent hover:text-white shadow-xl backdrop-blur-md text-[11px] font-mono font-extrabold uppercase tracking-wider cursor-pointer transition-colors print:hidden"
                 title="Scroll back to top"
               >
-                <ArrowUp className="h-3.5 w-3.5" />
+                <MotionArrowUpIcon
+                  hovered={hoveredShellIcon === 'scroll-top'}
+                  className="h-3.5 w-3.5"
+                />
                 <span className="hidden sm:inline">Top</span>
               </motion.button>
             )}
@@ -5489,14 +5762,15 @@ export default function App() {
           className="mobile-bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#071525]/96 border-t border-slate-800/90 backdrop-blur-xl pt-1 shadow-[0_-8px_28px_rgba(2,8,20,0.55)] print:hidden"
         >
           <div className="grid grid-cols-5 gap-0.5 max-w-lg mx-auto">
-            {[
-              { id: 'dashboard' as const, label: 'Dashboard', icon: BarChart3 },
-              { id: 'tasks' as const, label: 'Planner', icon: ListTodo },
-              { id: 'pomodora' as const, label: 'Desk', icon: Clock },
-              { id: 'revision' as const, label: 'Reports', icon: Calendar },
-              { id: 'menu' as const, label: 'More', icon: Menu },
-            ].map((item) => {
-              const Icon = item.icon;
+            {(
+              [
+                { id: 'dashboard', label: 'Dashboard', icon: MotionDashboardIcon },
+                { id: 'tasks', label: 'Planner', icon: MotionPlannerIcon },
+                { id: 'pomodora', label: 'Desk', icon: MotionClockIcon },
+                { id: 'revision', label: 'Reports', icon: MotionCalendarIcon },
+                { id: 'menu', label: 'More', icon: null },
+              ] as const
+            ).map((item) => {
               const isMenu = item.id === 'menu';
               const isActive = isMenu ? isNavOverlayOpen : currentView === item.id;
               return (
@@ -5516,14 +5790,33 @@ export default function App() {
                       setView(item.id);
                     }
                   }}
-                  className={`min-h-[44px] min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition-colors cursor-pointer ${
+                  className={`relative min-h-[44px] min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-amber-400/15 text-amber-300'
+                      ? 'text-amber-300'
                       : 'text-slate-400 hover:text-slate-100'
                   }`}
                 >
-                  <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-amber-300' : 'text-slate-400'}`} />
-                  <span className="truncate max-w-full leading-none">{item.label}</span>
+                  {isActive && (
+                    <motion.span
+                      layoutId="mobile-bottom-nav-active"
+                      transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                      className="absolute inset-0 rounded-xl bg-amber-400/15"
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center justify-center">
+                    {isMenu ? (
+                      <MotionMenuIcon
+                        open={isNavOverlayOpen}
+                        className={`h-4 w-4 shrink-0 ${isActive ? 'text-amber-300' : 'text-slate-400'}`}
+                      />
+                    ) : (
+                      <item.icon
+                        active={isActive}
+                        className={`h-4 w-4 shrink-0 ${isActive ? 'text-amber-300' : 'text-slate-400'}`}
+                      />
+                    )}
+                  </span>
+                  <span className="relative z-10 truncate max-w-full leading-none">{item.label}</span>
                 </button>
               );
             })}
@@ -5532,13 +5825,19 @@ export default function App() {
       </div>
 
       {isSearchOpen && (
-        <Suspense fallback={null}>
-          <UniversalSearch
-            isOpen={isSearchOpen}
-            onClose={() => setIsSearchOpen(false)}
-            onNavigate={handleSearchNavigate}
-          />
-        </Suspense>
+        <RouteErrorBoundary resetKey="universal-search">
+          <Suspense fallback={null}>
+            <UniversalSearch
+              isOpen={isSearchOpen}
+              initialQuery={globalSearchDraft}
+              onClose={() => {
+                setIsSearchOpen(false);
+                setGlobalSearchDraft('');
+              }}
+              onNavigate={handleSearchNavigate}
+            />
+          </Suspense>
+        </RouteErrorBoundary>
       )}
 
       {/* EXAM COUNTDOWN SELECTOR MODAL */}
@@ -6573,6 +6872,7 @@ export default function App() {
         isOpen={showCourseLevelOnboarding}
         initialLevel={caLevel}
         initialCoursePreference={coursePreference}
+        initialCMAFinalElective={getSelectedCMAFinalElective()}
         hasInitialSelection={hasCourseLevelSelected && !onboardingFirstTimeUser}
         isFirstTimeSignIn={onboardingFirstTimeUser}
         userName={
@@ -6586,5 +6886,6 @@ export default function App() {
         onDismiss={handleDismissCourseLevelOnboarding}
       />
     </div>
+    </StudyBoardProvider>
   );
 }

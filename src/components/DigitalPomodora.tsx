@@ -17,7 +17,7 @@ import {
 import { SubjectId, FocusSession, FlowTargetItem, RevisionCycleKey, SUBJECT_COLORS, SUBJECT_NAMES, getSubjectShortLabel } from '../types';
 import { auth, db } from '../lib/supabase';
 import { doc as firestoreDoc, getDoc, setDoc, deleteDoc, collection, onSnapshot } from '../lib/supabaseStore';
-import { useCALevel, getLevelConfig, getLevelSubjectIds } from '../data/curriculumLevels';
+import { useCALevel, getLevelConfig, getLevelSubjectIds, useCMAFinalElective } from '../data/curriculumLevels';
 import { getLevelScopedKey, getClockSlotsStorageKey, getRevisionSubjectStorageKey, useCoursePreference } from '../utils/levelStorage';
 import {
   SUBJECT_CHAPTERS,
@@ -354,8 +354,9 @@ export default function DigitalPomodora({
 }: DigitalPomodoraProps) {
   const caLevel = useCALevel();
   const coursePreference = useCoursePreference(caLevel);
-  const levelConfig = useMemo(() => getLevelConfig(caLevel), [caLevel, coursePreference]);
-  const levelSubjectIds = useMemo(() => getLevelSubjectIds(caLevel), [caLevel, coursePreference]);
+  const cmaFinalElective = useCMAFinalElective();
+  const levelConfig = useMemo(() => getLevelConfig(caLevel, false, cmaFinalElective), [caLevel, coursePreference, cmaFinalElective]);
+  const levelSubjectIds = useMemo(() => getLevelSubjectIds(caLevel, false, cmaFinalElective), [caLevel, coursePreference, cmaFinalElective]);
 
   const getLocalDateString = (dateInput: Date | string) => {
     const d = new Date(dateInput);

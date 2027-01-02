@@ -11,11 +11,15 @@ import {
   CALevel,
   CourseStream,
   BaseLevelStage,
+  CMAFinalElective,
+  CMA_FINAL_ELECTIVES,
   CA_CURRICULUM_LEVELS,
   getCourseFromCALevel,
   getBaseStageFromCALevel,
   resolveCALevel,
   isFoundationLevel,
+  getSelectedCMAFinalElective,
+  normalizeCMAFinalElective,
 } from '../data/curriculumLevels';
 import {
   getGroupOptionsForLevel,
@@ -26,6 +30,7 @@ interface CourseLevelOnboardingModalProps {
   isOpen: boolean;
   initialLevel: CALevel;
   initialCoursePreference: string;
+  initialCMAFinalElective?: CMAFinalElective;
   hasInitialSelection?: boolean;
   isFirstTimeSignIn?: boolean;
   userName?: string | null;
@@ -35,20 +40,30 @@ interface CourseLevelOnboardingModalProps {
     course: CourseStream;
     level: CALevel;
     coursePreference: string;
+    cmaFinalElective?: CMAFinalElective;
   }) => Promise<void> | void;
   onDismiss?: () => void;
 }
 
-const LEVEL_STAGES: { id: BaseLevelStage; title: string; subtitle: string }[] = [
-  { id: 'foundation', title: 'Foundation', subtitle: 'Entry Level' },
-  { id: 'intermediate', title: 'Intermediate', subtitle: 'Group I & II' },
-  { id: 'final', title: 'Final', subtitle: 'Group I & II' },
+const getLevelStages = (course: CourseStream | ''): { id: BaseLevelStage; title: string; subtitle: string }[] => [
+  { id: 'foundation', title: 'Foundation', subtitle: 'Entry Level (P1–P4)' },
+  {
+    id: 'intermediate',
+    title: 'Intermediate',
+    subtitle: course === 'CMA' ? 'Group 1 & 2 (P5–P12)' : 'Group I & II',
+  },
+  {
+    id: 'final',
+    title: 'Final',
+    subtitle: course === 'CMA' ? 'Group 3 & 4 (P13–P20)' : 'Group I & II',
+  },
 ];
 
 export const CourseLevelOnboardingModal: React.FC<CourseLevelOnboardingModalProps> = ({
   isOpen,
   initialLevel,
   initialCoursePreference,
+  initialCMAFinalElective,
   hasInitialSelection = false,
   isFirstTimeSignIn = false,
   userName,
@@ -70,6 +85,9 @@ export const CourseLevelOnboardingModal: React.FC<CourseLevelOnboardingModalProp
       ? normalizeCoursePreferenceForLevel(initialCoursePreference, initialLevel)
       : ''
   );
+  const [cmaFinalElective, setCmaFinalElective] = useState<CMAFinalElective>(() =>
+    normalizeCMAFinalElective(initialCMAFinalElective ?? getSelectedCMAFinalElective())
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -81,12 +99,16 @@ export const CourseLevelOnboardingModal: React.FC<CourseLevelOnboardingModalProp
       setCoursePreference(
         normalizeCoursePreferenceForLevel(initialCoursePreference, initialLevel)
       );
+      setCmaFinalElective(
+        normalizeCMAFinalElective(initialCMAFinalElective ?? getSelectedCMAFinalElective())
+      );
     } else {
       setCourse('');
       setStage('');
       setCoursePreference('');
+      setCmaFinalElective(getSelectedCMAFinalElective());
     }
-  }, [isOpen, initialLevel, initialCoursePreference, hasInitialSelection]);
+  }, [isOpen, initialLevel, initialCoursePreference, initialCMAFinalElective, hasInitialSelection]);
 
   const handleCourseChange = (nextCourse: CourseStream) => {
     setCourse(nextCourse);
@@ -124,7 +146,10 @@ export const CourseLevelOnboardingModal: React.FC<CourseLevelOnboardingModalProp
 
   const levelSpec = resolvedLevel ? CA_CURRICULUM_LEVELS[resolvedLevel] : null;
   const foundationSelected = resolvedLevel ? isFoundationLevel(resolvedLevel) : false;
-  const groupOptions = resolvedLevel ? getGroupOptionsForLevel(resolvedLevel) : [];
+  const isCmaFinalSelected = resolvedLevel === 'cma_final';
+  const groupOptions = resolvedLevel
+    ? getGroupOptionsForLevel(resolvedLevel, isCmaFinalSelected ? cmaFinalElective : undefined)
+    : [];
   const normalizedGroupPref =
     resolvedLevel && coursePreference
       ? normalizeCoursePreferenceForLevel(coursePreference, resolvedLevel)
@@ -133,8 +158,10 @@ export const CourseLevelOnboardingModal: React.FC<CourseLevelOnboardingModalProp
     course &&
       stage &&
       resolvedLevel &&
-      (foundationSelected || normalizedGroupPref)
+      (foundationSelected || normalizedGroupPref) &&
+      (!isCmaFinalSelected || Boolean(cmaFinalElective))
   );
+  const levelStages = getLevelStages(course);
 
   const surfaceCls = darkMode
     ? 'bg-[#0c1324] border-slate-800 text-slate-100'
@@ -258,7 +285,7 @@ export const CourseLevelOnboardingModal: React.FC<CourseLevelOnboardingModalProp
               <span>2. Examination Level</span>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {LEVEL_STAGES.map((lvl) => {
+              {levelStages.map((lvl) => {
                 const isSelected = stage === lvl.id;
                 return (
                   <button
@@ -339,6 +366,60 @@ export const CourseLevelOnboardingModal: React.FC<CourseLevelOnboardingModalProp
             )}
           </div>
 
+          {/* Step 4: CMA Final Paper 20 Elective Selection (20A / 20B / 20C) */}
+          {isCmaFinalSelected && (
+            <div className="space-y-2.5 text-left">
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-[11px] font-mono font-bold uppercase tracking-wider ${sectionLabelCls}`}>
+                  4. Paper 20 Elective (Group 4 · Pick 1 of 3)
+                </span>
+                <span className="text-[11px] font-mono font-bold text-amber-400 tabular-nums">
+                  Paper {cmaFinalElective}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {CMA_FINAL_ELECTIVES.map((opt) => {
+                  const isSelected = cmaFinalElective === opt.code;
+                  return (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      onClick={() => setCmaFinalElective(opt.code)}
+                      className={`w-full p-3 rounded-xl border text-left transition cursor-pointer flex items-center justify-between gap-3 ${
+                        isSelected ? activeCardCls : inactiveCardCls
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400/40 text-[10px] font-mono font-extrabold text-amber-300 shrink-0">
+                            {opt.code}
+                          </span>
+                          <span className="text-xs sm:text-[13px] font-extrabold truncate">
+                            {opt.fullName}
+                          </span>
+                        </div>
+                        <p className={`text-[11px] mt-1 line-clamp-1 ${mutedTextCls}`}>
+                          {opt.focusSummary}
+                        </p>
+                      </div>
+                      <span
+                        className={`h-5 w-5 rounded-md border flex items-center justify-center shrink-0 transition ${
+                          isSelected
+                            ? 'bg-amber-400 border-amber-300 text-slate-950'
+                            : darkMode
+                              ? 'border-slate-700 bg-slate-900/60'
+                              : 'border-slate-300 bg-white'
+                        }`}
+                      >
+                        {isSelected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Footer CTA */}
           <div className={`pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t ${darkMode ? 'border-slate-800/80' : 'border-slate-200'}`}>
             <div className={`text-xs font-medium ${mutedTextCls}`}>
@@ -348,7 +429,13 @@ export const CourseLevelOnboardingModal: React.FC<CourseLevelOnboardingModalProp
                   <strong className={darkMode ? 'text-white' : 'text-slate-950'}>
                     {levelSpec.shortName}
                   </strong>{' '}
-                  ({foundationSelected ? 'All 4 Papers' : normalizedGroupPref})
+                  (
+                  {foundationSelected
+                    ? 'All 4 Papers'
+                    : isCmaFinalSelected
+                      ? `${normalizedGroupPref === 'Both Groups' ? 'Group 3 & 4' : normalizedGroupPref} · Paper ${cmaFinalElective}`
+                      : normalizedGroupPref}
+                  )
                 </>
               ) : (
                 <strong className={darkMode ? 'text-slate-300' : 'text-slate-700'}>
@@ -366,6 +453,7 @@ export const CourseLevelOnboardingModal: React.FC<CourseLevelOnboardingModalProp
                   course,
                   level: resolvedLevel,
                   coursePreference: foundationSelected ? 'All 4 Papers' : normalizedGroupPref,
+                  cmaFinalElective: isCmaFinalSelected ? cmaFinalElective : undefined,
                 });
               }}
               className="w-full sm:w-auto h-11 px-6 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 text-xs sm:text-[13px] font-extrabold tracking-tight flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0 shadow-[0_0_24px_-4px_rgba(245,158,11,0.45)]"

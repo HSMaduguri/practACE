@@ -25,7 +25,7 @@ import { PracticeAttempt, BookmarkedSection, SubjectId, ChapterSummary } from '.
 import BrandMark from './BrandMark';
 import { SUBJECTS_METADATA, CHAPTER_SUMMARIES } from '../data/syllabus';
 import { ModalPortal } from './ModalPortal';
-import { useCALevel, getLevelConfig } from '../data/curriculumLevels';
+import { useCALevel, getLevelConfig, useCMAFinalElective } from '../data/curriculumLevels';
 import {
   getActiveGroupSubjectIds,
   getShortGroupLabelForLevel,
@@ -179,8 +179,9 @@ export default function PrintPreview({
 }: PrintPreviewProps) {
   const caLevel = useCALevel();
   const coursePreference = useCoursePreference(caLevel);
-  const levelConfig = getLevelConfig(caLevel);
-  const levelSubjectIds = getActiveGroupSubjectIds(caLevel, coursePreference);
+  const cmaFinalElective = useCMAFinalElective();
+  const levelConfig = getLevelConfig(caLevel, false, cmaFinalElective);
+  const levelSubjectIds = getActiveGroupSubjectIds(caLevel, coursePreference, cmaFinalElective);
   const levelSubjectsSet = new Set<string>(levelSubjectIds);
   const activeGroupLabel = getShortGroupLabelForLevel(coursePreference, caLevel);
   const scopedPracticeAttempts = practiceAttempts.filter(a => levelSubjectsSet.has(a.subjectId));

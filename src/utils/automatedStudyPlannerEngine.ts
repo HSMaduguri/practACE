@@ -15,7 +15,7 @@ import {
   CMA_FINAL_SUBJECT_IDS
 } from '../types';
 import { SUBJECTS_METADATA } from '../data/syllabus';
-import { CALevel, getSelectedCALevel } from '../data/curriculumLevels';
+import { CALevel, getSelectedCALevel, getSelectedCMAFinalPaper20SubjectId } from '../data/curriculumLevels';
 import {
   getLevelSubjectIds,
   getDefaultSubjectForLevel,
@@ -1597,11 +1597,12 @@ function getDefaultPairsForLevel(level: CALevel, activeSubjects: SubjectId[]): [
       ['CMAInterFMDA', 'CMAInterMA'],
     ];
   } else if (level === 'cma_final') {
+    const paper20Subject = getSelectedCMAFinalPaper20SubjectId();
     basePairs = [
       ['CMAFinalLaw', 'CMAFinalSFM'],
       ['CMAFinalDT', 'CMAFinalSCM'],
       ['CMAFinalCMA', 'CMAFinalCFR'],
-      ['CMAFinalIDT', 'CMAFinalSPBV'],
+      ['CMAFinalIDT', paper20Subject],
     ];
   }
 
@@ -2041,8 +2042,9 @@ export function generateAutomatedRoadmapAndDailySchedule(
         return ordered.filter(s => activeSubjects.includes(s));
       }
       if (level === 'cma_final') {
+        const paper20Subject = getSelectedCMAFinalPaper20SubjectId();
         const g1: SubjectId[] = ['CMAFinalLaw', 'CMAFinalSFM', 'CMAFinalDT', 'CMAFinalSCM'];
-        const g2: SubjectId[] = ['CMAFinalCMA', 'CMAFinalCFR', 'CMAFinalIDT', 'CMAFinalSPBV'];
+        const g2: SubjectId[] = ['CMAFinalCMA', 'CMAFinalCFR', 'CMAFinalIDT', paper20Subject];
         const ordered = config.groupOrder === 'G1_FIRST' ? [...g1, ...g2] : [...g2, ...g1];
         return ordered.filter(s => activeSubjects.includes(s));
       }

@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import { isSubjectLockedAfterFinalExam } from '../utils/taskCompletionSync';
 import { StudyVaultTabId } from './StudyVaultInterconnectBar';
-import { CA_CURRICULUM_LEVELS, useCALevel } from '../data/curriculumLevels';
+import { getLevelConfig, useCALevel, useCMAFinalElective } from '../data/curriculumLevels';
 import {
   getLevelScopedKey,
   getShortGroupLabelForLevel,
@@ -71,7 +71,8 @@ export default function RevisionReferencesView({
   onNavigateStudyVault
 }: RevisionReferencesViewProps) {
   const caLevel = useCALevel();
-  const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
+  const cmaFinalElective = useCMAFinalElective();
+  const levelInfo = getLevelConfig(caLevel, true, cmaFinalElective);
   const coursePreference = useCoursePreference(caLevel);
   const videos: RevisionVideoReference[] = INITIAL_REVISION_VIDEOS;
   const [refSearchQuery, setRefSearchQuery] = useState<string>('');

@@ -4,14 +4,65 @@
  */
 
 import { useState, useEffect } from 'react';
-import { getSubjectShortLabel, SUBJECT_SHORT_LABELS, type SubjectId } from '../types.ts';
+import {
+  getSubjectShortLabel,
+  SUBJECT_SHORT_LABELS,
+  type SubjectId,
+  type CMAFinalElective,
+  type CMAFinalSubjectId,
+} from '../types.ts';
 import { CMA_INTER_TAX_CHAPTERS } from './cmaInterTaxData.ts';
 
 export { getSubjectShortLabel, SUBJECT_SHORT_LABELS };
+export type { CMAFinalElective };
 
 export type CALevel = 'final' | 'intermediate' | 'foundation' | 'cma_final' | 'cma_intermediate' | 'cma_foundation';
 export type CourseStream = 'CA' | 'CMA';
 export type BaseLevelStage = 'foundation' | 'intermediate' | 'final';
+
+export interface CMAFinalElectiveSpec {
+  code: CMAFinalElective;
+  subjectId: CMAFinalSubjectId;
+  paper: string;
+  paperNumber: string;
+  shortLabel: string;
+  name: string;
+  fullName: string;
+  focusSummary: string;
+}
+
+export const CMA_FINAL_ELECTIVES: CMAFinalElectiveSpec[] = [
+  {
+    code: '20A',
+    subjectId: 'CMAFinalSPBV',
+    paper: 'P20A',
+    paperNumber: 'Paper 20A',
+    shortLabel: 'SPBV',
+    name: 'SPM & Business Valuation',
+    fullName: 'Strategic Performance Management and Business Valuation',
+    focusSummary: 'EVA, Balanced Scorecard, ERM, Corporate Failure Prediction & M&A Business Valuation',
+  },
+  {
+    code: '20B',
+    subjectId: 'CMAFinalRMBI',
+    paper: 'P20B',
+    paperNumber: 'Paper 20B',
+    shortLabel: 'RMBI',
+    name: 'Risk Mgmt in Banking & Ins.',
+    fullName: 'Risk Management in Banking and Insurance',
+    focusSummary: 'RBI & Basel III Capital Norms, Credit/Market/ALM Risk, IRDAI Solvency & Reinsurance',
+  },
+  {
+    code: '20C',
+    subjectId: 'CMAFinalES',
+    paper: 'P20C',
+    paperNumber: 'Paper 20C',
+    shortLabel: 'ES',
+    name: 'Entrepreneurship & Start Up',
+    fullName: 'Entrepreneurship and Start Up',
+    focusSummary: 'Startup India Ecosystem, Business Models, Angel/VC Financing, Valuation & Exit Strategy',
+  },
+];
 
 export interface SpomModuleSpec {
   setCode: 'Set A' | 'Set B' | 'Set C' | 'Set D';
@@ -24,6 +75,7 @@ export interface CALevelSubjectSpec {
   paper: string;
   paperNumber: string;
   group: 'Group I' | 'Group II' | 'Unified';
+  electiveCode?: CMAFinalElective;
   name: string;
   fullName: string;
   chapters: string[];
@@ -862,9 +914,9 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
     baseStage: 'final',
     name: 'CMA Final (ICMAI Syllabus 2022)',
     shortName: 'CMA Final',
-    badge: 'Group III & IV',
-    paperStructureSummary: '',
-    description: 'Advanced ICMAI Final curriculum across Group III & Group IV.',
+    badge: 'Group 3 & 4',
+    paperStructureSummary: 'Group 3 (P13–P16) & Group 4 (P17–P20A/B/C)',
+    description: 'Official ICMAI Final Syllabus 2022 across Group 3 (Papers 13–16) & Group 4 (Papers 17–20A/B/C).',
     hasGroups: true,
     subjects: [
       {
@@ -990,11 +1042,12 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
       },
       {
         code: 'CMAFinalSPBV',
-        paper: 'P20',
-        paperNumber: 'Paper 20',
+        paper: 'P20A',
+        paperNumber: 'Paper 20A',
         group: 'Group II',
+        electiveCode: '20A',
         name: 'SPM & Business Valuation',
-        fullName: 'Strategic Performance Management and Business Valuation (Paper 20)',
+        fullName: 'Strategic Performance Management and Business Valuation (Paper 20A)',
         chapters: [
           'Conceptual Framework of Performance Management, Economic Value Added (EVA), Balanced Scorecard & Benchmarking',
           'Economic Efficiency of the Firm, Supply Chain Performance, Customer Profitability & Enterprise Risk Management (ERM) / Corporate Failure Prediction (Altman Z-Score, NCAER)',
@@ -1005,6 +1058,44 @@ export const CA_CURRICULUM_LEVELS: Record<CALevel, CALevelInfo> = {
         textClass: 'text-[#FFD166]',
         bgClass: 'bg-[#FFD166]/10',
         borderClass: 'border-[#FFD166]/20'
+      },
+      {
+        code: 'CMAFinalRMBI',
+        paper: 'P20B',
+        paperNumber: 'Paper 20B',
+        group: 'Group II',
+        electiveCode: '20B',
+        name: 'Risk Mgmt in Banking & Ins.',
+        fullName: 'Risk Management in Banking and Insurance (Paper 20B)',
+        chapters: [
+          'Introduction to Risk Management, Banking Regulatory Architecture (RBI), Basel III Norms, Capital Adequacy (CRAR) & Liquidity Risk (LCR/NSFR)',
+          'Credit Risk Measurement & Mitigation, Internal Rating Models, NPA Classification, Provisioning Norms, Asset-Liability Management (ALM) & Interest Rate Risk',
+          'Market Risk (VaR, Duration, Convexity), Operational Risk, Treasury, Forex & Cyber Risk Management in Banking Institutions',
+          'Insurance Risk Management: Life & General Insurance Underwriting, IRDAI Regulations, Solvency Margin, Reinsurance & Actuarial Risk Control'
+        ],
+        colorCode: '#F59E0B',
+        textClass: 'text-[#F59E0B]',
+        bgClass: 'bg-[#F59E0B]/10',
+        borderClass: 'border-[#F59E0B]/20'
+      },
+      {
+        code: 'CMAFinalES',
+        paper: 'P20C',
+        paperNumber: 'Paper 20C',
+        group: 'Group II',
+        electiveCode: '20C',
+        name: 'Entrepreneurship & Start Up',
+        fullName: 'Entrepreneurship and Start Up (Paper 20C)',
+        chapters: [
+          'Entrepreneurial Skill Sets, Startup Ecosystem in India, Startup India Policy, DPIIT Recognition & Business Idea Generation',
+          'Business Models, Feasibility Study, Market Analysis, Go-To-Market Strategy, Entity Structuring, IPR & Regulatory Compliance',
+          'Startup Financing & Capital Markets: Bootstrapping, Angel Investors, Venture Capital, Private Equity, Valuation, Cap Tables & Term Sheets',
+          'Scaling, Financial Governance, Risk Management, Exit Strategies (IPO, M&A, Buyback), Social Entrepreneurship & Turnaround Management'
+        ],
+        colorCode: '#A78BFA',
+        textClass: 'text-[#A78BFA]',
+        bgClass: 'bg-[#A78BFA]/10',
+        borderClass: 'border-[#A78BFA]/20'
       }
     ]
   }
@@ -1167,15 +1258,107 @@ function isSubjectGroupAllowedByPref(
   return true;
 }
 
+export const CMA_FINAL_ELECTIVE_STORAGE_KEY = 'practca_cma_final_paper20_elective';
+
+export function isValidCMAFinalElective(val: unknown): val is CMAFinalElective {
+  return val === '20A' || val === '20B' || val === '20C';
+}
+
+export function normalizeCMAFinalElective(val: unknown): CMAFinalElective {
+  if (isValidCMAFinalElective(val)) return val;
+  if (typeof val === 'string') {
+    const u = val.trim().toUpperCase();
+    if (u === '20A' || u === 'P20A' || u === 'CMAFINALSPBV' || u === 'SPBV') return '20A';
+    if (u === '20B' || u === 'P20B' || u === 'CMAFINALRMBI' || u === 'RMBI') return '20B';
+    if (u === '20C' || u === 'P20C' || u === 'CMAFINALES' || u === 'ES') return '20C';
+  }
+  return '20A';
+}
+
+export function getSelectedCMAFinalElective(): CMAFinalElective {
+  try {
+    const saved = localStorage.getItem(CMA_FINAL_ELECTIVE_STORAGE_KEY);
+    if (isValidCMAFinalElective(saved)) return saved;
+  } catch {}
+  return '20A';
+}
+
+export function setSelectedCMAFinalElective(elective: CMAFinalElective): CMAFinalElective {
+  const normalized = normalizeCMAFinalElective(elective);
+  try {
+    localStorage.setItem(CMA_FINAL_ELECTIVE_STORAGE_KEY, normalized);
+    window.dispatchEvent(
+      new CustomEvent('practca_cma_elective_updated', {
+        detail: { elective: normalized, subjectId: getSelectedCMAFinalPaper20SubjectId(normalized) },
+      })
+    );
+    window.dispatchEvent(
+      new CustomEvent('practca_course_preference_updated', {
+        detail: { level: 'cma_final', cmaFinalElective: normalized },
+      })
+    );
+    window.dispatchEvent(new Event('storage'));
+  } catch {}
+  return normalized;
+}
+
+export function getCMAFinalElectiveSpec(
+  elective: CMAFinalElective = getSelectedCMAFinalElective()
+): CMAFinalElectiveSpec {
+  return (
+    CMA_FINAL_ELECTIVES.find((item) => item.code === elective) || CMA_FINAL_ELECTIVES[0]
+  );
+}
+
+export function getSelectedCMAFinalPaper20SubjectId(
+  elective: CMAFinalElective = getSelectedCMAFinalElective()
+): CMAFinalSubjectId {
+  return getCMAFinalElectiveSpec(elective).subjectId;
+}
+
+export function getElectiveForCMAFinalSubjectId(
+  subjectId: string | undefined | null
+): CMAFinalElective | null {
+  if (!subjectId) return null;
+  const found = CMA_FINAL_ELECTIVES.find((item) => item.subjectId === subjectId);
+  return found ? found.code : null;
+}
+
+export function isSubjectAllowedForCMAFinalElective(
+  spec: Pick<CALevelSubjectSpec, 'electiveCode'>,
+  level: CALevel,
+  elective: CMAFinalElective = getSelectedCMAFinalElective()
+): boolean {
+  if (level !== 'cma_final' || !spec.electiveCode) return true;
+  return spec.electiveCode === elective;
+}
+
+export function getGroupDisplayName(
+  subjectGroup: 'Group I' | 'Group II' | 'Unified' | string,
+  level: CALevel = getSelectedCALevel()
+): string {
+  if (subjectGroup === 'Unified' || level === 'foundation' || level === 'cma_foundation') {
+    return 'All 4 Papers';
+  }
+  if (level === 'cma_final') {
+    return subjectGroup === 'Group II' ? 'Group 4' : 'Group 3';
+  }
+  return subjectGroup === 'Group II' ? 'Group 2' : 'Group 1';
+}
+
 export function getLevelConfig(
   level: CALevel = getSelectedCALevel(),
-  includeAllGroups: boolean = false
+  includeAllGroups: boolean = false,
+  electiveOverride?: CMAFinalElective
 ) {
   const base = CA_CURRICULUM_LEVELS[level] || CA_CURRICULUM_LEVELS.final;
+  const activeElective = electiveOverride ?? getSelectedCMAFinalElective();
   const pref = includeAllGroups ? 'Both Groups' : readCoursePreferenceForGroupFilter(level);
-  const filteredSubjects = includeAllGroups
-    ? base.subjects
-    : base.subjects.filter((s) => isSubjectGroupAllowedByPref(s.group, pref, level));
+  const filteredSubjects = base.subjects.filter(
+    (s) =>
+      isSubjectAllowedForCMAFinalElective(s, level, activeElective) &&
+      (includeAllGroups || isSubjectGroupAllowedByPref(s.group, pref, level))
+  );
   return {
     ...base,
     subjects: filteredSubjects.map((s) => ({
@@ -1189,23 +1372,51 @@ export function getLevelConfig(
 
 export function getLevelSubjects(
   level: CALevel = getSelectedCALevel(),
-  includeAllGroups: boolean = false
+  includeAllGroups: boolean = false,
+  electiveOverride?: CMAFinalElective
 ) {
-  return getLevelConfig(level, includeAllGroups).subjects;
+  return getLevelConfig(level, includeAllGroups, electiveOverride).subjects;
 }
 
 export function getLevelSubjectIds(
   level: CALevel = getSelectedCALevel(),
-  includeAllGroups: boolean = false
+  includeAllGroups: boolean = false,
+  electiveOverride?: CMAFinalElective
 ): SubjectId[] {
   const base = CA_CURRICULUM_LEVELS[level] || CA_CURRICULUM_LEVELS.final;
-  if (includeAllGroups) {
-    return base.subjects.map((s) => s.code);
-  }
-  const pref = readCoursePreferenceForGroupFilter(level);
+  const activeElective = electiveOverride ?? getSelectedCMAFinalElective();
+  const pref = includeAllGroups ? 'Both Groups' : readCoursePreferenceForGroupFilter(level);
   return base.subjects
-    .filter((s) => isSubjectGroupAllowedByPref(s.group, pref, level))
+    .filter(
+      (s) =>
+        isSubjectAllowedForCMAFinalElective(s, level, activeElective) &&
+        (includeAllGroups || isSubjectGroupAllowedByPref(s.group, pref, level))
+    )
     .map((s) => s.code);
+}
+
+export function useCMAFinalElective(): CMAFinalElective {
+  const [elective, setElective] = useState<CMAFinalElective>(() => getSelectedCMAFinalElective());
+
+  useEffect(() => {
+    const sync = (e?: any) => {
+      if (e?.detail?.elective && isValidCMAFinalElective(e.detail.elective)) {
+        setElective(e.detail.elective);
+      } else {
+        setElective(getSelectedCMAFinalElective());
+      }
+    };
+    window.addEventListener('practca_cma_elective_updated', sync);
+    window.addEventListener('practca_course_preference_updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('practca_cma_elective_updated', sync);
+      window.removeEventListener('practca_course_preference_updated', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  return elective;
 }
 
 export function getDefaultSubjectForLevel(

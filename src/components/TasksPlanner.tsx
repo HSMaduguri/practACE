@@ -56,7 +56,7 @@ import SpacedRetentionHub from './SpacedRetentionHub';
 import TasksSummaryBoard from './TasksSummaryBoard';
 import { SUBJECTS_METADATA } from '../data/syllabus';
 import { FocusSession, SubjectId, getSubjectShortLabel } from '../types';
-import { useCALevel, getLevelConfig, getLevelSubjectIds } from '../data/curriculumLevels';
+import { useCALevel, getLevelConfig, getLevelSubjectIds, useCMAFinalElective } from '../data/curriculumLevels';
 import {
   getLevelScopedKey,
   getClockSlotsStorageKey,
@@ -306,7 +306,9 @@ const SUBJECT_COLORS: Record<SubjectId, { text: string; bg: string; border: stri
   CMAFinalCMA: { text: 'text-[#9D4EDD]', bg: 'bg-[#9D4EDD]/10', border: 'border-[#9D4EDD]/20', glow: 'shadow-[#9D4EDD]/10', colorCode: '#9D4EDD' },
   CMAFinalCFR: { text: 'text-[#00D2FF]', bg: 'bg-[#00D2FF]/10', border: 'border-[#00D2FF]/20', glow: 'shadow-[#00D2FF]/10', colorCode: '#00D2FF' },
   CMAFinalIDT: { text: 'text-[#10B981]', bg: 'bg-[#10B981]/10', border: 'border-[#10B981]/20', glow: 'shadow-[#10B981]/10', colorCode: '#10B981' },
-  CMAFinalSPBV: { text: 'text-[#FFD166]', bg: 'bg-[#FFD166]/10', border: 'border-[#FFD166]/20', glow: 'shadow-[#FFD166]/10', colorCode: '#FFD166' }
+  CMAFinalSPBV: { text: 'text-[#FFD166]', bg: 'bg-[#FFD166]/10', border: 'border-[#FFD166]/20', glow: 'shadow-[#FFD166]/10', colorCode: '#FFD166' },
+  CMAFinalRMBI: { text: 'text-[#38BDF8]', bg: 'bg-[#38BDF8]/10', border: 'border-[#38BDF8]/20', glow: 'shadow-[#38BDF8]/10', colorCode: '#38BDF8' },
+  CMAFinalES: { text: 'text-[#F43F5E]', bg: 'bg-[#F43F5E]/10', border: 'border-[#F43F5E]/20', glow: 'shadow-[#F43F5E]/10', colorCode: '#F43F5E' }
 };
 
 const SUBJECT_NAMES: Record<SubjectId, string> = {
@@ -345,7 +347,9 @@ const SUBJECT_NAMES: Record<SubjectId, string> = {
   CMAFinalCMA: 'Cost & Management Audit',
   CMAFinalCFR: 'Corporate Financial Reporting',
   CMAFinalIDT: 'Indirect Tax Laws & Practice',
-  CMAFinalSPBV: 'Strategic Performance Mgmt & Business Valuation'
+  CMAFinalSPBV: 'Strategic Performance Mgmt & Business Valuation',
+  CMAFinalRMBI: 'Risk Management in Banking and Insurance',
+  CMAFinalES: 'Entrepreneurship and Start Up'
 };
 import {
   ResponsiveContainer,
@@ -582,10 +586,11 @@ export default function TasksPlanner({
 }: TasksPlannerProps = {}) {
   const caLevel = useCALevel();
   const coursePreference = useCoursePreference(caLevel);
-  const levelConfig = useMemo(() => getLevelConfig(caLevel), [caLevel]);
+  const cmaFinalElective = useCMAFinalElective();
+  const levelConfig = useMemo(() => getLevelConfig(caLevel, false, cmaFinalElective), [caLevel, cmaFinalElective]);
   const levelSubjectIds = useMemo(
-    () => getActiveGroupSubjectIds(caLevel, coursePreference),
-    [caLevel, coursePreference]
+    () => getActiveGroupSubjectIds(caLevel, coursePreference, cmaFinalElective),
+    [caLevel, coursePreference, cmaFinalElective]
   );
   const defaultSubjectId: SubjectId = levelSubjectIds[0] || 'FR';
   const [user, setUser] = useState<User | null>(auth.currentUser);

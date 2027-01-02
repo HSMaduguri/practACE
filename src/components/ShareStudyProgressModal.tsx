@@ -4,6 +4,7 @@ import { FocusSession, PracticeAttempt } from '../types';
 import { ModalPortal } from './ModalPortal';
 import {
   useCALevel,
+  useCMAFinalElective,
   getLevelConfig,
   useCoursePreference,
   getShortGroupLabelForLevel,
@@ -30,12 +31,13 @@ export const ShareStudyProgressModal: React.FC<ShareStudyProgressModalProps> = (
 }) => {
   const [copied, setCopied] = useState(false);
   const caLevel = useCALevel();
-  const levelConfig = getLevelConfig(caLevel);
+  const cmaFinalElective = useCMAFinalElective();
+  const levelConfig = getLevelConfig(caLevel, false, cmaFinalElective);
   const coursePreference = useCoursePreference(caLevel);
   const groupLabel = getShortGroupLabelForLevel(coursePreference, caLevel);
   const activeGroupSubjectIds = useMemo(
-    () => getActiveGroupSubjectIds(caLevel, coursePreference),
-    [caLevel, coursePreference]
+    () => getActiveGroupSubjectIds(caLevel, coursePreference, cmaFinalElective),
+    [caLevel, coursePreference, cmaFinalElective]
   );
   const activeGroupSet = useMemo(() => new Set<string>(activeGroupSubjectIds), [activeGroupSubjectIds]);
   const isCma = caLevel.startsWith('cma_');

@@ -37,7 +37,7 @@ import {
   fitOrderedItemsToRationaleTimeline,
   minutesToAmPmStr
 } from '../utils/sleepPatternAnalysis';
-import { useCALevel, getLevelSubjectIds } from '../data/curriculumLevels';
+import { useCALevel, getLevelSubjectIds, useCMAFinalElective } from '../data/curriculumLevels';
 import {
   getLevelScopedKey,
   getClockSlotsStorageKey,
@@ -169,7 +169,9 @@ const SUBJECT_COLORS: Record<SubjectId, { bg: string; text: string; border: stri
   CMAFinalCMA: { bg: 'bg-purple-500/15', text: 'text-purple-400', border: 'border-purple-500/40', hex: '#9333ea', altHex: '#c084fc' },
   CMAFinalCFR: { bg: 'bg-cyan-500/15', text: 'text-cyan-400', border: 'border-cyan-500/40', hex: '#06b6d4', altHex: '#22d3ee' },
   CMAFinalIDT: { bg: 'bg-rose-500/15', text: 'text-rose-400', border: 'border-rose-500/40', hex: '#f43f5e', altHex: '#fb7185' },
-  CMAFinalSPBV: { bg: 'bg-emerald-500/15', text: 'text-emerald-400', border: 'border-emerald-500/40', hex: '#10b981', altHex: '#34d399' }
+  CMAFinalSPBV: { bg: 'bg-emerald-500/15', text: 'text-emerald-400', border: 'border-emerald-500/40', hex: '#10b981', altHex: '#34d399' },
+  CMAFinalRMBI: { bg: 'bg-sky-500/15', text: 'text-sky-400', border: 'border-sky-500/40', hex: '#0ea5e9', altHex: '#38bdf8' },
+  CMAFinalES: { bg: 'bg-rose-500/15', text: 'text-rose-400', border: 'border-rose-500/40', hex: '#f43f5e', altHex: '#fb7185' }
 };
 
 export const formatClockTime = (minutes: number) => {
@@ -393,11 +395,12 @@ export default function Target24HourClock({
 }: Target24HourClockProps) {
   const caLevel = useCALevel();
   const coursePreference = useCoursePreference(caLevel);
+  const cmaFinalElective = useCMAFinalElective();
   const levelSubjectIds = useMemo(
-    () => getActiveGroupSubjectIds(caLevel, coursePreference),
-    [caLevel, coursePreference]
+    () => getActiveGroupSubjectIds(caLevel, coursePreference, cmaFinalElective),
+    [caLevel, coursePreference, cmaFinalElective]
   );
-  const defaultLevelSub = levelSubjectIds[0] || getLevelSubjectIds(caLevel, true)[0] || 'FR';
+  const defaultLevelSub = levelSubjectIds[0] || getLevelSubjectIds(caLevel, true, cmaFinalElective)[0] || 'FR';
   const storageKey = getClockSlotsStorageKey(selectedDate, caLevel);
   const { syncVersion, syncTaskCompletion } = useTargetSystemSync({ selectedDate });
 

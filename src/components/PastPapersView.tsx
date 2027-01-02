@@ -9,7 +9,7 @@ import {
 import { QuestionBankView, SUBJECT_BANK_META } from './QuestionBankView';
 import { isSubjectLockedAfterFinalExam } from '../utils/taskCompletionSync';
 import { StudyVaultTabId } from './StudyVaultInterconnectBar';
-import { CA_CURRICULUM_LEVELS, useCALevel } from '../data/curriculumLevels';
+import { getLevelConfig, useCALevel, useCMAFinalElective } from '../data/curriculumLevels';
 import {
   getActiveGroupSubjectIds,
   getShortGroupLabelForLevel,
@@ -74,7 +74,8 @@ export const PastPapersView: React.FC<PastPapersViewProps> = ({
   onNavigateStudyVault,
 }) => {
   const caLevel = useCALevel();
-  const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
+  const cmaFinalElective = useCMAFinalElective();
+  const levelInfo = getLevelConfig(caLevel, true, cmaFinalElective);
   const coursePreference = useCoursePreference(caLevel);
   const [questionBank, setQuestionBank] = useState<ExtractedPastPaperQuestion[]>(
     INITIAL_PAST_PAPER_QUESTION_BANK

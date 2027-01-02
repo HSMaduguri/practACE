@@ -297,7 +297,17 @@ export const PAPER_META: Record<SubjectId, { number: number; name: string; short
   CMAFinalSPBV: {
     number: 20,
     name: 'Strategic Performance Management and Business Valuation',
-    shortLabel: 'Paper 20 • CMAFinalSPBV'
+    shortLabel: 'Paper 20A • CMAFinalSPBV'
+  },
+  CMAFinalRMBI: {
+    number: 20,
+    name: 'Risk Management in Banking and Insurance',
+    shortLabel: 'Paper 20B • CMAFinalRMBI'
+  },
+  CMAFinalES: {
+    number: 20,
+    name: 'Entrepreneurship and Start Up',
+    shortLabel: 'Paper 20C • CMAFinalES'
   }
 };
 
@@ -329,7 +339,7 @@ export function normalizeSubjectId(raw?: string, level?: CALevel): SubjectId | n
     'CMAInterLaw', 'CMAInterFA', 'CMAInterTax', 'CMAInterCost',
     'CMAInterOMSM', 'CMAInterCAA', 'CMAInterFMDA', 'CMAInterMA',
     'CMAFinalLaw', 'CMAFinalSFM', 'CMAFinalDT', 'CMAFinalSCM',
-    'CMAFinalCMA', 'CMAFinalCFR', 'CMAFinalIDT', 'CMAFinalSPBV'
+    'CMAFinalCMA', 'CMAFinalCFR', 'CMAFinalIDT', 'CMAFinalSPBV', 'CMAFinalRMBI', 'CMAFinalES'
   ];
   const matchedCma = cmaIds.find(id => id.toUpperCase() === upper);
   if (matchedCma) return matchedCma;
@@ -922,7 +932,9 @@ export function resolveLmrTaskSubjectCode(t: any, level?: CALevel): SubjectId {
     if (/\b(COST.*AUDIT|MANAGEMENT\s*AUDIT|CRA)\b/.test(upper)) return 'CMAFinalCMA';
     if (/\b(CFR|CORPORATE\s*FINANCIAL\s*REPORTING|IND\s*AS|CONSOLIDATION)\b/.test(upper)) return 'CMAFinalCFR';
     if (/\b(IDT|INDIRECT\s*TAX|GST|CUSTOMS|FTP)\b/.test(upper)) return 'CMAFinalIDT';
-    if (/\b(SPBV|PERFORMANCE\s*MANAGEMENT|BUSINESS\s*VALUATION|EVA|ALTMAN)\b/.test(upper)) return 'CMAFinalSPBV';
+    if (/\b(SPBV|20A|PERFORMANCE\s*MANAGEMENT|BUSINESS\s*VALUATION|EVA|ALTMAN)\b/.test(upper)) return 'CMAFinalSPBV';
+    if (/\b(RMBI|20B|RISK\s*MANAGEMENT.*BANK|BASEL|IRDAI|SOLVENCY|INSURANCE\s*RISK)\b/.test(upper)) return 'CMAFinalRMBI';
+    if (/\b(20C|ENTREPRENEURSHIP|START\s*UP|STARTUP|DPIIT|VENTURE\s*CAPITAL)\b/.test(upper)) return 'CMAFinalES';
     return levelSubjects[0] || 'CMAFinalLaw';
   }
   if (/\b(FR|IND\s*AS|CONSOLIDATION|FINANCIAL\s*REPORTING)\b/.test(upper)) return 'FR';

@@ -4,18 +4,31 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Search, X, BookOpen, Scale, Percent, Target, ChevronRight, CornerDownLeft, Command, Compass, BarChart3, Calendar, ListTodo, Clock, FileText, Youtube, Users, Heart, Lock, Sparkles } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import { X, BookOpen, Scale, Percent, Target, ChevronRight, CornerDownLeft, Command, Compass, Sparkles } from 'lucide-react';
 import { SUBJECTS_METADATA, CHAPTER_SUMMARIES, STATUTORY_SECTIONS, LIMITS_RATES } from '../data/syllabus';
 import { QUIZ_QUESTIONS } from '../data/questions';
 import { HIGH_YIELD_FLASHCARDS } from '../data/flashcards';
 import { SubjectId, SUBJECT_COLORS } from '../types';
-import { useCALevel, getLevelConfig } from '../data/curriculumLevels';
+import { useCALevel, getLevelConfig, useCMAFinalElective } from '../data/curriculumLevels';
 import {
   getActiveGroupSubjectIds,
   getShortGroupLabelForLevel,
   useCoursePreference,
 } from '../utils/levelStorage';
 import { ModalPortal } from './ModalPortal';
+import {
+  MotionCalendarIcon,
+  MotionClockIcon,
+  MotionDashboardIcon,
+  MotionHeartIcon,
+  MotionLockIcon,
+  MotionPlannerIcon,
+  MotionPracticeArenaIcon,
+  MotionQuestionBankIcon,
+  MotionRevisionStudioIcon,
+  MotionSearchIcon,
+} from './MotionSystemIcons';
 
 export type NavigableView = 'home' | 'dashboard' | 'subjects' | 'tasks' | 'revision' | 'pastpapers' | 'practice' | 'wellbeing' | 'profile' | 'peers' | 'pomodora' | 'references';
 
@@ -36,6 +49,7 @@ export interface SearchItem {
 
 interface UniversalSearchProps {
   isOpen: boolean;
+  initialQuery?: string;
   onClose: () => void;
   onNavigate: (params: { 
     view: NavigableView; 
@@ -45,14 +59,16 @@ interface UniversalSearchProps {
   }) => void;
 }
 
-export default function UniversalSearch({ isOpen, onClose, onNavigate }: UniversalSearchProps) {
+export default function UniversalSearch({ isOpen, initialQuery = '', onClose, onNavigate }: UniversalSearchProps) {
+  const prefersReducedMotion = !!useReducedMotion();
   const caLevel = useCALevel();
   const isKnowledgeHubLocked = caLevel !== 'final';
   const coursePreference = useCoursePreference(caLevel);
-  const levelConfig = useMemo(() => getLevelConfig(caLevel), [caLevel, coursePreference]);
+  const cmaFinalElective = useCMAFinalElective();
+  const levelConfig = useMemo(() => getLevelConfig(caLevel, false, cmaFinalElective), [caLevel, coursePreference, cmaFinalElective]);
   const levelSubjectIds = useMemo(
-    () => getActiveGroupSubjectIds(caLevel, coursePreference),
-    [caLevel, coursePreference]
+    () => getActiveGroupSubjectIds(caLevel, coursePreference, cmaFinalElective),
+    [caLevel, coursePreference, cmaFinalElective]
   );
   const levelSubjectSet = useMemo(() => new Set<SubjectId>(levelSubjectIds), [levelSubjectIds]);
   const activeGroupLabel = useMemo(
@@ -60,9 +76,10 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
     [coursePreference, caLevel]
   );
 
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [activeCategory, setActiveCategory] = useState<'all' | 'navigation' | 'syllabus' | 'sections' | 'limits' | 'questions' | 'flashcards'>('all');
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [hoveredQuickJump, setHoveredQuickJump] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsContainerRef = useRef<HTMLDivElement>(null);
@@ -377,7 +394,12 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
   // Keyboard navigation & Shortcuts listener
   useEffect(() => {
     if (isOpen) {
-      inputRef.current?.focus();
+      if (initialQuery) {
+        setSearchQuery(initialQuery);
+      }
+      requestAnimationFrame(() => {
+        inputRef.current?.focus();
+      });
       document.body.style.overflow = 'hidden';
       setSelectedIndex(0);
     } else {
@@ -386,7 +408,7 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
     return () => {
       document.body.style.overflow = '';
     };
-  }, [isOpen]);
+  }, [isOpen, initialQuery]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -438,17 +460,31 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
     <ModalPortal>
     <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[max(1rem,env(safe-area-inset-top,0px))] sm:pt-[8dvh] px-3 sm:px-6 pb-3">
       {/* Backdrop */}
-      <div 
-        className="fixed inset-0 bg-slate-950/80 backdrop-blur-md transition-opacity cursor-pointer animate-fadeIn"
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+        className="fixed inset-0 bg-slate-950/80 backdrop-blur-md cursor-pointer"
         onClick={onClose}
       />
 
       {/* Search Dialogue card */}
-      <div className="universal-search-modal relative w-full max-w-2xl bg-[#0c0f1c] border border-slate-800 rounded-2xl shadow-2xl flex flex-col max-h-[86dvh] overflow-hidden animate-slideUp z-10">
+      <motion.div
+        initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={
+          prefersReducedMotion
+            ? { duration: 0.12 }
+            : { type: 'spring', stiffness: 420, damping: 32 }
+        }
+        className="universal-search-modal relative w-full max-w-2xl bg-[#0c0f1c] border border-slate-800 rounded-2xl shadow-2xl flex flex-col max-h-[86dvh] overflow-hidden z-10"
+      >
         
         {/* Input box */}
         <div className="relative flex items-center border-b border-slate-800 p-4 shrink-0">
-          <Search className="h-5 w-5 text-cav-accent absolute left-4 pointer-events-none" />
+          <div className="absolute left-4 pointer-events-none text-cav-accent">
+            <MotionSearchIcon active={searchQuery.length > 0} className="h-5 w-5" />
+          </div>
           <input
             ref={inputRef}
             type="text"
@@ -498,14 +534,25 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
                   setActiveCategory(tab.id as any);
                   setSelectedIndex(0);
                 }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10.5px] font-bold uppercase tracking-wider whitespace-nowrap transition cursor-pointer select-none ${
+                className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10.5px] font-bold uppercase tracking-wider whitespace-nowrap transition cursor-pointer select-none ${
                   isActive 
-                    ? 'bg-cav-accent/15 text-cav-accent border border-cav-accent/30'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/40 border border-transparent'
+                    ? 'text-cav-accent'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
                 }`}
               >
-                {Icon && <Icon className="h-3.5 w-3.5" />}
-                <span>{tab.label}</span>
+                {isActive && (
+                  <motion.span
+                    layoutId="universal-search-cat-tab"
+                    transition={
+                      prefersReducedMotion
+                        ? { duration: 0 }
+                        : { type: 'spring', stiffness: 460, damping: 32 }
+                    }
+                    className="absolute inset-0 rounded-lg bg-cav-accent/15 border border-cav-accent/30"
+                  />
+                )}
+                {Icon && <Icon className="relative z-10 h-3.5 w-3.5" />}
+                <span className="relative z-10">{tab.label}</span>
               </button>
             );
           })}
@@ -530,7 +577,7 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
                 </div>
                 {isKnowledgeHubLocked ? (
                   <div className="flex items-center gap-2.5 px-3.5 py-3 rounded-xl border border-amber-400/35 bg-amber-500/10 text-xs text-slate-200">
-                    <Lock className="h-4 w-4 text-amber-400 shrink-0" />
+                    <MotionLockIcon className="h-4 w-4 text-amber-400 shrink-0" />
                     <span>
                       <strong className="text-white">Knowledge Hub ({levelConfig.shortName})</strong> is under progress and will be released soon. Only CA Final Knowledge Hub is unlocked.
                     </span>
@@ -575,20 +622,22 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
-                    { view: 'dashboard' as NavigableView, label: 'Dashboard', shortcut: 'Alt+1', icon: BarChart3, color: 'text-sky-400' },
-                    { view: 'revision' as NavigableView, label: 'Revision Report', shortcut: 'Alt+2', icon: Calendar, color: 'text-cyan-400' },
-                    { view: 'tasks' as NavigableView, label: 'Study Planner', shortcut: 'Alt+3', icon: ListTodo, color: 'text-emerald-400' },
-                    { view: 'pomodora' as NavigableView, label: 'Focus Timer', shortcut: 'Alt+4', icon: Clock, color: 'text-amber-400' },
-                    { view: 'practice' as NavigableView, label: 'Practice Arena', shortcut: 'Alt+7', icon: Target, color: 'text-teal-400' },
-                    { view: 'pastpapers' as NavigableView, label: 'Question Bank', shortcut: 'Alt+8', icon: FileText, color: 'text-pink-400' },
-                    { view: 'references' as NavigableView, label: 'Revision Studio', shortcut: 'Alt+6', icon: Youtube, color: 'text-red-400' },
-                    { view: 'wellbeing' as NavigableView, label: 'Mind Space', shortcut: 'Rest', icon: Heart, color: 'text-rose-400' }
+                    { view: 'dashboard' as NavigableView, label: 'Dashboard', shortcut: 'Alt+1', icon: MotionDashboardIcon, color: 'text-sky-400' },
+                    { view: 'revision' as NavigableView, label: 'Revision Report', shortcut: 'Alt+2', icon: MotionCalendarIcon, color: 'text-cyan-400' },
+                    { view: 'tasks' as NavigableView, label: 'Study Planner', shortcut: 'Alt+3', icon: MotionPlannerIcon, color: 'text-emerald-400' },
+                    { view: 'pomodora' as NavigableView, label: 'Focus Timer', shortcut: 'Alt+4', icon: MotionClockIcon, color: 'text-amber-400' },
+                    { view: 'practice' as NavigableView, label: 'Practice Arena', shortcut: 'Alt+7', icon: MotionPracticeArenaIcon, color: 'text-teal-400' },
+                    { view: 'pastpapers' as NavigableView, label: 'Question Bank', shortcut: 'Alt+8', icon: MotionQuestionBankIcon, color: 'text-pink-400' },
+                    { view: 'references' as NavigableView, label: 'Revision Studio', shortcut: 'Alt+6', icon: MotionRevisionStudioIcon, color: 'text-red-400' },
+                    { view: 'wellbeing' as NavigableView, label: 'Mind Space', shortcut: 'Rest', icon: MotionHeartIcon, color: 'text-rose-400' }
                   ].map((item) => {
                     const ItemIcon = item.icon;
                     return (
                       <button
                         key={item.view}
                         type="button"
+                        onMouseEnter={() => setHoveredQuickJump(item.view)}
+                        onMouseLeave={() => setHoveredQuickJump(null)}
                         onClick={() => {
                           onNavigate({ view: item.view, subjectId: null });
                           onClose();
@@ -596,7 +645,10 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
                         className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-900 border border-slate-800/90 hover:border-slate-700 text-left transition cursor-pointer group"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <ItemIcon className={`h-3.5 w-3.5 ${item.color} shrink-0`} />
+                          <ItemIcon
+                            hovered={hoveredQuickJump === item.view}
+                            className={`h-3.5 w-3.5 ${item.color} shrink-0`}
+                          />
                           <span className="text-[11px] font-bold text-slate-200 group-hover:text-white truncate">
                             {item.label}
                           </span>
@@ -657,14 +709,21 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
                   key={item.id}
                   onClick={() => handleItemSelect(item)}
                   onMouseEnter={() => setSelectedIndex(index)}
-                  className={`w-full flex items-start gap-3 p-3 rounded-xl border text-left cursor-pointer transition-all ${
-                    isSelected
-                      ? 'bg-slate-900/75 border-slate-700 shadow-lg'
-                      : 'bg-transparent border-transparent'
-                  }`}
+                  className="relative w-full flex items-start gap-3 p-3 rounded-xl text-left cursor-pointer transition-colors"
                 >
+                  {isSelected && (
+                    <motion.span
+                      layoutId="universal-search-active-row"
+                      transition={
+                        prefersReducedMotion
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 460, damping: 34 }
+                      }
+                      className="absolute inset-0 rounded-xl bg-slate-900/80 border border-slate-700 shadow-lg"
+                    />
+                  )}
                   {/* Visual Icons */}
-                  <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 border ${
+                  <div className={`relative z-10 h-8 w-8 rounded-lg flex items-center justify-center shrink-0 border ${
                     item.category === 'navigation' ? 'bg-cav-accent/15 text-cav-accent border-cav-accent/25' :
                     item.category === 'syllabus' ? 'bg-amber-500/10 text-amber-500 border-amber-500/15' :
                     item.category === 'sections' ? 'bg-blue-500/10 text-blue-500 border-blue-500/15' :
@@ -681,7 +740,7 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
                   </div>
 
                   {/* Context Content block */}
-                  <div className="flex-1 min-w-0 space-y-0.5">
+                  <div className="relative z-10 flex-1 min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
                       {/* Subject Name pill */}
                       {item.category === 'navigation' && !item.id.startsWith('nav_sub_') ? (
@@ -713,7 +772,7 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
                   </div>
 
                   {/* Navigation indicator */}
-                  <div className="shrink-0 flex items-center self-center pl-2">
+                  <div className="relative z-10 shrink-0 flex items-center self-center pl-2">
                     {isSelected ? (
                       <span className="flex items-center gap-1 text-[9px] font-mono font-bold text-cav-accent whitespace-nowrap bg-cav-accent/10 border border-cav-accent/15 px-1.5 py-0.5 rounded">
                         <span>GO</span>
@@ -751,7 +810,7 @@ export default function UniversalSearch({ isOpen, onClose, onNavigate }: Univers
           </span>
         </div>
 
-      </div>
+      </motion.div>
     </div>
     </ModalPortal>
   );

@@ -75,7 +75,9 @@ const SUBJECT_BADGE_STYLES: Record<SubjectId, string> = {
   CMAFinalCMA: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
   CMAFinalCFR: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
   CMAFinalIDT: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-  CMAFinalSPBV: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+  CMAFinalSPBV: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+  CMAFinalRMBI: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+  CMAFinalES: 'bg-rose-500/15 text-rose-300 border-rose-500/30'
 };
 
 function formatMinsToHoursMins(mins: number): string {

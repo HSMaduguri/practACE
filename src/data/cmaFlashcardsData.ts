@@ -1290,6 +1290,44 @@ const RAW_CMA_CONCEPT_FLASHCARDS: RawCmaCard[] = [
       </ul>
     </div>`,
     summaryClean: 'FCFF is discounted at WACC to find Enterprise Value; FCFE is discounted at Ke to find Equity Value; Beneish M-Score > -1.78 flags earnings manipulation.'
+  },
+  {
+    id: 'fc-cma-final-9',
+    subjectId: 'CMAFinalRMBI',
+    category: 'Risk Management in Banking and Insurance',
+    statutoryRef: 'CMA Final Paper 20B · RBI Basel III CRAR, LCR & IRDAI Solvency Margin',
+    examImportance: 'Critical',
+    question: 'Summarize RBI Basel III Capital Adequacy (CRAR) thresholds, Liquidity Coverage Ratio (LCR), and IRDAI Insurance Solvency Ratio.',
+    answerHtml: `<div class="space-y-2 text-xs">
+      <ul class="list-disc list-inside space-y-1.5 text-slate-300">
+        <li><span class="font-bold text-amber-400">RBI Basel III Capital Ratios:</span>
+          Minimum Total CRAR = <span class="text-white font-bold">9.0%</span> (+ <span class="text-white font-bold">2.5%</span> Capital Conservation Buffer = <span class="text-white font-bold">11.5%</span>); Minimum CET1 = <span class="text-white font-bold">5.5%</span> (8.0% with CCB); Tier 1 = <span class="text-white font-bold">7.0%</span>.</li>
+        <li><span class="font-bold text-sky-400">Liquidity Risk (LCR &amp; NSFR):</span>
+          <code>LCR = HQLA / Total Net Cash Outflows (30 days) ≥ 100%</code>; <code>NSFR = Available Stable Funding / Required Stable Funding ≥ 100%</code>.</li>
+        <li><span class="font-bold text-emerald-400">IRDAI Solvency Ratio (Sec 64VA):</span>
+          <code>Solvency Ratio = Available Solvency Margin (ASM) / Required Solvency Margin (RSM) ≥ 1.50</code> (150% control level).</li>
+      </ul>
+    </div>`,
+    summaryClean: 'RBI Basel III mandates 11.5% CRAR (incl. 2.5% CCB) and LCR/NSFR ≥ 100%; IRDAI requires insurers to maintain Solvency Ratio (ASM/RSM) ≥ 1.50.'
+  },
+  {
+    id: 'fc-cma-final-10',
+    subjectId: 'CMAFinalES',
+    category: 'Entrepreneurship and Start Up',
+    statutoryRef: 'CMA Final Paper 20C · DPIIT Startup Criteria, Burn Rate, Runway & Pre/Post-Money Valuation',
+    examImportance: 'Critical',
+    question: 'State DPIIT Startup Recognition limits and key Startup Financing equations (Pre-Money vs Post-Money Valuation, Dilution, and Runway).',
+    answerHtml: `<div class="space-y-2 text-xs">
+      <ul class="list-disc list-inside space-y-1.5 text-slate-300">
+        <li><span class="font-bold text-amber-400">DPIIT Recognition Thresholds:</span>
+          Age ≤ <span class="text-white font-bold">10 years</span> from incorporation (Pvt Ltd, Partnership, or LLP) and turnover ≤ <span class="text-white font-bold">₹100 Crore</span> in any financial year; eligible for 3-year consecutive tax holiday under <span class="text-white font-bold">Sec 80-IAC</span>.</li>
+        <li><span class="font-bold text-sky-400">Pre-Money vs Post-Money Valuation:</span>
+          <code>Post-Money Valuation = Pre-Money Valuation + New Investment</code>; <code>Investor Equity % = Investment / Post-Money Valuation</code>.</li>
+        <li><span class="font-bold text-emerald-400">Unit Economics &amp; Cash Runway:</span>
+          <code>Cash Runway (Months) = Cash Balance / Net Monthly Burn Rate</code>; healthy SaaS/startup benchmark targets <code>LTV : CAC ≥ 3 : 1</code>.</li>
+      </ul>
+    </div>`,
+    summaryClean: 'DPIIT Startups require age ≤ 10 yrs and turnover ≤ ₹100 Cr; Post-Money = Pre-Money + Investment; Runway = Cash Balance / Net Monthly Burn.'
   }
 ];
 

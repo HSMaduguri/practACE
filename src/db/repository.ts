@@ -12,6 +12,7 @@ import {
   peerRequests,
   practiceAttempts,
   revisionPlannerDocs,
+  studyBoardNotes,
   studyRooms,
   taskLists,
   tasks,
@@ -1837,3 +1838,214 @@ export async function updateUserRoleDb(
     wrapDbError('updateUserRoleDb', error);
   }
 }
+
+export interface StudyBoardNoteRow {
+  id: string;
+  content: string;
+  shape: string;
+  sizePreset: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color: string;
+  fontStyle: string;
+  zIndex: number;
+  subjectId: string | null;
+  isPinned: boolean;
+  pinnedOrder: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+const VALID_BOARD_SHAPES = new Set(['square', 'rectangle', 'circle', 'speech']);
+const VALID_BOARD_SIZES = new Set(['sm', 'md', 'lg']);
+const VALID_BOARD_COLORS = new Set(['parchment', 'gold', 'sage', 'sky', 'rose', 'lavender']);
+const VALID_BOARD_FONTS = new Set(['kalam', 'caveat', 'patrick']);
+
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+
+export async function fetchStudyBoardNotesDb(userId: string): Promise<StudyBoardNoteRow[]> {
+  try {
+    const rows = await db
+      .select()
+      .from(studyBoardNotes)
+      .where(eq(studyBoardNotes.userId, userId))
+      .orderBy(asc(studyBoardNotes.zIndex), asc(studyBoardNotes.createdAt));
+
+    return rows.map((row) => ({
+      id: row.id,
+      content: row.content,
+      shape: row.shape,
+      sizePreset: row.sizePreset,
+      x: row.x,
+      y: row.y,
+      width: row.width,
+      height: row.height,
+      color: row.color,
+      fontStyle: row.fontStyle || 'kalam',
+      zIndex: row.zIndex,
+      subjectId: row.subjectId ?? null,
+      isPinned: row.isPinned,
+      pinnedOrder: row.pinnedOrder ?? null,
+      createdAt: row.createdAt.getTime(),
+      updatedAt: row.updatedAt.getTime(),
+    }));
+  } catch (error) {
+    wrapDbError('fetchStudyBoardNotesDb', error);
+  }
+}
+
+export async function syncStudyBoardNotesDb(
+  userId: string,
+  rawNotes: unknown[],
+): Promise<StudyBoardNoteRow[]> {
+  try {
+    const sanitized: Array<{
+      id: string;
+      content: string;
+      shape: string;
+      sizePreset: string;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      color: string;
+      fontStyle: string;
+      zIndex: number;
+      subjectId: string | null;
+      isPinned: boolean;
+      pinnedOrder: number | null;
+      createdAt: Date;
+      updatedAt: Date;
+    }> = [];
+
+    const seenIds = new Set<string>();
+    let pinnedCount = 0;
+
+    for (const item of rawNotes.slice(0, 200)) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      const id = typeof obj.id === 'string' ? obj.id.trim().slice(0, 120) : '';
+      if (!id || seenIds.has(id)) continue;
+      seenIds.add(id);
+
+      const shape = typeof obj.shape === 'string' && VALID_BOARD_SHAPES.has(obj.shape) ? obj.shape : 'square';
+      const sizePreset =
+        typeof obj.sizePreset === 'string' && VALID_BOARD_SIZES.has(obj.sizePreset) ? obj.sizePreset : 'md';
+      const color = typeof obj.color === 'string' && VALID_BOARD_COLORS.has(obj.color) ? obj.color : 'parchment';
+      const fontStyle =
+        typeof obj.fontStyle === 'string' && VALID_BOARD_FONTS.has(obj.fontStyle) ? obj.fontStyle : 'kalam';
+      const content = typeof obj.content === 'string' ? obj.content.slice(0, 8000) : '';
+      const subjectId =
+        typeof obj.subjectId === 'string' && obj.subjectId.trim()
+          ? obj.subjectId.trim().slice(0, 64)
+          : null;
+
+      let isPinned = Boolean(obj.isPinned);
+      let pinnedOrder: number | null = null;
+      if (isPinned) {
+        if (pinnedCount < 3) {
+          pinnedOrder = clampInt(obj.pinnedOrder, 0, 2, pinnedCount);
+          pinnedCount += 1;
+        } else {
+          isPinned = false;
+        }
+      }
+
+      const createdMs = Number(obj.createdAt);
+      const updatedMs = Number(obj.updatedAt);
+      const createdAt = Number.isFinite(createdMs) && createdMs > 0 ? new Date(createdMs) : new Date();
+      const updatedAt = Number.isFinite(updatedMs) && updatedMs > 0 ? new Date(updatedMs) : new Date();
+
+      sanitized.push({
+        id,
+        content,
+        shape,
+        sizePreset,
+        x: clampInt(obj.x, 0, 4000, 40),
+        y: clampInt(obj.y, 0, 4000, 40),
+        width: clampInt(obj.width, 160, 600, 265),
+        height: clampInt(obj.height, 140, 560, 265),
+        color,
+        fontStyle,
+        zIndex: clampInt(obj.zIndex, 1, 100000, 1),
+        subjectId,
+        isPinned,
+        pinnedOrder,
+        createdAt,
+        updatedAt,
+      });
+    }
+
+    await db.transaction(async (tx) => {
+      const existingRows = await tx
+        .select({ id: studyBoardNotes.id })
+        .from(studyBoardNotes)
+        .where(eq(studyBoardNotes.userId, userId));
+
+      const incomingIds = new Set(sanitized.map((n) => n.id));
+      const idsToDelete = existingRows
+        .map((r) => r.id)
+        .filter((existingId) => !incomingIds.has(existingId));
+
+      if (idsToDelete.length > 0) {
+        await tx
+          .delete(studyBoardNotes)
+          .where(and(eq(studyBoardNotes.userId, userId), inArray(studyBoardNotes.id, idsToDelete)));
+      }
+
+      for (const note of sanitized) {
+        await tx
+          .insert(studyBoardNotes)
+          .values({
+            userId,
+            id: note.id,
+            content: note.content,
+            shape: note.shape,
+            sizePreset: note.sizePreset,
+            x: note.x,
+            y: note.y,
+            width: note.width,
+            height: note.height,
+            color: note.color,
+            fontStyle: note.fontStyle,
+            zIndex: note.zIndex,
+            subjectId: note.subjectId,
+            isPinned: note.isPinned,
+            pinnedOrder: note.pinnedOrder,
+            createdAt: note.createdAt,
+            updatedAt: note.updatedAt,
+          })
+          .onConflictDoUpdate({
+            target: [studyBoardNotes.userId, studyBoardNotes.id],
+            set: {
+              content: note.content,
+              shape: note.shape,
+              sizePreset: note.sizePreset,
+              x: note.x,
+              y: note.y,
+              width: note.width,
+              height: note.height,
+              color: note.color,
+              fontStyle: note.fontStyle,
+              zIndex: note.zIndex,
+              subjectId: note.subjectId,
+              isPinned: note.isPinned,
+              pinnedOrder: note.pinnedOrder,
+              updatedAt: note.updatedAt,
+            },
+          });
+      }
+    });
+
+    return fetchStudyBoardNotesDb(userId);
+  } catch (error) {
+    wrapDbError('syncStudyBoardNotesDb', error);
+  }
+}
+

@@ -48,6 +48,8 @@ const TAX_LAW_SUBJECTS = new Set<CMASubjectId>([
   'CMAFinalDT',
   'CMAFinalCMA',
   'CMAFinalIDT',
+  'CMAFinalRMBI',
+  'CMAFinalES',
 ]);
 
 const FORMULA_SUBJECTS = new Set<CMASubjectId>([
@@ -64,6 +66,8 @@ const FORMULA_SUBJECTS = new Set<CMASubjectId>([
   'CMAFinalSCM',
   'CMAFinalCFR',
   'CMAFinalSPBV',
+  'CMAFinalRMBI',
+  'CMAFinalES',
 ]);
 
 export const CMA_SUBJECTS_METADATA: Record<CMASubjectId, SubjectInfo> = (() => {
@@ -208,6 +212,36 @@ export const CMA_STATUTORY_SECTIONS: Partial<Record<CMASubjectId, StatutorySecti
       ],
     },
   ],
+  CMAFinalRMBI: [
+    {
+      number: 'Basel III (RBI Master Circular)',
+      heading: 'Capital Adequacy (CRAR) & Liquidity Coverage Norms',
+      purpose: 'Mandates minimum Tier 1, CET1, Capital Conservation Buffer (CCB), LCR, and NSFR ratios for Indian scheduled commercial banks.',
+      subsections: [
+        { number: 'Pillar 1', heading: 'Minimum Capital Requirements (CRAR)', purpose: 'Minimum Total Capital (CRAR) = 9% (plus 2.5% CCB = 11.5%); Minimum CET1 = 5.5% (8% with CCB); Minimum Tier 1 = 7%.' },
+        { number: 'Pillar 2 & 3', heading: 'Supervisory Review (ICAAP) & Market Discipline', purpose: 'Requires internal capital adequacy assessment process (ICAAP) and quarterly/semi-annual risk disclosures.' },
+      ],
+    },
+    {
+      number: 'Sec 64VA (Insurance Act / IRDAI)',
+      heading: 'Sufficiency of Assets & Required Solvency Margin (RSM)',
+      purpose: 'Requires every insurer to maintain an excess of assets over liabilities not less than the IRDAI-prescribed Control Level of Solvency (1.50).',
+      subsections: [
+        { number: 'Solvency Ratio', heading: 'ASM / RSM ≥ 1.50', purpose: 'Available Solvency Margin (ASM) divided by Required Solvency Margin (RSM) must at all times be at least 150%.' },
+      ],
+    },
+  ],
+  CMAFinalES: [
+    {
+      number: 'DPIIT Notification G.S.R. 127(E)',
+      heading: 'Startup India Recognition Eligibility & Tax Incentives',
+      purpose: 'Defines eligible entity forms, age limit, turnover cap, and innovation criteria for DPIIT Startup recognition and Sec 80-IAC tax holiday.',
+      subsections: [
+        { number: 'Eligibility', heading: 'Up to 10 Years & Turnover ≤ ₹100 Crore', purpose: 'Private Limited Company, Partnership Firm, or LLP incorporated within 10 years with annual turnover not exceeding ₹100 Crore in any financial year.' },
+        { number: 'Sec 80-IAC', heading: '3-Year Consecutive Profit Tax Holiday', purpose: '100% deduction of profits for 3 consecutive assessment years out of 10 years from incorporation upon Inter-Ministerial Board (IMB) certification.' },
+      ],
+    },
+  ],
 };
 
 export const CMA_LIMITS_RATES: Partial<Record<CMASubjectId, LimitRateItem[]>> = {
@@ -217,6 +251,17 @@ export const CMA_LIMITS_RATES: Partial<Record<CMASubjectId, LimitRateItem[]>> = 
     { item: 'Cost Audit — Regulated Sector (Rule 4(1) CCRA 2014)', limitRate: 'Overall ≥ ₹50 Cr & Product ≥ ₹25 Cr', remarks: 'Both overall turnover and covered product/service turnover thresholds must be met.' },
     { item: 'Cost Audit — Non-Regulated Sector (Rule 4(2) CCRA 2014)', limitRate: 'Overall ≥ ₹100 Cr & Product ≥ ₹35 Cr', remarks: 'Exempt if export revenue in forex > 75% of total revenue or operating from SEZ.' },
     { item: 'Cost Auditor Appointment Timeline (Rule 6(1))', limitRate: 'Within 180 Days of FY commencement', remarks: 'Intimate Central Government in Form CRA-2 within 30 days of Board meeting or 180 days of FY start, whichever is earlier.' },
+  ],
+  CMAFinalRMBI: [
+    { item: 'RBI Basel III Minimum CRAR (incl. CCB)', limitRate: '11.5% (9% CRAR + 2.5% CCB)', remarks: 'Minimum CET1 = 5.5% (8.0% with CCB); Minimum Tier 1 Capital = 7.0%.' },
+    { item: 'Liquidity Coverage Ratio (LCR) & NSFR', limitRate: '≥ 100%', remarks: 'High-Quality Liquid Assets (HQLA) / Total Net Cash Outflows over 30-day stress period ≥ 100%.' },
+    { item: 'NPA Classification Overdue Threshold', limitRate: '> 90 Days Overdue', remarks: 'Sub-standard (≤ 12 months NPA), Doubtful (D1/D2/D3), and Loss assets with tiered RBI provisioning.' },
+    { item: 'IRDAI Control Level of Solvency Ratio', limitRate: '≥ 1.50 (150%)', remarks: 'Available Solvency Margin (ASM) / Required Solvency Margin (RSM) mandatory for Life & General Insurers.' },
+  ],
+  CMAFinalES: [
+    { item: 'DPIIT Startup Age Limit', limitRate: 'Up to 10 Years from Incorporation', remarks: 'Applies to Pvt Ltd Company, Registered Partnership Firm, or LLP.' },
+    { item: 'DPIIT Startup Turnover Ceiling', limitRate: '≤ ₹100 Crore in any FY', remarks: 'Must work toward innovation, improvement of products/processes, or scalable employment/wealth creation.' },
+    { item: 'Income Tax Sec 80-IAC Deduction', limitRate: '100% for 3 of 10 Years', remarks: 'Requires Inter-Ministerial Board (IMB) certification for eligible Private Ltd / LLP startups.' },
   ],
 };
 

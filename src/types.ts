@@ -19,6 +19,8 @@ export type CMAIntermediateSubjectId =
   | 'CMAInterCAA'
   | 'CMAInterFMDA'
   | 'CMAInterMA';
+export type CMAFinalElective = '20A' | '20B' | '20C';
+
 export type CMAFinalSubjectId =
   | 'CMAFinalLaw'
   | 'CMAFinalSFM'
@@ -27,7 +29,9 @@ export type CMAFinalSubjectId =
   | 'CMAFinalCMA'
   | 'CMAFinalCFR'
   | 'CMAFinalIDT'
-  | 'CMAFinalSPBV';
+  | 'CMAFinalSPBV'
+  | 'CMAFinalRMBI'
+  | 'CMAFinalES';
 
 export type CMASubjectId = CMAFoundationSubjectId | CMAIntermediateSubjectId | CMAFinalSubjectId;
 export type SubjectId = FinalSubjectId | IntermediateSubjectId | FoundationSubjectId | CMASubjectId;
@@ -52,7 +56,7 @@ export const CMA_INTERMEDIATE_SUBJECT_IDS: CMAIntermediateSubjectId[] = [
   'CMAInterFMDA',
   'CMAInterMA',
 ];
-export const CMA_FINAL_SUBJECT_IDS: CMAFinalSubjectId[] = [
+export const CMA_FINAL_CORE_SUBJECT_IDS: CMAFinalSubjectId[] = [
   'CMAFinalLaw',
   'CMAFinalSFM',
   'CMAFinalDT',
@@ -60,7 +64,17 @@ export const CMA_FINAL_SUBJECT_IDS: CMAFinalSubjectId[] = [
   'CMAFinalCMA',
   'CMAFinalCFR',
   'CMAFinalIDT',
+];
+
+export const CMA_FINAL_ELECTIVE_SUBJECT_IDS: CMAFinalSubjectId[] = [
   'CMAFinalSPBV',
+  'CMAFinalRMBI',
+  'CMAFinalES',
+];
+
+export const CMA_FINAL_SUBJECT_IDS: CMAFinalSubjectId[] = [
+  ...CMA_FINAL_CORE_SUBJECT_IDS,
+  ...CMA_FINAL_ELECTIVE_SUBJECT_IDS,
 ];
 
 export const SUBJECT_COLORS: Record<SubjectId, { text: string; bg: string; border: string; glow: string; colorCode: string }> = {
@@ -97,7 +111,7 @@ export const SUBJECT_COLORS: Record<SubjectId, { text: string; bg: string; borde
   CMAInterCAA: { text: 'text-[#10B981]', bg: 'bg-[#10B981]/10', border: 'border-[#10B981]/20', glow: 'shadow-[#10B981]/10', colorCode: '#10B981' },
   CMAInterFMDA: { text: 'text-[#FFD166]', bg: 'bg-[#FFD166]/10', border: 'border-[#FFD166]/20', glow: 'shadow-[#FFD166]/10', colorCode: '#FFD166' },
   CMAInterMA: { text: 'text-[#F472B6]', bg: 'bg-[#F472B6]/10', border: 'border-[#F472B6]/20', glow: 'shadow-[#F472B6]/10', colorCode: '#F472B6' },
-  // CMA Final (4 + 4 Papers: P13 - P20)
+  // CMA Final (Group 3: P13-P16, Group 4: P17-P20A/B/C)
   CMAFinalLaw: { text: 'text-[#9D4EDD]', bg: 'bg-[#9D4EDD]/10', border: 'border-[#9D4EDD]/20', glow: 'shadow-[#9D4EDD]/10', colorCode: '#9D4EDD' },
   CMAFinalSFM: { text: 'text-[#FF3366]', bg: 'bg-[#FF3366]/10', border: 'border-[#FF3366]/20', glow: 'shadow-[#FF3366]/10', colorCode: '#FF3366' },
   CMAFinalDT: { text: 'text-[#FF9F1C]', bg: 'bg-[#FF9F1C]/10', border: 'border-[#FF9F1C]/20', glow: 'shadow-[#FF9F1C]/10', colorCode: '#FF9F1C' },
@@ -106,6 +120,8 @@ export const SUBJECT_COLORS: Record<SubjectId, { text: string; bg: string; borde
   CMAFinalCFR: { text: 'text-[#00D2FF]', bg: 'bg-[#00D2FF]/10', border: 'border-[#00D2FF]/20', glow: 'shadow-[#00D2FF]/10', colorCode: '#00D2FF' },
   CMAFinalIDT: { text: 'text-[#10B981]', bg: 'bg-[#10B981]/10', border: 'border-[#10B981]/20', glow: 'shadow-[#10B981]/10', colorCode: '#10B981' },
   CMAFinalSPBV: { text: 'text-[#FFD166]', bg: 'bg-[#FFD166]/10', border: 'border-[#FFD166]/20', glow: 'shadow-[#FFD166]/10', colorCode: '#FFD166' },
+  CMAFinalRMBI: { text: 'text-[#F59E0B]', bg: 'bg-[#F59E0B]/10', border: 'border-[#F59E0B]/20', glow: 'shadow-[#F59E0B]/10', colorCode: '#F59E0B' },
+  CMAFinalES: { text: 'text-[#A78BFA]', bg: 'bg-[#A78BFA]/10', border: 'border-[#A78BFA]/20', glow: 'shadow-[#A78BFA]/10', colorCode: '#A78BFA' },
 };
 
 export const SUBJECT_NAMES: Record<SubjectId, string> = {
@@ -142,7 +158,7 @@ export const SUBJECT_NAMES: Record<SubjectId, string> = {
   CMAInterCAA: 'Corporate Accounting and Auditing',
   CMAInterFMDA: 'Financial Management and Business Data Analytics',
   CMAInterMA: 'Management Accounting',
-  // CMA Final (4 + 4 Papers)
+  // CMA Final (Group 3: P13-P16, Group 4: P17-P20A/B/C)
   CMAFinalLaw: 'Corporate and Economic Laws',
   CMAFinalSFM: 'Strategic Financial Management',
   CMAFinalDT: 'Direct Tax Laws and International Taxation',
@@ -151,6 +167,8 @@ export const SUBJECT_NAMES: Record<SubjectId, string> = {
   CMAFinalCFR: 'Corporate Financial Reporting',
   CMAFinalIDT: 'Indirect Tax Laws and Practice',
   CMAFinalSPBV: 'Strategic Performance Management and Business Valuation',
+  CMAFinalRMBI: 'Risk Management in Banking and Insurance',
+  CMAFinalES: 'Entrepreneurship and Start Up',
 };
 
 export const SUBJECT_SHORT_LABELS: Record<SubjectId, string> = {
@@ -196,6 +214,8 @@ export const SUBJECT_SHORT_LABELS: Record<SubjectId, string> = {
   CMAFinalCFR: 'CFR',
   CMAFinalIDT: 'IDT',
   CMAFinalSPBV: 'SPBV',
+  CMAFinalRMBI: 'RMBI',
+  CMAFinalES: 'ES',
 };
 
 export function getSubjectShortLabel(subjectId?: string | null): string {

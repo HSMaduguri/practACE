@@ -67,12 +67,18 @@ import {
   CALevel,
   CourseStream,
   BaseLevelStage,
+  CMAFinalElective,
+  CMA_FINAL_ELECTIVES,
   CA_CURRICULUM_LEVELS,
   useCALevel,
+  useCMAFinalElective,
   getCourseFromCALevel,
   getBaseStageFromCALevel,
   resolveCALevel,
   isFoundationLevel,
+  getSelectedCMAFinalElective,
+  setSelectedCMAFinalElective,
+  normalizeCMAFinalElective,
 } from '../data/curriculumLevels';
 import {
   getLevelSubjectIds,
@@ -196,8 +202,9 @@ export default function ProfileView({
   const isCourseLevelSelected = useHasCourseLevelSelected();
   const caLevel = useCALevel();
   const activeCoursePreference = useCoursePreference(caLevel);
+  const activeCmaFinalElective = useCMAFinalElective();
   const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
-  const levelSubjects = getActiveGroupSubjectIds(caLevel, activeCoursePreference);
+  const levelSubjects = getActiveGroupSubjectIds(caLevel, activeCoursePreference, activeCmaFinalElective);
   const [selectedCourse, setSelectedCourse] = useState<CourseStream | ''>(() =>
     hasExplicitCourseLevelSelection() ? getCourseFromCALevel(caLevel) : ''
   );
@@ -205,6 +212,9 @@ export default function ProfileView({
     hasExplicitCourseLevelSelection() ? getBaseStageFromCALevel(caLevel) : ''
   );
   const [selectedCALevel, setSelectedCALevelState] = useState<CALevel>(caLevel);
+  const [selectedCMAFinalElective, setSelectedCMAFinalElectiveState] = useState<CMAFinalElective>(() =>
+    normalizeCMAFinalElective(currentUser?.cmaFinalElective ?? getSelectedCMAFinalElective())
+  );
   const [selectedAttemptDate, setSelectedAttemptDate] = useState<string>(() =>
     hasExplicitCourseLevelSelection() && examDate && /^\d{4}-\d{2}-\d{2}$/.test(examDate)
       ? examDate
@@ -221,6 +231,10 @@ export default function ProfileView({
   const [selectedEmote, setSelectedEmote] = useState('');
   const [localExamDate, setLocalExamDate] = useState(examDate);
   const [localDailyGoal, setLocalDailyGoal] = useState(dailyGoalMinutes);
+
+  useEffect(() => {
+    setSelectedCMAFinalElectiveState(activeCmaFinalElective);
+  }, [activeCmaFinalElective]);
   const [studyStatus, setStudyStatus] = useState('');
   const [customHandleInput, setCustomHandleInput] = useState('');
   const [activeStudentHandle, setActiveStudentHandle] = useState('');
@@ -562,6 +576,10 @@ export default function ProfileView({
     setLocalExamDate(resolvedAttempt);
     const normalizedPref = setSelectedCoursePreference(coursePreference, newLevel);
     setCoursePreference(normalizedPref);
+    const normalizedElective =
+      newLevel === 'cma_final'
+        ? setSelectedCMAFinalElective(selectedCMAFinalElective)
+        : getSelectedCMAFinalElective();
 
     try {
       if (resolvedAttempt) {
@@ -593,6 +611,7 @@ export default function ProfileView({
             course: resolvedCourse,
             caLevel: newLevel,
             coursePreference: normalizedPref,
+            ...(newLevel === 'cma_final' ? { cmaFinalElective: normalizedElective } : {}),
             courseLevelSelected: true,
             [examField]: resolvedAttempt,
             updatedAt: new Date().toISOString()
@@ -604,6 +623,7 @@ export default function ProfileView({
           course: resolvedCourse,
           caLevel: newLevel,
           coursePreference: normalizedPref,
+          ...(newLevel === 'cma_final' ? { cmaFinalElective: normalizedElective } : {}),
           courseLevelSelected: true,
           [examField]: resolvedAttempt
         };
@@ -655,6 +675,10 @@ export default function ProfileView({
 
       const normalizedCoursePref = setSelectedCoursePreference(coursePreference, selectedCALevel);
       setCoursePreference(normalizedCoursePref);
+      const normalizedElective =
+        selectedCALevel === 'cma_final'
+          ? setSelectedCMAFinalElective(selectedCMAFinalElective)
+          : getSelectedCMAFinalElective();
       if (selectedCALevel !== caLevel) {
         switchWorkspaceCALevel(selectedCALevel);
       }
@@ -669,6 +693,7 @@ export default function ProfileView({
         motto: motto.trim(),
         caLevel: selectedCALevel,
         coursePreference: normalizedCoursePref,
+        ...(selectedCALevel === 'cma_final' ? { cmaFinalElective: normalizedElective } : {}),
         emote: selectedEmote,
         [examDateField]: localExamDate,
         [dailyGoalField]: Number(localDailyGoal),
@@ -1419,6 +1444,12 @@ export default function ProfileView({
                           : 'Not Selected'}
                       </>
                     )}
+                    {selectedCALevel === 'cma_final' && (
+                      <>
+                        {' · '}
+                        Paper {selectedCMAFinalElective}
+                      </>
+                    )}
                   </>
                 ) : (
                   'Not Selected'
@@ -1543,7 +1574,10 @@ export default function ProfileView({
                       {!isFoundationLevel(selectedCALevel) && (
                         <option value="">Not Selected</option>
                       )}
-                      {getGroupOptionsForLevel(selectedCALevel).map((opt) => (
+                      {getGroupOptionsForLevel(
+                        selectedCALevel,
+                        selectedCALevel === 'cma_final' ? selectedCMAFinalElective : undefined
+                      ).map((opt) => (
                         <option key={opt.value} value={opt.value}>
                           {opt.label}
                         </option>
@@ -1615,6 +1649,47 @@ export default function ProfileView({
                 </button>
               </div>
             </div>
+
+            {/* CMA Final Paper 20 Elective Selection (Group 4: 20A / 20B / 20C) */}
+            {selectedCourse === 'CMA' && selectedStage === 'final' && (
+              <div className="pt-3 border-t border-cav-border/70 space-y-2.5 text-left">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[10.5px] uppercase tracking-wider font-extrabold text-amber-300 font-mono">
+                    CMA Final Paper 20 Elective (Group 4 · Pick 1 of 3)
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-400">
+                    Sets your active CMA Final syllabus (Papers 13–{selectedCMAFinalElective})
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                  {CMA_FINAL_ELECTIVES.map((opt) => {
+                    const isSelected = selectedCMAFinalElective === opt.code;
+                    return (
+                      <button
+                        key={opt.code}
+                        type="button"
+                        onClick={() => setSelectedCMAFinalElectiveState(opt.code)}
+                        className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between gap-1.5 ${
+                          isSelected
+                            ? 'bg-amber-500/15 border-amber-400/80 text-white shadow-[0_0_16px_-4px_rgba(245,158,11,0.35)]'
+                            : 'bg-slate-950/70 border-slate-800 hover:border-amber-400/45 text-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/40 text-[10px] font-mono font-extrabold text-amber-300">
+                            {opt.code}
+                          </span>
+                          {isSelected && <Check className="h-3.5 w-3.5 text-amber-400 shrink-0" />}
+                        </div>
+                        <div className="text-xs font-extrabold leading-snug text-white">
+                          {opt.fullName}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {isEditingProfile && (
@@ -1802,7 +1877,10 @@ export default function ProfileView({
                           : 'bg-cav-input border-cav-border hover:border-slate-700 focus:border-cav-accent text-white cursor-pointer'
                       }`}
                     >
-                      {getGroupOptionsForLevel(selectedCALevel).map((opt) => (
+                      {getGroupOptionsForLevel(
+                        selectedCALevel,
+                        selectedCALevel === 'cma_final' ? selectedCMAFinalElective : undefined
+                      ).map((opt) => (
                         <option key={opt.value} value={opt.value}>
                           {opt.label}
                         </option>
@@ -1810,6 +1888,28 @@ export default function ProfileView({
                     </select>
                   </div>
                 </div>
+
+                {/* CMA Final Paper 20 Elective inside Edit Profile */}
+                {selectedCALevel === 'cma_final' && (
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <label className="text-[11px] uppercase tracking-wider font-extrabold text-amber-300 font-mono block">
+                      CMA Final Paper 20 Elective (Group 4 · Pick 1 of 3)
+                    </label>
+                    <select
+                      value={selectedCMAFinalElective}
+                      onChange={(e) =>
+                        setSelectedCMAFinalElectiveState(normalizeCMAFinalElective(e.target.value))
+                      }
+                      className="w-full h-10 bg-cav-input border border-amber-400/40 hover:border-amber-400/70 focus:border-amber-400 px-3.5 text-xs rounded-xl text-white font-semibold transition cursor-pointer"
+                    >
+                      {CMA_FINAL_ELECTIVES.map((opt) => (
+                        <option key={opt.code} value={opt.code}>
+                          {opt.code} — {opt.fullName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 
                 {/* Daily Goal */}
                 <div className="space-y-1.5">

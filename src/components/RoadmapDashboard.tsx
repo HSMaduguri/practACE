@@ -251,6 +251,8 @@ const SUBJECT_THEMES: Record<SubjectId | 'CUSTOM', {
   CMAFinalCFR: { color: '#6366f1', badge: 'bg-indigo-950 text-indigo-300 border-indigo-600', ring: 'ring-indigo-500/50', text: 'text-indigo-300', bgGrad: 'from-indigo-500 to-violet-600' },
   CMAFinalIDT: { color: '#f59e0b', badge: 'bg-amber-950 text-amber-300 border-amber-600', ring: 'ring-amber-500/50', text: 'text-amber-300', bgGrad: 'from-amber-500 to-orange-600' },
   CMAFinalSPBV: { color: '#10b981', badge: 'bg-emerald-950 text-emerald-300 border-emerald-600', ring: 'ring-emerald-500/50', text: 'text-emerald-300', bgGrad: 'from-emerald-500 to-teal-600' },
+  CMAFinalRMBI: { color: '#06b6d4', badge: 'bg-cyan-950 text-cyan-300 border-cyan-600', ring: 'ring-cyan-500/50', text: 'text-cyan-300', bgGrad: 'from-cyan-500 to-sky-600' },
+  CMAFinalES: { color: '#f43f5e', badge: 'bg-rose-950 text-rose-300 border-rose-600', ring: 'ring-rose-500/50', text: 'text-rose-300', bgGrad: 'from-rose-500 to-pink-600' },
   CUSTOM: {
     color: '#14b8a6',
     badge: 'bg-teal-950 text-teal-300 border-teal-600',
@@ -296,7 +298,9 @@ const SUBJECT_FULL_NAMES: Record<SubjectId, string> = {
   CMAFinalCMA: 'Cost & Management Audit (Paper 17)',
   CMAFinalCFR: 'Corporate Financial Reporting (Paper 18)',
   CMAFinalIDT: 'Indirect Tax Laws & Practice (Paper 19)',
-  CMAFinalSPBV: 'Strategic Performance Mgmt & Business Valuation (Paper 20)'
+  CMAFinalSPBV: 'Strategic Performance Mgmt & Business Valuation (Paper 20A)',
+  CMAFinalRMBI: 'Risk Management in Banking and Insurance (Paper 20B)',
+  CMAFinalES: 'Entrepreneurship and Start Up (Paper 20C)'
 };
 
 const BASE_STORAGE_KEY_CHECKPOINTS = 'practca_roadmap_user_checkpoints';
@@ -3397,7 +3401,9 @@ export default function RoadmapDashboard({
       CMAFinalCMA: 'Cost & Management Audit',
       CMAFinalCFR: 'Corp. Financial Reporting',
       CMAFinalIDT: 'Indirect Tax Laws & Practice',
-      CMAFinalSPBV: 'Strategic Perf. & Valuation'
+      CMAFinalSPBV: 'Strategic Perf. & Valuation',
+      CMAFinalRMBI: 'Risk Mgmt in Banking & Ins.',
+      CMAFinalES: 'Entrepreneurship & Start Up'
     };
     const cleanSub = conciseMap[subId] || strippedPaper;
     if (customTitle && customTitle.trim()) {

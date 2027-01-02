@@ -14,6 +14,7 @@ import {
   deleteAccountDataDb,
   deleteDocumentBySegments,
   fetchMistakeQueueDb,
+  fetchStudyBoardNotesDb,
   getDocumentBySegments,
   getOrCreateUser,
   getOwnUsernameDb,
@@ -22,6 +23,7 @@ import {
   listUsernamesDb,
   releaseUsernameDb,
   syncMistakeQueueDb,
+  syncStudyBoardNotesDb,
   updateUserRoleDb,
   upsertDocumentBySegments,
   type StoreConstraint,
@@ -1305,6 +1307,32 @@ app.put("/api/db/mistake-queue", requireAuth, async (req: AuthRequest, res) => {
   }
 });
 
+// Study Board Sticky Notes Cloud Sync Endpoints
+app.get("/api/study-board", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const actor = await resolveVerifiedActor(req);
+    const notes = await fetchStudyBoardNotesDb(actor.uid);
+    return res.status(200).json({ notes });
+  } catch (error: unknown) {
+    console.error("Failed to fetch Study Board notes:", error);
+    const message = error instanceof Error ? error.message : "Failed to load Study Board notes.";
+    return res.status(500).json({ error: message });
+  }
+});
+
+app.put("/api/study-board", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const actor = await resolveVerifiedActor(req);
+    const incomingNotes = Array.isArray(req.body?.notes) ? req.body.notes : [];
+    const notes = await syncStudyBoardNotesDb(actor.uid, incomingNotes);
+    return res.status(200).json({ notes });
+  } catch (error: unknown) {
+    console.error("Failed to sync Study Board notes:", error);
+    const message = error instanceof Error ? error.message : "Failed to save Study Board notes.";
+    return res.status(500).json({ error: message });
+  }
+});
+
 const PUBLISHED_FALLBACK_ORIGIN = "https://ais-pre-fwhffowdtb5gogqqr6bfmm-644692813709.asia-east1.run.app";
 
 const SITEMAP_ROUTES: Array<{ path: string; changefreq: string; priority: string }> = [
@@ -1438,6 +1466,7 @@ async function start() {
     });
   } else {
     // Production Mode
+    app.use("/src/assets/images", express.static(path.join(process.cwd(), "src", "assets", "images")));
     app.use(express.static(distPath));
     app.get("*", (req, res) => {
       res.sendFile(path.join(distPath, "index.html"));

@@ -35,7 +35,7 @@ import {
   STORAGE_KEY_CHAPTER_PLAN_INPUTS,
   STORAGE_KEY_PHASE_REVIEW_HISTORY
 } from '../utils/automatedStudyPlannerEngine';
-import { CA_CURRICULUM_LEVELS, useCALevel } from '../data/curriculumLevels';
+import { CA_CURRICULUM_LEVELS, useCALevel, useCMAFinalElective } from '../data/curriculumLevels';
 import {
   getLevelSubjectIds,
   getLevelScopedKey,
@@ -108,7 +108,9 @@ const SUBJECT_NAMES_MAP: Record<SubjectId, string> = {
   CMAFinalCMA: 'Paper 17: Cost & Management Audit',
   CMAFinalCFR: 'Paper 18: Corporate Financial Reporting',
   CMAFinalIDT: 'Paper 19: Indirect Tax Laws & Practice',
-  CMAFinalSPBV: 'Paper 20: Strategic Performance Mgmt & Business Valuation'
+  CMAFinalSPBV: 'Paper 20A: Strategic Performance Mgmt & Business Valuation',
+  CMAFinalRMBI: 'Paper 20B: Risk Management in Banking and Insurance',
+  CMAFinalES: 'Paper 20C: Entrepreneurship and Start Up'
 };
 
 const WEEKDAY_KEYS: DayOfWeekKey[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
@@ -127,10 +129,11 @@ export default function AutomatedStudyPlannerWorkbench({
 }: AutomatedStudyPlannerWorkbenchProps) {
   const caLevel = useCALevel();
   const coursePreference = useCoursePreference(caLevel);
+  const cmaFinalElective = useCMAFinalElective();
   const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
   const ALL_SUBJECTS = useMemo(
-    () => getActiveGroupSubjectIds(caLevel, coursePreference),
-    [caLevel, coursePreference]
+    () => getActiveGroupSubjectIds(caLevel, coursePreference, cmaFinalElective),
+    [caLevel, coursePreference, cmaFinalElective]
   );
 
   const [activeTab, setActiveTab] = useState<'setup' | 'chapters' | 'amend' | 'icai_reference'>(

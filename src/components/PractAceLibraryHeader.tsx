@@ -1,13 +1,34 @@
 import React, { useState } from 'react';
-import { BrainCircuit, Youtube, Target, FileText, Library, Layers, Zap, Trash2, Lock } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { SubjectId, getSubjectShortLabel } from '../types';
 import { StudyVaultTabId } from './StudyVaultInterconnectBar';
-import { CA_CURRICULUM_LEVELS, isFoundationLevel, useCALevel } from '../data/curriculumLevels';
+import {
+  CA_CURRICULUM_LEVELS,
+  CMA_FINAL_ELECTIVES,
+  isFoundationLevel,
+  useCALevel,
+  useCMAFinalElective,
+  setSelectedCMAFinalElective,
+  getElectiveForCMAFinalSubjectId,
+  getSelectedCMAFinalPaper20SubjectId,
+} from '../data/curriculumLevels';
 import {
   getActiveGroupSubjectSpecs,
   getShortGroupLabelForLevel,
+  shouldShowGroup2ForPreference,
   useCoursePreference,
 } from '../utils/levelStorage';
+import {
+  MotionIconProps,
+  MotionKnowledgeHubIcon,
+  MotionLayersIcon,
+  MotionLibraryIcon,
+  MotionLockIcon,
+  MotionPracticeArenaIcon,
+  MotionQuestionBankIcon,
+  MotionRevisionStudioIcon,
+  MotionZapIcon,
+} from './MotionSystemIcons';
 
 interface PractAceLibraryHeaderProps {
   activePillar: StudyVaultTabId;
@@ -24,7 +45,7 @@ const PILLARS: {
   id: StudyVaultTabId;
   label: string;
   shortDesc: string;
-  icon: React.FC<{ className?: string }>;
+  icon: React.FC<MotionIconProps>;
   activeClass: string;
   inactiveIconClass: string;
   badgeClass: string;
@@ -33,7 +54,7 @@ const PILLARS: {
     id: 'subjects',
     label: 'Knowledge Hub',
     shortDesc: 'Statutory Blueprint, ICAI Summaries & Amendments',
-    icon: BrainCircuit,
+    icon: MotionKnowledgeHubIcon,
     activeClass: 'bg-gradient-to-r from-violet-400 to-purple-400 text-slate-950 border-violet-300 shadow-[0_0_14px_rgba(139,92,246,0.3)] font-black',
     inactiveIconClass: 'text-violet-400',
     badgeClass: 'bg-violet-500/15 text-violet-300 border-violet-500/35',
@@ -42,7 +63,7 @@ const PILLARS: {
     id: 'references',
     label: 'Revision Studio',
     shortDesc: 'Curated Faculty Marathon Lectures & Fast-Track Capsules',
-    icon: Youtube,
+    icon: MotionRevisionStudioIcon,
     activeClass: 'bg-gradient-to-r from-rose-400 to-red-400 text-slate-950 border-rose-300 shadow-[0_0_14px_rgba(244,63,94,0.3)] font-black',
     inactiveIconClass: 'text-red-400',
     badgeClass: 'bg-red-500/15 text-red-300 border-red-500/35',
@@ -51,7 +72,7 @@ const PILLARS: {
     id: 'practice',
     label: 'Practice Arena',
     shortDesc: 'ICAI Case Scenarios, MCQs, Theory Auditor & Flashcards',
-    icon: Target,
+    icon: MotionPracticeArenaIcon,
     activeClass: 'bg-gradient-to-r from-teal-400 to-emerald-400 text-slate-950 border-teal-300 shadow-[0_0_14px_rgba(20,184,166,0.3)] font-black',
     inactiveIconClass: 'text-teal-400',
     badgeClass: 'bg-teal-500/15 text-teal-300 border-teal-500/35',
@@ -60,7 +81,7 @@ const PILLARS: {
     id: 'pastpapers',
     label: 'Question Bank',
     shortDesc: 'Chapter-Tagged Past Papers, RTPs, MTPs & Official PDFs',
-    icon: FileText,
+    icon: MotionQuestionBankIcon,
     activeClass: 'bg-gradient-to-r from-pink-400 to-rose-400 text-slate-950 border-pink-300 shadow-[0_0_14px_rgba(236,72,153,0.3)] font-black',
     inactiveIconClass: 'text-pink-400',
     badgeClass: 'bg-pink-500/15 text-pink-300 border-pink-500/35',
@@ -111,13 +132,17 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
   onClearPracticeHistory,
 }) => {
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+  const [hoveredItem, setHoveredItem] = useState<string | null>(null);
   const caLevel = useCALevel();
+  const cmaFinalElective = useCMAFinalElective();
   const isKnowledgeHubLocked = caLevel !== 'final';
   const levelInfo = CA_CURRICULUM_LEVELS[caLevel];
   const coursePreference = useCoursePreference(caLevel);
+  const showCmaFinalElectiveBar =
+    caLevel === 'cma_final' && shouldShowGroup2ForPreference(coursePreference, caLevel);
   const activeSpecs = React.useMemo(
-    () => getActiveGroupSubjectSpecs(caLevel, coursePreference),
-    [caLevel, coursePreference]
+    () => getActiveGroupSubjectSpecs(caLevel, coursePreference, cmaFinalElective),
+    [caLevel, coursePreference, cmaFinalElective]
   );
   const paperCount = activeSpecs.length;
   const gridColsClass =
@@ -158,9 +183,13 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
         {/* Row 1: Title Heading + Contextual Quick Action */}
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 min-w-0">
           <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-3 min-w-0">
+            <div
+              onMouseEnter={() => setHoveredItem('library')}
+              onMouseLeave={() => setHoveredItem(null)}
+              className="flex flex-wrap items-center gap-3 min-w-0"
+            >
               <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-amber-400/30 to-amber-600/15 border border-amber-300/60 flex items-center justify-center shrink-0">
-                <Library className="h-5 w-5 text-amber-300" />
+                <MotionLibraryIcon hovered={hoveredItem === 'library'} className="h-5 w-5 text-amber-300" />
               </div>
               <h1 className="font-display font-black text-white text-xl sm:text-2xl tracking-tight truncate">
                 practACE Library
@@ -171,7 +200,7 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
           <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
             {activePillar === 'subjects' && isKnowledgeHubLocked && (
               <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-amber-300 shrink-0">
-                <Lock className="h-3.5 w-3.5 shrink-0" />
+                <MotionLockIcon className="h-3.5 w-3.5 shrink-0" />
                 <span>Under Progress · Releasing Soon</span>
               </span>
             )}
@@ -179,6 +208,8 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
             {activePillar === 'subjects' && !isKnowledgeHubLocked && onToggleQuickReview && (
               <button
                 type="button"
+                onMouseEnter={() => setHoveredItem('zap')}
+                onMouseLeave={() => setHoveredItem(null)}
                 onClick={onToggleQuickReview}
                 className={`header-diminish-btn w-full sm:w-auto min-h-[40px] sm:min-h-0 sm:h-10 px-4 rounded-lg text-xs font-mono font-extrabold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap border ${
                   hubQuickReviewActive
@@ -187,7 +218,11 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
                 }`}
                 title="Launch 5-Minute Active Recall Sprint across least-revised chapters"
               >
-                <Zap className="h-3.5 w-3.5 shrink-0 fill-current" />
+                <MotionZapIcon
+                  active={hubQuickReviewActive}
+                  hovered={hoveredItem === 'zap'}
+                  className="h-3.5 w-3.5 shrink-0"
+                />
                 <span className="truncate">5-Min Active Recall Sprint</span>
               </button>
             )}
@@ -246,6 +281,8 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={isActive}
+                onMouseEnter={() => setHoveredItem(`pillar-${pillar.id}`)}
+                onMouseLeave={() => setHoveredItem(null)}
                 onClick={() => onSelectPillar(pillar.id)}
                 className={`header-diminish-btn w-full min-h-[42px] lg:min-h-0 lg:h-10 px-3.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer min-w-0 border ${
                   isActive
@@ -253,10 +290,17 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
                     : 'bg-[#0c1f35]/90 border-slate-700/70 text-slate-100 hover:text-white hover:bg-[#152d49] hover:border-slate-500'
                 }`}
               >
-                <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-current' : pillar.inactiveIconClass}`} />
+                <Icon
+                  active={isActive}
+                  hovered={hoveredItem === `pillar-${pillar.id}`}
+                  className={`h-4 w-4 shrink-0 ${isActive ? 'text-current' : pillar.inactiveIconClass}`}
+                />
                 <span className="truncate">{pillar.label}</span>
                 {pillar.id === 'subjects' && isKnowledgeHubLocked && (
-                  <Lock className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-current opacity-85' : 'text-amber-300'}`} />
+                  <MotionLockIcon
+                    hovered={hoveredItem === `pillar-${pillar.id}`}
+                    className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-current opacity-85' : 'text-amber-300'}`}
+                  />
                 )}
               </button>
             );
@@ -267,7 +311,7 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
         <div className="relative z-10 header-diminish-row pt-3 border-t border-slate-700/70 min-w-0">
           {activePillar === 'subjects' && isKnowledgeHubLocked ? (
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-              <Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+              <MotionLockIcon className="h-3.5 w-3.5 text-amber-400 shrink-0" />
               <span>
                 <strong className="text-white">{levelInfo.shortName} Knowledge Hub</strong> is under progress and will be released soon. Only CA Final Knowledge Hub is unlocked.
               </span>
@@ -276,6 +320,8 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
             <div className={`grid gap-2 w-full min-w-0 ${gridColsClass}`}>
               <button
                 type="button"
+                onMouseEnter={() => setHoveredItem('all-papers')}
+                onMouseLeave={() => setHoveredItem(null)}
                 onClick={() => onSelectSubject(null)}
                 className={`header-diminish-btn ${allPapersColSpan} w-full min-h-[40px] md:min-h-0 md:h-9.5 px-3 rounded-lg text-xs font-mono font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap border ${
                   selectedSubjectId === null
@@ -284,7 +330,11 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
                 }`}
                 title={`View All ${paperCount} ${levelInfo.shortName} (${groupTag}) Papers Overview`}
               >
-                <Layers className="h-3.5 w-3.5 shrink-0" />
+                <MotionLayersIcon
+                  active={selectedSubjectId === null}
+                  hovered={hoveredItem === 'all-papers'}
+                  className="h-3.5 w-3.5 shrink-0"
+                />
                 <span className="truncate">All Papers</span>
               </button>
 
@@ -309,6 +359,41 @@ export const PractAceLibraryHeader: React.FC<PractAceLibraryHeaderProps> = ({
                   </button>
                 );
               })}
+            </div>
+          )}
+
+          {/* CMA Final Paper 20 Elective Inline Selector (Group 4: 20A / 20B / 20C) */}
+          {showCmaFinalElectiveBar && (
+            <div className="mt-2.5 pt-2.5 border-t border-slate-700/60 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[10.5px] font-mono font-bold uppercase tracking-wider text-amber-300/90">
+                Group 4 · Paper 20 Elective:
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {CMA_FINAL_ELECTIVES.map((opt) => {
+                  const isActiveElective = cmaFinalElective === opt.code;
+                  return (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCMAFinalElective(opt.code);
+                        if (selectedSubjectId && getElectiveForCMAFinalSubjectId(selectedSubjectId)) {
+                          onSelectSubject(getSelectedCMAFinalPaper20SubjectId(opt.code));
+                        }
+                      }}
+                      title={`${opt.paperNumber}: ${opt.fullName}`}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition cursor-pointer flex items-center gap-1.5 ${
+                        isActiveElective
+                          ? 'bg-amber-400 text-slate-950 border-amber-200 font-black shadow-xs'
+                          : 'bg-[#08182b] text-slate-300 border-slate-700/80 hover:border-amber-400/50 hover:text-white'
+                      }`}
+                    >
+                      <span>{opt.code}</span>
+                      <span className="hidden sm:inline text-[10px] opacity-90">{opt.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>

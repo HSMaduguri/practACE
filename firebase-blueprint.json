@@ -205,8 +205,13 @@
         },
         "caLevel": {
           "type": "string",
-          "enum": ["foundation", "intermediate", "final"],
-          "description": "Selected ICAI CA course level (foundation, intermediate, or final)."
+          "enum": ["foundation", "intermediate", "final", "cma_foundation", "cma_intermediate", "cma_final"],
+          "description": "Selected ICAI CA or ICMAI CMA course level."
+        },
+        "cmaFinalElective": {
+          "type": "string",
+          "enum": ["20A", "20B", "20C"],
+          "description": "Selected CMA Final Paper 20 optional elective (20A SPBV, 20B RMBI, or 20C ES)."
         }
       },
       "required": ["darkMode", "updatedAt"]

@@ -11,11 +11,16 @@ import {
   FOUNDATION_SUBJECT_IDS,
   CMA_FOUNDATION_SUBJECT_IDS,
   CMA_INTERMEDIATE_SUBJECT_IDS,
+  CMA_FINAL_CORE_SUBJECT_IDS,
   CMA_FINAL_SUBJECT_IDS,
 } from '../types';
 import {
   CALevel,
   CALevelSubjectSpec,
+  CMAFinalElective,
+  CMAFinalElectiveSpec,
+  CMA_FINAL_ELECTIVES,
+  CMA_FINAL_ELECTIVE_STORAGE_KEY,
   CA_CURRICULUM_LEVELS,
   getSelectedCALevel,
   getActiveCALevel,
@@ -39,11 +44,23 @@ import {
   setCourseLevelConfirmed,
   clearCourseLevelSelection,
   useHasCourseLevelSelected,
+  isValidCMAFinalElective,
+  normalizeCMAFinalElective,
+  getSelectedCMAFinalElective,
+  setSelectedCMAFinalElective,
+  getCMAFinalElectiveSpec,
+  getSelectedCMAFinalPaper20SubjectId,
+  getElectiveForCMAFinalSubjectId,
+  isSubjectAllowedForCMAFinalElective,
+  getGroupDisplayName,
+  useCMAFinalElective,
 } from '../data/curriculumLevels';
 
-export type { CALevel, CALevelSubjectSpec };
+export type { CALevel, CALevelSubjectSpec, CMAFinalElective, CMAFinalElectiveSpec };
 export {
   CA_CURRICULUM_LEVELS,
+  CMA_FINAL_ELECTIVES,
+  CMA_FINAL_ELECTIVE_STORAGE_KEY,
   getSelectedCALevel,
   getActiveCALevel,
   setSelectedCALevel,
@@ -66,14 +83,31 @@ export {
   setCourseLevelConfirmed,
   clearCourseLevelSelection,
   useHasCourseLevelSelected,
+  isValidCMAFinalElective,
+  normalizeCMAFinalElective,
+  getSelectedCMAFinalElective,
+  setSelectedCMAFinalElective,
+  getCMAFinalElectiveSpec,
+  getSelectedCMAFinalPaper20SubjectId,
+  getElectiveForCMAFinalSubjectId,
+  isSubjectAllowedForCMAFinalElective,
+  getGroupDisplayName,
+  useCMAFinalElective,
 };
 
-export function getAllLevelSubjectIds(level: CALevel = getSelectedCALevel()): SubjectId[] {
+export function getAllLevelSubjectIds(
+  level: CALevel = getSelectedCALevel(),
+  includeAllElectives: boolean = false,
+  electiveOverride?: CMAFinalElective
+): SubjectId[] {
   if (level === 'foundation') return [...FOUNDATION_SUBJECT_IDS];
   if (level === 'intermediate') return [...INTERMEDIATE_SUBJECT_IDS];
   if (level === 'cma_foundation') return [...CMA_FOUNDATION_SUBJECT_IDS];
   if (level === 'cma_intermediate') return [...CMA_INTERMEDIATE_SUBJECT_IDS];
-  if (level === 'cma_final') return [...CMA_FINAL_SUBJECT_IDS];
+  if (level === 'cma_final') {
+    if (includeAllElectives) return [...CMA_FINAL_SUBJECT_IDS];
+    return [...CMA_FINAL_CORE_SUBJECT_IDS, getSelectedCMAFinalPaper20SubjectId(electiveOverride)];
+  }
   return [...FINAL_SUBJECT_IDS];
 }
 
@@ -83,12 +117,13 @@ export function getAllLevelSubjectIds(level: CALevel = getSelectedCALevel()): Su
  */
 export function getLevelSubjectIds(
   level: CALevel = getSelectedCALevel(),
-  includeAllGroups: boolean = false
+  includeAllGroups: boolean = false,
+  electiveOverride?: CMAFinalElective
 ): SubjectId[] {
   if (includeAllGroups) {
-    return getAllLevelSubjectIds(level);
+    return getAllLevelSubjectIds(level, false, electiveOverride);
   }
-  return getActiveGroupSubjectIds(level);
+  return getActiveGroupSubjectIds(level, undefined, electiveOverride);
 }
 
 export function isSubjectInLevel(
@@ -133,7 +168,8 @@ export interface GroupOptionItem {
 }
 
 export function getGroupOptionsForLevel(
-  level: CALevel = getSelectedCALevel()
+  level: CALevel = getSelectedCALevel(),
+  electiveOverride?: CMAFinalElective
 ): GroupOptionItem[] {
   if (level === 'foundation' || level === 'cma_foundation') {
     return [
@@ -145,10 +181,19 @@ export function getGroupOptionsForLevel(
     ];
   }
   if (level === 'cma_final') {
+    const activeElective = electiveOverride ?? getSelectedCMAFinalElective();
     return [
-      { value: 'Both Groups', label: 'Both Groups (Group 3 & 4)', shortLabel: 'Group 3 & 4' },
+      {
+        value: 'Both Groups',
+        label: `Both Groups (Group 3 & 4 · P13–P${activeElective})`,
+        shortLabel: 'Group 3 & 4',
+      },
       { value: 'Group 3 Only', label: 'Group 3 Only (P13–P16)', shortLabel: 'Group 3' },
-      { value: 'Group 4 Only', label: 'Group 4 Only (P17–P20)', shortLabel: 'Group 4' },
+      {
+        value: 'Group 4 Only',
+        label: `Group 4 Only (P17–P${activeElective})`,
+        shortLabel: 'Group 4',
+      },
     ];
   }
   if (level === 'cma_intermediate') {
@@ -274,20 +319,25 @@ export function isGroupSelectedInPreference(
 
 export function getActiveGroupSubjectSpecs(
   level: CALevel = getSelectedCALevel(),
-  pref?: string | null
+  pref?: string | null,
+  electiveOverride?: CMAFinalElective
 ): CALevelSubjectSpec[] {
   const resolvedPref = pref ?? getSelectedCoursePreference(level);
+  const resolvedElective = electiveOverride ?? getSelectedCMAFinalElective();
   const allSpecs = CA_CURRICULUM_LEVELS[level]?.subjects || CA_CURRICULUM_LEVELS.final.subjects;
-  return allSpecs.filter((sub) =>
-    isGroupSelectedInPreference(sub.group, resolvedPref, level)
+  return allSpecs.filter(
+    (sub) =>
+      isSubjectAllowedForCMAFinalElective(sub, level, resolvedElective) &&
+      isGroupSelectedInPreference(sub.group, resolvedPref, level)
   );
 }
 
 export function getActiveGroupSubjectIds(
   level: CALevel = getSelectedCALevel(),
-  pref?: string | null
+  pref?: string | null,
+  electiveOverride?: CMAFinalElective
 ): SubjectId[] {
-  const specs = getActiveGroupSubjectSpecs(level, pref);
+  const specs = getActiveGroupSubjectSpecs(level, pref, electiveOverride);
   return specs.map((s) => s.code);
 }
 
